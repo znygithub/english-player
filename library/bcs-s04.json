@@ -1,0 +1,69 @@
+{
+  "id": "bcs-s04",
+  "title": "Better Call Saul S04",
+  "title_zh": "风骚律师 第四季",
+  "video_dir": "video/风骚律师S04/风骚律师S04视频",
+  "ass_dir": "video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb",
+  "episodes": [
+    {
+      "num": 1,
+      "title": "Smoke",
+      "video": "风骚律师S04E01.2160P.mp4",
+      "ass": "Better.Call.Saul.S04E01.Smoke.ass"
+    },
+    {
+      "num": 2,
+      "title": "Breathe",
+      "video": "风骚律师S04E02.2160P.mp4",
+      "ass": "Better.Call.Saul.S04E02.Breathe.ass"
+    },
+    {
+      "num": 3,
+      "title": "Something Beautiful",
+      "video": "风骚律师S04E03.2160P.mp4",
+      "ass": "Better.Call.Saul.S04E03.Something.Beautiful.ass"
+    },
+    {
+      "num": 4,
+      "title": "Talk",
+      "video": "风骚律师S04E04.2160P.mp4",
+      "ass": "Better.Call.Saul.S04E04.Talk.ass"
+    },
+    {
+      "num": 5,
+      "title": "Quite a Ride",
+      "video": "风骚律师S04E05.2160P.mp4",
+      "ass": "Better.Call.Saul.S04E05.Quite.a.Ride.ass"
+    },
+    {
+      "num": 6,
+      "title": "Piñata",
+      "video": "风骚律师S04E06.2160P.mp4",
+      "ass": "Better.Call.Saul.S04E06.Piñata.ass"
+    },
+    {
+      "num": 7,
+      "title": "Something Stupid",
+      "video": "风骚律师S04E07.2160P.mp4",
+      "ass": "Better.Call.Saul.S04E07.Something.Stupid.ass"
+    },
+    {
+      "num": 8,
+      "title": "Coushatta",
+      "video": "风骚律师S04E08.2160P.mp4",
+      "ass": "Better.Call.Saul.S04E08.Coushatta.ass"
+    },
+    {
+      "num": 9,
+      "title": "Wiedersehen",
+      "video": "风骚律师S04E09.2160P.mp4",
+      "ass": "Better.Call.Saul.S04E09.Wiedersehen.ass"
+    },
+    {
+      "num": 10,
+      "title": "Winner",
+      "video": "风骚律师S04E10.2160P.mp4",
+      "ass": "Better.Call.Saul.S04E10.Winner.ass"
+    }
+  ]
+}

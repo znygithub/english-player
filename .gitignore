@@ -1,0 +1,19 @@
+.DS_Store
+*.ass.segments.json
+.english-player/
+
+# 本地 SPEC 与规则（不上传）
+SPEC/
+.rule.md
+
+# 用户媒体与学习数据
+video/*
+!video/README.md
+exports/
+*.jpg
+
+# 编译产物
+tools/macos_modifier_mark
+__pycache__/
+*.py[cod]
+*.pyo
