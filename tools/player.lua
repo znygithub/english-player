@@ -8,10 +8,24 @@ local ESC_DOUBLE_SEC = 0.45
 local opts = {
   session_id = "",
   events_file = "",
+  window_state_file = "",
   mode = "",
+  feed_chain = "",
+  can_go_prev = "",
   feed_id = "",
   clip_index = "",
+  clip_end = "",
 }
+
+local clip_end_sec = nil
+local clip_end_fired = false
+local pending_feed_clip = nil
+local preloaded_next = nil
+local preload_ready = false
+local pending_finalize_timer = nil
+
+local transition_overlay = mp.create_osd_overlay("ass-events")
+transition_overlay.z = 300
 
 local BLOCK_MIN_PCT = 0.03
 local BLOCK_DEFAULT_W_PCT = 0.5
@@ -64,6 +78,52 @@ local function toast(msg, duration)
   mp.msg.info(msg)
 end
 
+local window_save_timer = nil
+
+local function is_valid_pixel_geometry(geometry)
+  if geometry == nil or geometry == "" then
+    return false
+  end
+  local w, h, x, y = geometry:match("^(%d+)x(%d+)%+(-?%d+)%+(-?%d+)$")
+  if not w then
+    return false
+  end
+  w, h = tonumber(w), tonumber(h)
+  return w and h and w >= 200 and h >= 150
+end
+
+local function persist_window_state()
+  local path = script_opt("window_state_file")
+  if not path or path == "" then
+    return
+  end
+  local geometry = mp.get_property("geometry")
+  if not is_valid_pixel_geometry(geometry) then
+    return
+  end
+  local fullscreen = mp.get_property_bool("fullscreen")
+  local payload = string.format(
+    '{"geometry":%s,"fullscreen":%s}\n',
+    utils.format_json(geometry),
+    fullscreen and "true" or "false"
+  )
+  local file = io.open(path, "w")
+  if file then
+    file:write(payload)
+    file:close()
+  end
+end
+
+local function schedule_persist_window_state()
+  if window_save_timer then
+    window_save_timer:kill()
+  end
+  window_save_timer = mp.add_timeout(0.4, function()
+    window_save_timer = nil
+    persist_window_state()
+  end)
+end
+
 local function append_event(event_type, time_pos, extra_json)
   local events_file = script_opt("events_file")
   if not events_file then
@@ -109,6 +169,23 @@ end
 
 local function feed_mode()
   return script_opt("mode") == "feed"
+end
+
+local function feed_chain()
+  local value = script_opt("feed_chain")
+  return value == "yes" or value == "true" or value == "1"
+end
+
+local function bind_forced_key(key, name, fn, opts)
+  local ok, err = pcall(mp.add_forced_key_binding, key, name, fn, opts)
+  if not ok then
+    mp.msg.warn(string.format("Could not bind key %s: %s", key, tostring(err)))
+  end
+end
+
+local function can_go_prev()
+  local value = script_opt("can_go_prev") or opts.can_go_prev
+  return value == "yes" or value == "true" or value == "1"
 end
 
 local function block_config_path()
@@ -602,27 +679,73 @@ local function cancel_esc_timer()
   end
 end
 
+local function refresh_clip_end()
+  local raw = script_opt("clip_end")
+  clip_end_sec = raw and tonumber(raw) or nil
+  clip_end_fired = false
+end
+
+local function finish_feed_clip(event_type)
+  cancel_esc_timer()
+  append_event(event_type)
+  mp.set_property_bool("pause", true)
+end
+
 local function on_esc()
   if not feed_mode() then
     return
   end
+  if feed_chain() then
+    cancel_esc_timer()
+    append_event("quit_all")
+    toast("已退出连播", 2.0)
+    mp.commandv("quit")
+    return
+  end
   local now = mp.get_time()
   if now - last_esc_at < ESC_DOUBLE_SEC then
-    cancel_esc_timer()
-    append_event("remove_clip")
-    toast("已删除本段，下一段", 2.5)
+    finish_feed_clip("remove_clip")
+    toast("已删除本段，退出", 2.5)
     mp.commandv("quit")
     return
   end
   last_esc_at = now
   cancel_esc_timer()
-  toast("下一段… 再按 ESC 删除本段", 2.5)
+  toast("退出… 再按 ESC 删除本段", 2.5)
   esc_timer = mp.add_timeout(ESC_DOUBLE_SEC, function()
     esc_timer = nil
-    append_event("next_clip")
-    toast("下一段", 1.5)
+    finish_feed_clip("next_clip")
+    toast("退出", 1.5)
     mp.commandv("quit")
   end)
+end
+
+local function on_feed_next()
+  if not feed_mode() or not feed_chain() then
+    return
+  end
+  finish_feed_clip("next_clip")
+  toast("下一视频", 1.5)
+end
+
+local function on_feed_prev()
+  if not feed_mode() or not feed_chain() then
+    return
+  end
+  if not can_go_prev() then
+    toast("已是第一个视频", 1.5)
+    return
+  end
+  finish_feed_clip("prev_clip")
+  toast("上一视频", 1.5)
+end
+
+local function on_feed_remove()
+  if not feed_mode() or not feed_chain() then
+    return
+  end
+  finish_feed_clip("remove_clip")
+  toast("已删除本视频", 2.5)
 end
 
 local function on_esc_quit_all()
@@ -636,6 +759,9 @@ local function on_esc_quit_all()
 end
 
 local function help_text()
+  if feed_mode() and feed_chain() then
+    return "推荐连播: ↓=下一视频 | Delete=删除 | ESC=关闭连播"
+  end
   if feed_mode() then
     return "推荐: ESC=下一段 | ESC×2=删除 | Cmd+ESC=退出"
   end
@@ -657,8 +783,228 @@ local function maybe_record_progress()
   append_event("progress")
 end
 
+local function check_clip_end()
+  if not feed_mode() or clip_end_fired or not clip_end_sec then
+    return
+  end
+  local pos = mp.get_property_number("time-pos")
+  if pos and pos >= clip_end_sec - 0.08 then
+    clip_end_fired = true
+    append_event("end")
+    mp.set_property_bool("pause", true)
+  end
+end
+
+local function show_transition_black()
+  local osd_w, osd_h = osd_dimensions()
+  if not osd_w then
+    return
+  end
+  transition_overlay.res_x = osd_w
+  transition_overlay.res_y = osd_h
+  transition_overlay.data = ass_solid_rect(0, 0, osd_w, osd_h, "000000", "00")
+  transition_overlay:update()
+end
+
+local function hide_transition_black()
+  transition_overlay:remove()
+end
+
+local function mpv_supports_loadfile_index()
+  local version = mp.get_property("mpv-version") or ""
+  local major, minor = version:match("(%d+)%.(%d+)")
+  if not major or not minor then
+    return false
+  end
+  major, minor = tonumber(major), tonumber(minor)
+  return major > 0 or minor >= 38
+end
+
+local function loadfile_at_start(path, start, mode)
+  local load_opts = string.format("start=%.3f,pause=yes", start)
+  mode = mode or "replace"
+  if mpv_supports_loadfile_index() then
+    mp.commandv("loadfile", path, mode, -1, load_opts)
+  else
+    mp.commandv("loadfile", path, mode, load_opts)
+  end
+end
+
+local function clip_payload_key(data)
+  return string.format(
+    "%s|%.3f|%s",
+    data.video or "",
+    tonumber(data.start) or 0,
+    tostring(data.clip_index or "")
+  )
+end
+
+local function clear_preload()
+  if not preloaded_next then
+    return
+  end
+  local count = mp.get_property_number("playlist-count") or 1
+  local pos = mp.get_property_number("playlist-pos") or 0
+  if count > pos + 1 then
+    mp.commandv("playlist-remove", pos + 1)
+  end
+  preloaded_next = nil
+  preload_ready = false
+end
+
+local function apply_feed_clip_options(data)
+  if data.events_file and data.events_file ~= "" then
+    opts.events_file = data.events_file
+  end
+  if data.feed_id and data.feed_id ~= "" then
+    opts.feed_id = data.feed_id
+  end
+  if data.clip_index and data.clip_index ~= "" then
+    opts.clip_index = data.clip_index
+  end
+  if data.can_go_prev ~= nil and data.can_go_prev ~= "" then
+    opts.can_go_prev = data.can_go_prev
+  end
+  if data.clip_end and data.clip_end ~= "" then
+    opts.clip_end = data.clip_end
+  else
+    opts.clip_end = ""
+  end
+  refresh_clip_end()
+end
+
+local function preload_feed_clip(payload)
+  local ok, data = pcall(utils.parse_json, payload or "")
+  if not ok or type(data) ~= "table" then
+    return
+  end
+  clear_preload()
+  preloaded_next = data
+  preload_ready = false
+  local label = data.episode_label or "下一视频"
+  toast("预加载 · " .. label, 2.0)
+  loadfile_at_start(data.video, tonumber(data.start) or 0, "append")
+  mp.add_timeout(0.2, function()
+    local count = mp.get_property_number("playlist-count") or 1
+    local pos = mp.get_property_number("playlist-pos") or 0
+    preload_ready = count > pos + 1
+  end)
+end
+
+local function cancel_pending_finalize()
+  if pending_finalize_timer then
+    pending_finalize_timer:kill()
+    pending_finalize_timer = nil
+  end
+end
+
+local function finalize_feed_clip_load(data)
+  if data.ass and data.ass ~= "" then
+    mp.commandv("sub-add", data.ass, "select")
+  end
+  local start = tonumber(data.start) or 0
+  mp.commandv("seek", start, "absolute+exact")
+  mp.add_timeout(0.06, function()
+    hide_transition_black()
+    mp.set_property_bool("pause", false)
+  end)
+end
+
+local function complete_pending_feed_switch()
+  if not pending_feed_clip then
+    return
+  end
+  local data = pending_feed_clip
+  pending_feed_clip = nil
+  cancel_pending_finalize()
+  finalize_feed_clip_load(data)
+end
+
+local function schedule_pending_finalize()
+  cancel_pending_finalize()
+  pending_finalize_timer = mp.add_timeout(0.25, function()
+    pending_finalize_timer = nil
+    complete_pending_feed_switch()
+  end)
+end
+
+local function same_media_path(current_path, target_path)
+  if not current_path or not target_path or current_path == "" or target_path == "" then
+    return false
+  end
+  return current_path == target_path
+end
+
+local function switch_feed_clip_in_place(data)
+  apply_feed_clip_options(data)
+  show_transition_black()
+  mp.set_property_bool("pause", true)
+  mp.commandv("sub-remove")
+  if data.ass and data.ass ~= "" then
+    mp.commandv("sub-add", data.ass, "select")
+  end
+  mp.commandv("seek", tonumber(data.start) or 0, "absolute+exact")
+  mp.add_timeout(0.06, function()
+    hide_transition_black()
+    mp.set_property_bool("pause", false)
+  end)
+end
+
+local function apply_new_feed_clip(payload)
+  local ok, data = pcall(utils.parse_json, payload or "")
+  if not ok or type(data) ~= "table" then
+    return
+  end
+  cancel_esc_timer()
+  last_esc_at = 0
+
+  local use_preload = data.use_preload == "yes"
+    and preloaded_next
+    and preload_ready
+    and clip_payload_key(data) == clip_payload_key(preloaded_next)
+
+  apply_feed_clip_options(data)
+
+  if use_preload then
+    local count = mp.get_property_number("playlist-count") or 1
+    local pos = mp.get_property_number("playlist-pos") or 0
+    if count > pos + 1 then
+      pending_feed_clip = data
+      preloaded_next = nil
+      preload_ready = false
+      show_transition_black()
+      mp.set_property_bool("pause", true)
+      mp.commandv("sub-remove")
+      mp.commandv("playlist-next", "force")
+      schedule_pending_finalize()
+      return
+    end
+  end
+
+  clear_preload()
+
+  local current_path = mp.get_property("path") or ""
+  if same_media_path(current_path, data.video or "") then
+    pending_feed_clip = nil
+    switch_feed_clip_in_place(data)
+    return
+  end
+
+  pending_feed_clip = data
+  show_transition_black()
+  mp.set_property_bool("pause", true)
+  mp.commandv("sub-remove")
+  loadfile_at_start(data.video, tonumber(data.start) or 0, "replace")
+  schedule_pending_finalize()
+end
+
 read_opts()
+refresh_clip_end()
 load_block_config()
+
+mp.register_script_message("english-player-new-clip", apply_new_feed_clip)
+mp.register_script_message("english-player-preload-clip", preload_feed_clip)
+mp.register_script_message("english-player-clear-preload", clear_preload)
 
 mp.add_forced_key_binding("ENTER", "english-player-replay-forced", on_enter)
 mp.add_forced_key_binding("LEFT", "english-player-prev-forced", function()
@@ -697,11 +1043,26 @@ mp.add_forced_key_binding("m", "english-player-mark-m-forced", mark_sentence)
 mp.add_forced_key_binding("M", "english-player-mark-M-forced", mark_sentence)
 
 mp.register_script_message("mark-important", mark_sentence)
-mp.add_forced_key_binding("ESC", "english-player-feed-esc-forced", on_esc)
-mp.add_forced_key_binding("Meta+ESC", "english-player-feed-quit-all-forced", on_esc_quit_all)
+bind_forced_key("ESC", "english-player-feed-esc-forced", on_esc)
+bind_forced_key("Meta+ESC", "english-player-feed-quit-all-forced", on_esc_quit_all)
+if feed_mode() then
+  bind_forced_key("UP", "english-player-feed-up-forced", on_feed_prev)
+  bind_forced_key("Up", "english-player-feed-up-alias-forced", on_feed_prev)
+  bind_forced_key("DOWN", "english-player-feed-down-forced", on_feed_next)
+  bind_forced_key("Down", "english-player-feed-down-alias-forced", on_feed_next)
+  bind_forced_key("DEL", "english-player-feed-del-forced", on_feed_remove)
+  bind_forced_key("Delete", "english-player-feed-delete-alias-forced", on_feed_remove)
+  bind_forced_key("BS", "english-player-feed-bs-forced", on_feed_remove)
+  bind_forced_key("Backspace", "english-player-feed-backspace-alias-forced", on_feed_remove)
+end
 
 mp.register_event("file-loaded", function()
   mp.set_property_bool("sub-visibility", false)
+
+  if pending_feed_clip then
+    complete_pending_feed_switch()
+  end
+
   schedule_block_overlay_update(0.2)
   log(help_text())
 end)
@@ -710,7 +1071,10 @@ mp.register_event("video-reconfig", function()
   schedule_block_overlay_update(0.05)
 end)
 
-mp.observe_property("time-pos", "number", maybe_record_progress)
+mp.observe_property("time-pos", "number", function()
+  maybe_record_progress()
+  check_clip_end()
+end)
 mp.observe_property("pause", "bool", function()
   schedule_block_overlay_update(0.05)
 end)
@@ -727,8 +1091,18 @@ mp.observe_property("video-out-params", "native", function()
   schedule_block_overlay_update(0.05)
 end)
 
+mp.observe_property("geometry", "string", schedule_persist_window_state)
+mp.observe_property("fullscreen", "bool", schedule_persist_window_state)
+
 mp.register_event("shutdown", function()
   cancel_esc_timer()
+  hide_transition_black()
+  clear_preload()
+  if window_save_timer then
+    window_save_timer:kill()
+    window_save_timer = nil
+  end
+  persist_window_state()
   if block_edit_mode then
     if saved_drag_deadzone then
       mp.set_property_number("input-dragging-deadzone", saved_drag_deadzone)

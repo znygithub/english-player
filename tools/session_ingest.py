@@ -14,6 +14,8 @@ from db import (
     upsert_sentence_memory_on_watch,
     utc_now,
 )
+from coverage import heard_indices_from_events
+from db import apply_heard_indices
 from signal_processor import process_watch_signals
 from subtitle_parser import load_or_parse_sentences, sentence_at_time
 from marks_export_watcher import export_after_ingest
@@ -105,6 +107,10 @@ def ingest_session_events(
             events_path=events_path,
             sentences=sentences,
         )
+
+        heard = heard_indices_from_events(events_path, sentences)
+        if heard:
+            apply_heard_indices(conn, episode_id=episode_id, heard_indices=heard, at=utc_now())
 
         finish_session(
             conn,

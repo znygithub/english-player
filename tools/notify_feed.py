@@ -14,10 +14,13 @@ import shutil
 import subprocess
 import sys
 
+from db import connect, init_db
+from learning_progress import graduations_this_week, graduations_today
 from rolling_feed import ensure_current_feed
 from scheduler import FEED_SIZE
 
 SLOT_LABELS = {"noon": "午间提醒", "evening": "晚间提醒"}
+NOTIFY_OPEN_URL = "http://127.0.0.1:8765/?tab=progress"
 
 
 def escape_applescript(value: str) -> str:
@@ -33,7 +36,7 @@ def send_notification(title: str, message: str, *, subtitle: str = "") -> None:
             "-title", title,
             "-message", message,
             "-sound", "Glass",
-            "-open", "http://127.0.0.1:8765/?tab=feed",
+            "-open", NOTIFY_OPEN_URL,
         ]
         if subtitle:
             cmd.extend(["-subtitle", subtitle])
@@ -67,12 +70,46 @@ def build_message(feed) -> str:
     return f"{count} 段 · 约 {total_min:.0f} 分钟\n{preview}"
 
 
-def notify(pool_id: str, slot: str) -> int:
+def build_clip_preview(feed) -> str:
+    if not feed or not feed.clips:
+        return build_message(feed)
+    preview = feed.clips[0].preview_text
+    if len(preview) > 80:
+        preview = preview[:77] + "..."
+    return preview
+
+
+def build_notify_copy(pool_id: str, feed, slot: str) -> tuple[str, str]:
     label = SLOT_LABELS.get(slot, "推荐")
-    feed = ensure_current_feed(pool_id)
+    init_db()
+    with connect() as conn:
+        today_items = graduations_today(conn, pool_id)
+        week_items = graduations_this_week(conn, pool_id)
+
+    if today_items:
+        today_n = len(today_items)
+        lead = today_items[0]["sentence_en"]
+        if lead == "（暂无台词缓存）":
+            lead = today_items[0].get("episode_title") or "新出师台词"
+        title = f"English Player · 今天有 {today_n} 句台词出师了"
+        message = f"❝ {lead} ❞ 等 {today_n} 句不再卡顿。点开看今日推荐巩固。"
+        return title, message
+
+    week_n = len(week_items)
+    if week_n >= 3:
+        title = f"本周已经出师 {week_n} 句 · 来巩固一下"
+        message = build_clip_preview(feed)
+        return title, message
+
     title = f"English Player · {label}"
     message = build_message(feed)
-    subtitle = "打开看板：http://127.0.0.1:8765/?tab=feed"
+    return title, message
+
+
+def notify(pool_id: str, slot: str) -> int:
+    feed = ensure_current_feed(pool_id)
+    title, message = build_notify_copy(pool_id, feed, slot)
+    subtitle = f"打开看板：{NOTIFY_OPEN_URL}"
     try:
         send_notification(title, message, subtitle=subtitle)
     except RuntimeError as exc:

@@ -444,6 +444,27 @@ def ensure_memory_v2_schema(conn: sqlite3.Connection) -> None:
     _migrate_feed_clips_v2(conn)
     _migrate_v1_to_v2(conn)
     _migrate_signal_counts(conn)
+    _migrate_heard_columns(conn)
+
+
+def _migrate_heard_columns(conn: sqlite3.Connection) -> None:
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(sentence_memory_v2)")}
+    added_heard = False
+    if "heard" not in cols:
+        conn.execute(
+            "ALTER TABLE sentence_memory_v2 ADD COLUMN heard INTEGER NOT NULL DEFAULT 0"
+        )
+        added_heard = True
+    if "heard_at" not in cols:
+        conn.execute("ALTER TABLE sentence_memory_v2 ADD COLUMN heard_at TEXT")
+
+    if added_heard:
+        from coverage import backfill_heard_for_episode
+        from pathlib import Path
+
+        ep_rows = conn.execute("SELECT id, ass_path FROM episodes").fetchall()
+        for ep in ep_rows:
+            backfill_heard_for_episode(conn, ep["id"], Path(ep["ass_path"]))
 
 
 def _migrate_signal_counts(conn: sqlite3.Connection) -> None:
@@ -964,6 +985,50 @@ def record_feed_review_v2(
             episode_id, sentence_idx,
         ),
     )
+
+
+def set_sentence_heard(
+    conn: sqlite3.Connection,
+    *,
+    episode_id: str,
+    sentence_idx: int,
+    at: str,
+) -> None:
+    """Mark a sentence as heard (playback reached line end or explicit replay)."""
+    from scheduler import update_stability
+
+    row = get_memory_v2(conn, episode_id, sentence_idx)
+    if row is None:
+        return
+    if int(row["heard"] or 0):
+        return
+
+    old_s = float(row["stability_days"])
+    old_d = float(row["difficulty"])
+    new_s = update_stability(old_s, old_d, "clean_pass")
+
+    conn.execute(
+        """
+        UPDATE sentence_memory_v2
+        SET heard = 1,
+            heard_at = ?,
+            stability_days = ?,
+            last_watch_at = COALESCE(last_watch_at, ?)
+        WHERE episode_id = ? AND sentence_idx = ?
+        """,
+        (at, new_s, at, episode_id, sentence_idx),
+    )
+
+
+def apply_heard_indices(
+    conn: sqlite3.Connection,
+    *,
+    episode_id: str,
+    heard_indices: set[int],
+    at: str,
+) -> None:
+    for idx in sorted(heard_indices):
+        set_sentence_heard(conn, episode_id=episode_id, sentence_idx=idx, at=at)
 
 
 def retire_sentence(

@@ -2,8 +2,7 @@
 *.ass.segments.json
 .english-player/
 
-# 本地 SPEC 与规则（不上传）
-SPEC/
+# 本地规则（不上传）
 .rule.md
 
 # 用户媒体与学习数据

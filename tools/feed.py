@@ -13,6 +13,7 @@ from library import load_pool
 from paths import FEEDS_DIR, ensure_data_dirs
 from scheduler import CLIPS_PER_SLOT as _V2_CLIPS_PER_SLOT
 from scheduler import days_since, retrievability
+from coverage import marked_unsatisfied_cluster, regions_for_unsatisfied
 from subtitle_parser import Sentence, load_or_parse_sentences
 
 
@@ -119,7 +120,7 @@ def sentence_urgency_scores(conn: sqlite3.Connection, pool_id: str) -> dict[str,
     """
     from scheduler import (
         IMPORTANCE_WEIGHT_MARK,
-        IMPORTANCE_WEIGHT_REPLAY,
+        IMPORTANCE_WEIGHT_WATCH_REPLAY,
         TARGET_RETENTION,
         initial_stability as v2_initial_stability,
         priority_score,
@@ -127,8 +128,8 @@ def sentence_urgency_scores(conn: sqlite3.Connection, pool_id: str) -> dict[str,
 
     EVENT_WEIGHTS = {
         "manual_mark": IMPORTANCE_WEIGHT_MARK,
-        "replay": IMPORTANCE_WEIGHT_REPLAY,
-        "prev_sentence": IMPORTANCE_WEIGHT_REPLAY,
+        "replay": IMPORTANCE_WEIGHT_WATCH_REPLAY,
+        "prev_sentence": IMPORTANCE_WEIGHT_WATCH_REPLAY,
     }
 
     rows = conn.execute(
@@ -588,33 +589,71 @@ def _candidates_to_clips(
         if not sentences or sentence_idx >= len(sentences):
             continue
 
-        start, end, preview = region_from_indices(sentences, [sentence_idx])
-
-        # Check for overlap with already-selected clips in same episode
-        ep_ranges = used_ranges.setdefault(episode_id, [])
-        if any(not (end <= u0 or start >= u1) for u0, u1 in ep_ranges):
-            continue
-        ep_ranges.append((start, end))
-
-        clips.append(
-            Clip(
-                episode_id=episode_id,
-                episode_num=int(row["episode_num"]),
-                episode_title=row["title"],
-                video_path=row["video_path"],
-                ass_path=row["ass_path"],
-                start_sec=start,
-                end_sec=end,
-                duration_sec=end - start,
-                score=cand["priority"],
-                preview_text=preview,
-                source=cand["queue"],
-                importance=cand["importance"],
-                retrievability=cand["retrievability_value"],
-                anchor_sentence_idx=sentence_idx,
+        mem = conn.execute(
+            """
+            SELECT mark_count, heard FROM sentence_memory_v2
+            WHERE episode_id = ? AND sentence_idx = ?
+            """,
+            (episode_id, sentence_idx),
+        ).fetchone()
+        has_mark = mem and int(mem["mark_count"] or 0) > 0
+        if has_mark:
+            targets = marked_unsatisfied_cluster(
+                conn, episode_id, sentence_idx, sentences
             )
-        )
+            if not targets:
+                continue
+            mark_regions = regions_for_unsatisfied(
+                sentences,
+                targets,
+                clip_min_sec=CLIP_MIN_SEC,
+                clip_max_sec=None,
+            )
+        else:
+            start, end, preview = region_from_indices(sentences, [sentence_idx])
+            mark_regions = [(start, end, preview, [sentence_idx])]
+
+        ep_ranges = used_ranges.setdefault(episode_id, [])
+        for start, end, preview, region_targets in mark_regions:
+            if any(not (end <= u0 or start >= u1) for u0, u1 in ep_ranges):
+                continue
+            ep_ranges.append((start, end))
+            clips.append(
+                Clip(
+                    episode_id=episode_id,
+                    episode_num=int(row["episode_num"]),
+                    episode_title=row["title"],
+                    video_path=row["video_path"],
+                    ass_path=row["ass_path"],
+                    start_sec=start,
+                    end_sec=end,
+                    duration_sec=end - start,
+                    score=cand["priority"],
+                    preview_text=preview,
+                    source=cand["queue"],
+                    importance=cand["importance"],
+                    retrievability=cand["retrievability_value"],
+                    anchor_sentence_idx=region_targets[-1],
+                )
+            )
     return clips
+
+
+def feed_unplayed_items(
+    conn: sqlite3.Connection, feed: Feed
+) -> list[tuple[int, Clip]]:
+    """Return (clip_index, clip) pairs for clips not yet played in this feed."""
+    rows = conn.execute(
+        """
+        SELECT clip_index, played_at
+        FROM feed_clips
+        WHERE feed_id = ?
+        ORDER BY clip_index
+        """,
+        (feed.feed_id,),
+    ).fetchall()
+    played = {int(r["clip_index"]) for r in rows if r["played_at"]}
+    return [(i, clip) for i, clip in enumerate(feed.clips) if i not in played]
 
 
 def mark_clip_played(
@@ -695,6 +734,43 @@ def mark_clip_played(
         conn.commit()
 
 
+def active_memory_indices_in_range(
+    conn: sqlite3.Connection,
+    *,
+    episode_id: str,
+    sentences: list[Sentence],
+    start_sec: float,
+    end_sec: float,
+) -> list[int]:
+    """Return active recommendation-pool sentence indices covered by a clip."""
+    if end_sec < start_sec:
+        start_sec, end_sec = end_sec, start_sec
+
+    overlapping = {
+        s.idx
+        for s in sentences
+        if s.end >= start_sec and s.start <= end_sec
+    }
+    if not overlapping:
+        return []
+
+    rows = conn.execute(
+        """
+        SELECT sentence_idx
+        FROM sentence_memory_v2
+        WHERE episode_id = ?
+          AND retired = 0
+          AND importance > 0
+        """,
+        (episode_id,),
+    ).fetchall()
+    return sorted(
+        int(row["sentence_idx"])
+        for row in rows
+        if int(row["sentence_idx"]) in overlapping
+    )
+
+
 def due_sentence_count(conn: sqlite3.Connection, pool_id: str) -> int:
     scores = sentence_urgency_scores(conn, pool_id)
     return sum(1 for ep in scores.values() for sc in ep.values() if sc.due)
@@ -717,12 +793,22 @@ def remove_clip_from_feed(
             return feed
 
         clip = feed.clips[clip_index]
-        # Retire the sentence in v2
-        if clip.anchor_sentence_idx is not None:
+        sentences = load_or_parse_sentences(Path(clip.ass_path))
+        retire_indices = active_memory_indices_in_range(
+            conn,
+            episode_id=clip.episode_id,
+            sentences=sentences,
+            start_sec=clip.start_sec,
+            end_sec=clip.end_sec,
+        )
+        if not retire_indices and clip.anchor_sentence_idx is not None:
+            retire_indices = [clip.anchor_sentence_idx]
+
+        for sentence_idx in retire_indices:
             process_feed_clip_retired(
                 conn,
                 episode_id=clip.episode_id,
-                anchor_sentence_idx=clip.anchor_sentence_idx,
+                anchor_sentence_idx=sentence_idx,
                 feed_id=feed.feed_id,
                 clip_index=clip_index,
             )

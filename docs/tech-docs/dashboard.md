@@ -1,0 +1,87 @@
+# 01 看板 · 技术方案
+
+行为与验收见 [../product-specs/dashboard.md](../product-specs/dashboard.md)。推荐生成与播放见 [recommendation-feed.md](recommendation-feed.md)。
+
+## 入口
+
+[`tools/dashboard.py`](../../tools/dashboard.py) — `ThreadingHTTPServer` 绑定 `127.0.0.1`，默认端口 `8765`。
+
+```bash
+python tools/dashboard.py [--pool bcs-s04] [--port 8765] [--no-open]
+```
+
+- 默认 `--pool bcs-s04`；须已 `library.py index`
+- 默认自动打开浏览器；`--no-open` 仅打印 URL
+- 服务进程需保持运行；关闭终端即停止
+
+## 路由
+
+| 路径 | 实现 |
+|------|------|
+| `GET /`, `/index.html` | `render_dashboard(pool_id, active_tab)` → HTML；`?tab=feed\|board`（默认 `feed`） |
+| `POST /play` | `launch_play(pool_id, episode_num)` → `play.py --pool … --episode N` |
+| `POST /feed/regenerate` | 对 `noon` / `evening` 各调 `generate_feed()` |
+| `POST /feed/play` | `launch_feed_clip()` → `play.py --feed …` |
+| `POST /feed/play-all` | `launch_feed_all()` → `play_feed.py`（仅当 `feed.clips` 非空） |
+
+POST 统一 `303` → `/?tab=feed` 或 `/?tab=board`（播放类操作回 feed Tab，整集播放回 board Tab）。子进程用 `subprocess.Popen(..., start_new_session=True)` detached。无 AJAX / toast。
+
+## 页面结构
+
+- **Tab 导航**：`今日推荐`（`?tab=feed`）、`播放看板`（`?tab=board`）
+- `render_feed_section()`：仅 feed Tab 内容
+- `render_board_section()`：汇总 4 格 + 剧集卡片，仅 board Tab 内容
+
+## 渲染
+
+- `render_dashboard()`：`load_pool` → `ensure_today_feeds()` → `episode_stats()` / `summary_stats()` → 内联 HTML/CSS
+- `render_feed_section()`：clip 来源 `watch` →「基于回看」，`fallback` →「探索片段」
+- 时间格式化：`library.format_time`；状态文案：`library.status_label`
+
+## 数据读取与指标映射
+
+[`tools/db.py`](../../tools/db.py)：
+
+| 函数 | 用途 |
+|------|------|
+| `episode_stats(conn, pool_id)` | 每集进度、回看、句数、标记、status |
+| `summary_stats(stats)` | 顶部 4 格汇总 |
+
+| 表 | 本模块 |
+|----|--------|
+| `episodes` | 卡片进度、时长、句数 |
+| `watch_events` | 聚合回看 / 涉及句数 / manual_mark |
+| `feeds` / `feed_clips` | 推荐区块（写入在 `feed.py`） |
+
+**PM 指标 → SQL 口径：**
+
+| 看板指标 | 实现 |
+|----------|------|
+| 已开看 | `last_position_sec > 0`（`status != not_started`） |
+| 回看次数 | `watch_events` 中 `event_type IN ('replay', 'prev_sentence')` 计数 |
+| 涉及句数 | 上述事件中 `COUNT(DISTINCT sentence_idx)` |
+| 手动标记 | `event_type = 'manual_mark'` 计数 |
+| 已看完 | `progress_pct >= 90`（`last_position_sec / duration_sec`） |
+
+本地库：`~/.english-player/db.sqlite`
+
+## 边界实现
+
+| 情况 | 实现 |
+|------|------|
+| 未 index | `episode_stats` 返回空列表 |
+| ffprobe 失败 | `duration_sec` 为 NULL → 进度 0%、时长 `?` |
+| 空 feed clip | `play-all` 检查 `feed.clips` 非空才启动 |
+| clip index 越界 | handler 忽略，仍 303 |
+| 重复 POST 播放 | 每次新 `Popen`，无互斥 |
+| 端口占用 | `OSError`，需 `--port` |
+
+## 依赖关系
+
+```mermaid
+flowchart LR
+  Dash[dashboard.py] --> DB[(db.sqlite)]
+  Dash --> Feed[feed.ensure_today_feeds]
+  Dash --> Play[play.py]
+  Dash --> PlayFeed[play_feed.py]
+```

@@ -35,7 +35,7 @@ CLIPS_PER_SLOT = 5
 CLIP_TARGET_SEC = 60.0
 
 # Rolling feed (event-driven regeneration)
-FEED_SIZE = 20
+FEED_SIZE = 50
 COOLDOWN_MINUTES = 30
 REGENERATE_POLL_MIN = 5
 

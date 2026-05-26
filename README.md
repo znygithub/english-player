@@ -83,6 +83,8 @@ bash tools/install_reminders.sh
 
 ## 用户旅程示例
 
+详见 [docs/product-specs/new-user-onboarding.md](docs/product-specs/new-user-onboarding.md)。
+
 ```
 第一天
   └─ 配置视频库 → 看第 1 集 → 遇到难句按 Enter 反复听 → 右 Shift 标记几句
@@ -115,8 +117,13 @@ English_player/
 ├── tools/            # 播放器、看板、推荐、导出等脚本
 ├── launchd/          # macOS 定时任务模板
 ├── video/            # 本地视频（不上传，需自行放置）
-└── exports/          # 标记句导出（不上传，运行时生成）
+├── exports/          # 标记句导出（不上传，运行时生成）
+├── docs/             # 项目文档（规格、设计、路线图）
+├── AGENTS.md         # AI / 协作者指南
+└── ARCHITECTURE.md   # 系统架构
 ```
+
+完整文档索引见 [docs/README.md](docs/README.md)。
 
 ## 常用命令
 

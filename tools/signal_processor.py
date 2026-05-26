@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 
 from db import (
+    apply_heard_indices,
     connect,
     get_memory_v2,
     record_feed_review_v2,
@@ -115,11 +116,36 @@ def process_feed_clip_signals(
 
     Returns the inferred grade string.
     """
+    from pathlib import Path
+
+    from coverage import heard_indices_from_events
+    from subtitle_parser import load_or_parse_sentences
+
     replay_count = _count_replays_in_clip(events_path, clip_start_sec, clip_end_sec)
     grade = infer_grade(replay_count)
     now = utc_now()
 
-    # Update sentence_memory_v2
+    ep = conn.execute(
+        "SELECT ass_path FROM episodes WHERE id = ?", (episode_id,)
+    ).fetchone()
+    heard_in_clip: set[int] = set()
+    if ep:
+        sentences = load_or_parse_sentences(Path(ep["ass_path"]))
+        if sentences:
+            heard_in_clip = heard_indices_from_events(
+                events_path,
+                sentences,
+                clip_start=clip_start_sec,
+                clip_end=clip_end_sec,
+            )
+            if heard_in_clip:
+                apply_heard_indices(
+                    conn,
+                    episode_id=episode_id,
+                    heard_indices=heard_in_clip,
+                    at=now,
+                )
+
     record_feed_review_v2(
         conn,
         episode_id=episode_id,
