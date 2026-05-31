@@ -1,7 +1,12 @@
-"""Memory scheduling algorithm based on difficulty-aware spaced repetition.
+"""Pure-function scheduler for the「重点句子驱动」recommendation system.
 
-Uses per-sentence signal counts (mark_count, watch_replay_count, feed_replay_count)
-to score importance and feed priority.
+This module is intentionally numeric / data-class free: it exposes the formulas
+that the recommender and signal processor use to rank, score and update review
+sentences. Higher-level state machines (status, feed assembly, clip cutting)
+live in `recommender.py` / `daily_feed.py` / `signal_processor.py`.
+
+Behavior is driven by the product spec:
+    docs/product-specs/recommendation-feed.md  (sections §五, §5.2-5.4)
 """
 
 from __future__ import annotations
@@ -10,51 +15,57 @@ import math
 from datetime import datetime, timezone
 
 # ---------------------------------------------------------------------------
-# Constants
+# Constants (only the ones the spec explicitly anchors to)
 # ---------------------------------------------------------------------------
 
 TARGET_RETENTION = 0.85
 MIN_STABILITY_DAYS = 0.25
-MAX_STABILITY_DAYS = 120.0
+MAX_STABILITY_DAYS = 180.0
 
-INITIAL_S_MARK = 0.4       # first mark -> review soon
-INITIAL_S_REPLAY = 0.8     # standard replay
+# Initial stability when a sentence first enters the pool, per primary signal.
+INITIAL_S_MARK = 0.4         # M -> review soon
+INITIAL_S_REPLAY = 0.6       # Enter / ← (single replay)
+INITIAL_S_PREV = 0.8         # Enter / ← x2 (prev sentence)
 
-DIFFICULTY_LR = 0.1         # slow adaptation to avoid noise
+# Behaviour intensity weights (spec §5.2 因子 A).
+BEHAVIOR_WEIGHT_MARK = 5.0
+BEHAVIOR_WEIGHT_REPLAY = 2.0
+BEHAVIOR_WEIGHT_PREV = 1.0
 
-# Importance weights — marks are the strongest user signal
-IMPORTANCE_WEIGHT_MARK = 5.0
-IMPORTANCE_WEIGHT_WATCH_REPLAY = 2.0
-IMPORTANCE_WEIGHT_FEED_REPLAY = 1.5
+# Pacing penalty coefficients (spec §5.2 因子 C).
+PACING_RECENT_FEED_DAYS = 2.0
+PACING_RECENT_FEED_PENALTY = 0.5
+PACING_CLEAN_PASS_PENALTY = 0.4         # clean_pass_count >= 1
+PACING_HEARD_IN_EPISODE_PENALTY = 0.6   # heard == 1
 
-COOLDOWN_SAME_CLIP_DAYS = 2
-SAME_EPISODE_MAX_PER_FEED = 2
-WEEKLY_CAP_PER_SENTENCE = 3
+# Clean-pass threshold for logical「已掌握」(spec Q4 / Q12).
+MASTERY_CLEAN_PASS_COUNT = 2
 
-CLIPS_PER_SLOT = 5
-CLIP_TARGET_SEC = 60.0
+# When clean_pass_count reaches 2, stability is pulled to at least this value.
+# Rationale: ~14 days keeps R near 1 for ~2 weeks after last exposure, so weight
+# drops sharply (sentence sinks in the queue) but R still decays enough to resurface
+# after several weeks — classic spaced-repetition spacing, not permanent retirement.
+MASTERED_STABILITY_DAYS = 14.0
 
-# Rolling feed (event-driven regeneration)
-FEED_SIZE = 50
-COOLDOWN_MINUTES = 30
-REGENERATE_POLL_MIN = 5
-
-# Retrievability thresholds for three queues
-R_URGENT = 0.70
-R_DUE = 0.85
-R_NEAR_DUE = 0.92
+# Stability growth multipliers.
+STABILITY_GROWTH_CLEAN_PASS = 2.0
+STABILITY_GROWTH_HEARD_IN_EPISODE = 1.3
 
 
 # ---------------------------------------------------------------------------
 # Time helpers
 # ---------------------------------------------------------------------------
 
+
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
 def parse_utc(iso: str) -> datetime:
-    return datetime.fromisoformat(iso.replace("Z", "+00:00"))
+    dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
 
 
 def days_since(iso: str | None, now: datetime | None = None) -> float:
@@ -62,156 +73,167 @@ def days_since(iso: str | None, now: datetime | None = None) -> float:
         return 999.0
     if now is None:
         now = utc_now()
-    then = parse_utc(iso)
-    if then.tzinfo is None:
-        then = then.replace(tzinfo=timezone.utc)
-    delta = now - then.astimezone(timezone.utc)
+    delta = now - parse_utc(iso).astimezone(timezone.utc)
     return max(0.0, delta.total_seconds() / 86400.0)
 
 
 # ---------------------------------------------------------------------------
-# Core formulas
+# Forgetting curve
 # ---------------------------------------------------------------------------
 
+
 def retrievability(elapsed_days: float, stability_days: float) -> float:
-    """R(t, S) = exp(ln(0.85) * t / S)"""
+    """R(t, S) = exp(ln(0.85) * t / S) — Ebbinghaus / FSRS shape."""
     s = max(MIN_STABILITY_DAYS, stability_days)
     if elapsed_days <= 0:
         return 1.0
     return math.exp(math.log(TARGET_RETENTION) * elapsed_days / s)
 
 
-def growth_factor(difficulty: float, grade: str) -> float:
-    """Compute stability multiplier from difficulty and observed grade."""
-    if grade == "clean_pass":
-        return 1.0 + (2.5 - difficulty) * 1.2
-    elif grade == "replay_pass":
-        return 1.0 + (1.5 - difficulty) * 0.5
-    elif grade == "hard_pass":
-        return 0.8
-    elif grade == "watch_revisit":
-        return 1.0 + (1.0 - difficulty) * 0.3
-    return 1.0
-
-
-def update_stability(current_s: float, difficulty: float, grade: str) -> float:
-    """Apply growth factor and clamp to bounds."""
-    gf = growth_factor(difficulty, grade)
-    new_s = current_s * gf
-    return max(MIN_STABILITY_DAYS, min(MAX_STABILITY_DAYS, new_s))
-
-
-def update_difficulty(
-    current_d: float,
-    elapsed_days: float,
-    stability_days: float,
-    grade: str,
-) -> float:
-    """Adaptive difficulty: compare expected vs actual struggle."""
-    r = retrievability(elapsed_days, stability_days)
-    expected_struggle = 1.0 - r
-
-    actual_struggle_map = {
-        "hard_pass": 1.0,
-        "replay_pass": 0.5,
-        "clean_pass": 0.0,
-    }
-    actual_struggle = actual_struggle_map.get(grade, 0.5)
-
-    new_d = current_d + DIFFICULTY_LR * (actual_struggle - expected_struggle)
-    return max(0.1, min(0.9, new_d))
-
-
-def compute_initial_difficulty(
-    watch_replay_count: int,
-    mark_count: int = 0,
-) -> float:
-    """Difficulty from first-watch signals: replays + marks."""
-    struggle = watch_replay_count + mark_count * 1.5
-    d = 0.3 + 0.08 * max(0, struggle - 1)
-    return max(0.1, min(0.9, d))
+def forgetting_score(elapsed_days: float, stability_days: float) -> float:
+    return max(0.0, 1.0 - retrievability(elapsed_days, stability_days))
 
 
 def initial_stability(
-    event_type: str,
+    *,
     mark_count: int = 0,
-    watch_replay_count: int = 0,
+    replay_only_count: int = 0,
+    prev_sentence_count: int = 0,
 ) -> float:
-    """S0 depends on how the sentence first entered the system."""
+    """Stability used the very first time a sentence enters the pool."""
     if mark_count > 0:
         return max(MIN_STABILITY_DAYS, INITIAL_S_MARK - 0.08 * min(mark_count - 1, 3))
-    if watch_replay_count >= 3:
-        return max(MIN_STABILITY_DAYS, INITIAL_S_REPLAY * 0.85)
+    if replay_only_count > 0:
+        return INITIAL_S_REPLAY
+    if prev_sentence_count > 0:
+        return INITIAL_S_PREV
     return INITIAL_S_REPLAY
 
 
-# ---------------------------------------------------------------------------
-# Priority scoring
-# ---------------------------------------------------------------------------
+def grow_stability(current_s: float, factor: float) -> float:
+    return max(MIN_STABILITY_DAYS, min(MAX_STABILITY_DAYS, current_s * factor))
 
-def priority_score(
-    importance: float,
-    stability_days: float,
-    elapsed_days: float,
-    difficulty: float,
-    *,
-    mark_count: int = 0,
-    watch_replay_count: int = 0,
-    consecutive_clean_passes: int = 0,
-) -> float:
-    """Priority for feed selection.
 
-    Combines forgetting urgency (1-R), signal-derived importance, and
-    behavioral boosts from repeated marks / under-reviewed watch replays.
-    """
-    r = retrievability(elapsed_days, stability_days)
-    effective_importance = importance * min(1.0, 30.0 / max(0.1, stability_days))
-
-    struggle_boost = 1.0 + 0.5 * difficulty
-    mark_boost = 1.0 + 0.12 * min(max(0, mark_count - 1), 4)
-
-    under_reviewed_boost = 1.0
-    if watch_replay_count >= 2 and consecutive_clean_passes == 0:
-        under_reviewed_boost = 1.0 + 0.1 * min(watch_replay_count - 1, 3)
-
-    clean_pass_dampen = max(0.7, 1.0 - 0.08 * consecutive_clean_passes)
-
-    return (
-        effective_importance
-        * (1.0 - r)
-        * struggle_boost
-        * mark_boost
-        * under_reviewed_boost
-        * clean_pass_dampen
-    )
+def stability_after_clean_pass(current_s: float, new_clean_pass_count: int) -> float:
+    """Bump stability on each clean pass; pull to MASTERED_STABILITY_DAYS at mastery."""
+    grown = grow_stability(current_s, STABILITY_GROWTH_CLEAN_PASS)
+    if new_clean_pass_count >= MASTERY_CLEAN_PASS_COUNT:
+        return max(grown, MASTERED_STABILITY_DAYS)
+    return grown
 
 
 # ---------------------------------------------------------------------------
-# Grade inference from feed playback events
+# Behavior intensity (因子 A)
 # ---------------------------------------------------------------------------
 
-def infer_grade(replay_count_during_clip: int) -> str:
-    """Infer grade from replay count during a feed clip playback."""
-    if replay_count_during_clip == 0:
-        return "clean_pass"
-    elif replay_count_during_clip <= 2:
-        return "replay_pass"
-    else:
-        return "hard_pass"
 
-
-# ---------------------------------------------------------------------------
-# Importance calculation
-# ---------------------------------------------------------------------------
-
-def compute_importance(
+def behavior_intensity(
     mark_count: int,
-    watch_replay_count: int,
-    feed_replay_count: int = 0,
+    replay_only_count: int,
+    prev_sentence_count: int,
 ) -> float:
-    """Weighted importance from accumulated user signals."""
     return (
-        mark_count * IMPORTANCE_WEIGHT_MARK
-        + watch_replay_count * IMPORTANCE_WEIGHT_WATCH_REPLAY
-        + feed_replay_count * IMPORTANCE_WEIGHT_FEED_REPLAY
+        BEHAVIOR_WEIGHT_MARK * max(0, mark_count)
+        + BEHAVIOR_WEIGHT_REPLAY * max(0, replay_only_count)
+        + BEHAVIOR_WEIGHT_PREV * max(0, prev_sentence_count)
     )
+
+
+# ---------------------------------------------------------------------------
+# Pacing penalty (因子 C)
+# ---------------------------------------------------------------------------
+
+
+def pacing_penalty(
+    *,
+    last_feed_at: str | None,
+    clean_pass_count: int,
+    heard_in_episode: bool,
+    now: datetime | None = None,
+) -> float:
+    """All pacing terms are multiplicative coefficients in (0, 1]."""
+    pen = 1.0
+    if last_feed_at:
+        if days_since(last_feed_at, now) <= PACING_RECENT_FEED_DAYS:
+            pen *= PACING_RECENT_FEED_PENALTY
+    if clean_pass_count >= 1:
+        pen *= PACING_CLEAN_PASS_PENALTY
+    if heard_in_episode:
+        pen *= PACING_HEARD_IN_EPISODE_PENALTY
+    return pen
+
+
+# ---------------------------------------------------------------------------
+# Final sentence weight
+# ---------------------------------------------------------------------------
+
+
+def sentence_weight(
+    *,
+    mark_count: int,
+    replay_only_count: int,
+    prev_sentence_count: int,
+    stability_days: float,
+    last_signal_at: str | None,
+    last_feed_at: str | None,
+    clean_pass_count: int,
+    heard_in_episode: bool,
+    now: datetime | None = None,
+) -> float:
+    """Final ranking weight: A × B × C (spec §5.2)."""
+    intensity = behavior_intensity(mark_count, replay_only_count, prev_sentence_count)
+    if intensity <= 0:
+        return 0.0
+    last_seen = _later(last_signal_at, last_feed_at)
+    elapsed = days_since(last_seen, now)
+    b = forgetting_score(elapsed, stability_days)
+    c = pacing_penalty(
+        last_feed_at=last_feed_at,
+        clean_pass_count=clean_pass_count,
+        heard_in_episode=heard_in_episode,
+        now=now,
+    )
+    return intensity * b * c
+
+
+def _later(a: str | None, b: str | None) -> str | None:
+    if a and b:
+        return a if a >= b else b
+    return a or b
+
+
+# ---------------------------------------------------------------------------
+# Clean-pass judging (spec §5.4)
+# ---------------------------------------------------------------------------
+
+
+CLEAN_PASS_WINDOW_RADIUS = 1   # 前 1 句 + 当前 + 后 1 句
+PLAY_THROUGH_MARGIN_SEC = 0.5  # spec §5.4「结束时间前 0.5 秒视为完整播过」
+
+
+def clean_pass_window(sentence_idx: int, total: int) -> set[int]:
+    lo = max(0, sentence_idx - CLEAN_PASS_WINDOW_RADIUS)
+    hi = min(total - 1, sentence_idx + CLEAN_PASS_WINDOW_RADIUS)
+    return set(range(lo, hi + 1))
+
+
+def judge_clean_pass(
+    *,
+    sentence_idx: int,
+    total_sentences: int,
+    sentence_end_sec: float,
+    max_played_time_pos: float,
+    struggle_indices: set[int],
+) -> str:
+    """Return 'clean' | 'dirty' | 'not_played'.
+
+    - clean: clip played past sentence.end - 0.5s, no replay/mark in 3-句 window.
+    - dirty: clip played past sentence.end - 0.5s, but window has struggle.
+    - not_played: clip did not reach this sentence's end within margin.
+    """
+    if max_played_time_pos + 1e-3 < sentence_end_sec - PLAY_THROUGH_MARGIN_SEC:
+        return "not_played"
+    window = clean_pass_window(sentence_idx, total_sentences)
+    if struggle_indices & window:
+        return "dirty"
+    return "clean"

@@ -9,11 +9,24 @@ import os
 import platform
 import subprocess
 import sys
+import time
 import uuid
 from pathlib import Path
 
 from db import connect, create_session, init_db
-from feed import Clip, Feed, active_memory_indices_in_range, feed_unplayed_items, mark_clip_played, remove_clip_from_feed
+from feed import (
+    Clip,
+    Feed,
+    active_memory_indices_in_range,
+    feed_played_clip_count,
+    feed_unplayed_items,
+)
+from daily_feed import (
+    abandon_clip,
+    ensure_today_feed,
+    load_current_feed,
+    record_clip_played,
+)
 from library import load_pool, resolve_episode
 from paths import DATA_DIR, LOGS_DIR, SESSIONS_DIR, ensure_data_dirs
 from play import (
@@ -22,6 +35,7 @@ from play import (
     close_feed_mpv,
     mpv_ipc_show_text,
     preload_feed_clip,
+    show_feed_progress_osd,
     start_feed_mpv,
     start_modifier_mark_helper,
     switch_feed_clip,
@@ -30,12 +44,39 @@ from play import (
 )
 from learning_progress import count_new_graduations, snapshot_graduation_state
 from subtitle_parser import load_or_parse_sentences
-from rolling_feed import ROLLING_SLOT, ensure_current_feed, load_current_feed
+from subtitle_display import display_subtitle_path, load_subtitle_mode, normalize_subtitle_mode
 from session_ingest import ingest_session_events
 from marks_export_watcher import MarksExportWatcher
 
 PLAY_FEED_LOCK = DATA_DIR / "play_feed.lock"
 PLAY_FEED_LOG = LOGS_DIR / "play_feed.log"
+
+# How long to keep the "复习完成" OSD on screen before mpv exits.
+COMPLETION_OSD_MS = 2500
+
+
+def feed_progress_text(
+    session_pos: int,
+    session_total: int,
+    *,
+    today_pos: int,
+    today_total: int,
+) -> str:
+    """Build the per-clip OSD progress string shown on each clip transition.
+
+    ``today_pos`` counts clips already played today plus the current session item.
+    ``session_pos`` is 1-based within this launch's unplayed playlist only.
+    """
+    session_remaining = max(0, session_total - session_pos)
+    return (
+        f"今日 {today_pos}/{today_total} · "
+        f"本条 {session_pos}/{session_total} · 还剩 {session_remaining} 条"
+    )
+
+
+def feed_completion_text(total: int) -> str:
+    """OSD shown for ~2 seconds after the final clip before mpv exits."""
+    return f"复习完成 · 共 {total} 条"
 
 
 def _process_alive(pid: int) -> bool:
@@ -73,6 +114,34 @@ def feed_playback_running() -> bool:
         return True
     finally:
         handle.close()
+
+
+def get_unplayed_for_play(pool_id: str) -> tuple[Feed, list[tuple[int, Clip]], int, int] | None:
+    """Load today's feed and the unplayed playlist for mpv (clip_index order)."""
+    feed = load_current_feed(pool_id)
+    if not feed or not feed.clips:
+        return None
+    with connect() as conn:
+        playlist = feed_unplayed_items(conn, feed)
+        played_count = feed_played_clip_count(conn, feed)
+    return feed, playlist, played_count, len(feed.clips)
+
+
+def stop_stale_feed_playback() -> bool:
+    """Kill play_feed when it holds the lock but no mpv window is available."""
+    if not feed_playback_running():
+        return False
+    if focus_mpv_window():
+        return False
+    pid = _read_lock_pid()
+    if pid is not None and _process_alive(pid):
+        try:
+            os.kill(pid, 15)
+            time.sleep(0.2)
+        except OSError:
+            pass
+    PLAY_FEED_LOCK.unlink(missing_ok=True)
+    return True
 
 
 def focus_mpv_window() -> bool:
@@ -138,11 +207,15 @@ def play_feed_clip(
     can_go_prev: bool = False,
     use_preload: bool = False,
     preload_next: tuple[int, Clip] | None = None,
+    progress_text: str | None = None,
+    subtitle_mode: str | None = None,
 ) -> tuple[int, str, subprocess.Popen | None, subprocess.Popen | None]:
     """Play one feed clip in a shared mpv window (same position across clips)."""
     init_db()
     pool = load_pool(pool_id)
     episode = resolve_episode(pool, clip.episode_num)
+    resolved_subtitle_mode = normalize_subtitle_mode(subtitle_mode or load_subtitle_mode())
+    display_ass_path = display_subtitle_path(episode.ass_path, resolved_subtitle_mode)
 
     session_id = uuid.uuid4().hex
     events_path = SESSIONS_DIR / f"{session_id}.jsonl"
@@ -177,10 +250,12 @@ def play_feed_clip(
     )
     mark_watcher.start()
     try:
-        if proc is None or proc.poll() is not None:
+        started_new_mpv = proc is None or proc.poll() is not None
+        if started_new_mpv:
             proc, ipc_path = start_feed_mpv(
                 video_path=episode.video_path,
                 ass_path=episode.ass_path,
+                display_ass_path=display_ass_path,
                 start=clip.start_sec,
                 end=clip.end_sec,
                 session_id=session_id,
@@ -196,6 +271,7 @@ def play_feed_clip(
                 ipc_path,
                 video_path=episode.video_path,
                 ass_path=episode.ass_path,
+                display_ass_path=display_ass_path,
                 start=clip.start_sec,
                 end=clip.end_sec,
                 events_path=events_path,
@@ -205,15 +281,23 @@ def play_feed_clip(
                 use_preload=use_preload,
                 episode_num=episode.episode_num,
                 episode_title=episode.title,
+                progress_text=progress_text,
             )
         if proc is not None and proc.poll() is None and wait_feed_mpv_ipc(ipc_path):
+            if started_new_mpv and progress_text:
+                show_feed_progress_osd(ipc_path, progress_text)
             if preload_next is not None:
                 next_index, next_clip = preload_next
                 next_episode = resolve_episode(pool, next_clip.episode_num)
+                next_display_ass_path = display_subtitle_path(
+                    next_episode.ass_path,
+                    resolved_subtitle_mode,
+                )
                 preload_feed_clip(
                     ipc_path,
                     video_path=next_episode.video_path,
                     ass_path=next_episode.ass_path,
+                    display_ass_path=next_display_ass_path,
                     start=next_clip.start_sec,
                     end=next_clip.end_sec,
                     clip_index=next_index,
@@ -226,12 +310,17 @@ def play_feed_clip(
     finally:
         mark_watcher.stop()
 
-    ingest_session_events(
-        events_path=events_path,
-        session_id=session_id,
-        episode_id=episode.episode_id,
-        ass_path=episode.ass_path,
-    )
+    if action not in {"remove_clip", "prev_clip"}:
+        record_clip_played(pool_id, feed.feed_id, clip_index, events_path)
+    try:
+        ingest_session_events(
+            events_path=events_path,
+            session_id=session_id,
+            episode_id=episode.episode_id,
+            ass_path=episode.ass_path,
+        )
+    except Exception:
+        pass
     if action not in {"remove_clip", "prev_clip"}:
         with connect() as conn:
             after_graduation = snapshot_graduation_state(
@@ -249,8 +338,6 @@ def play_feed_clip(
                 f"🎓 本段 {new_graduations} 句出师 · 继续",
                 2500,
             )
-    if action not in {"remove_clip", "prev_clip"}:
-        mark_clip_played(pool_id, feed.feed_id, clip_index, events_path)
     return code, action, proc, mark_helper
 
 
@@ -258,7 +345,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Play the rolling recommendation feed")
     parser.add_argument("--pool", default="bcs-s04")
     # `--slot` kept for backward compat with launchd / shortcuts; ignored.
-    parser.add_argument("--slot", default=ROLLING_SLOT)
+    parser.add_argument("--slot", default="daily")
+    parser.add_argument("--subtitle-mode", choices=["english", "none"], default=None)
     args = parser.parse_args()
 
     lock_handle = acquire_play_feed_lock()
@@ -267,30 +355,33 @@ def main() -> int:
         return 1
 
     try:
-        return run_feed(args.pool)
+        return run_feed(args.pool, subtitle_mode=args.subtitle_mode)
     finally:
         fcntl.flock(lock_handle.fileno(), fcntl.LOCK_UN)
         lock_handle.close()
 
 
-def run_feed(pool_id: str) -> int:
-    feed = ensure_current_feed(pool_id)
-    if not feed or not feed.clips:
+def run_feed(pool_id: str, *, subtitle_mode: str | None = None) -> int:
+    ensure_today_feed(pool_id)
+    loaded = get_unplayed_for_play(pool_id)
+    if not loaded:
         print("No clips in feed.", file=sys.stderr)
         return 1
-
-    with connect() as conn:
-        playlist = feed_unplayed_items(conn, feed)
+    feed, playlist, today_played, today_total = loaded
     if not playlist:
         print("Today's feed clips are all played. Click 重新生成 on the dashboard for a fresh list.")
         return 0
 
-    print(f"Playing rolling feed ({len(playlist)} clips) — one player window")
+    print(
+        f"Playing rolling feed ({len(playlist)} unplayed of {today_total}, "
+        f"{today_played} already done) — one player window"
+    )
     proc: subprocess.Popen | None = None
     mark_helper: subprocess.Popen | None = None
     ipc_path = FEED_MPV_IPC
     index = 0
     preloaded_clip_index: int | None = None
+    finished_naturally = False
     try:
         while index < len(playlist):
             clip_index, clip = playlist[index]
@@ -304,6 +395,12 @@ def run_feed(pool_id: str) -> int:
                 f"[{index + 1}/{len(playlist)}] E{clip.episode_num:02d} "
                 f"{clip.start_sec:.0f}-{clip.end_sec:.0f}s"
             )
+            progress_text = feed_progress_text(
+                index + 1,
+                len(playlist),
+                today_pos=today_played + index + 1,
+                today_total=today_total,
+            )
             code, action, proc, mark_helper = play_feed_clip(
                 pool_id,
                 feed,
@@ -315,6 +412,8 @@ def run_feed(pool_id: str) -> int:
                 can_go_prev=index > 0,
                 use_preload=use_preload,
                 preload_next=preload_next,
+                progress_text=progress_text,
+                subtitle_mode=subtitle_mode,
             )
 
             if index + 1 < len(playlist):
@@ -326,9 +425,12 @@ def run_feed(pool_id: str) -> int:
                 print("Exited feed mode.")
                 return 0
             if action == "remove_clip":
-                remove_clip_from_feed(pool_id, ROLLING_SLOT, clip_index)
-                playlist.pop(index)
-                feed = load_current_feed(pool_id) or feed
+                abandon_clip(pool_id, feed.feed_id, clip_index)
+                reloaded = get_unplayed_for_play(pool_id)
+                if not reloaded:
+                    return 0
+                feed, playlist, today_played, today_total = reloaded
+                index = 0
                 preloaded_clip_index = None
                 print("Removed clip from feed; playing next...")
                 continue
@@ -341,7 +443,13 @@ def run_feed(pool_id: str) -> int:
             if code != 0 and action not in {"next_clip", "end"}:
                 return code
             index += 1
+        finished_naturally = True
     finally:
+        if finished_naturally and proc is not None and proc.poll() is None:
+            completion_msg = feed_completion_text(len(playlist))
+            if ipc_path.exists():
+                mpv_ipc_show_text(ipc_path, completion_msg, COMPLETION_OSD_MS)
+                time.sleep(COMPLETION_OSD_MS / 1000.0)
         close_feed_mpv(proc, ipc_path, mark_helper)
 
     print("Feed finished.")

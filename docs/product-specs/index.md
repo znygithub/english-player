@@ -7,6 +7,7 @@
 | 模块 | 状态 | 产品规格 | 技术文档 |
 |------|------|----------|----------|
 | 看板 | 已实现 | [dashboard.md](dashboard.md) | [../tech-docs/dashboard.md](../tech-docs/dashboard.md) |
+| 资源配对 | 原型 | [resource-pairing.md](resource-pairing.md)（单一拖放区 · 自动配对 PRD） | `tools/library_import.py` |
 | 播放 | 已实现 | [playback.md](playback.md) | [../tech-docs/playback.md](../tech-docs/playback.md) |
 | 推荐流 | 已实现 | [recommendation-feed.md](recommendation-feed.md) | [../tech-docs/recommendation-feed.md](../tech-docs/recommendation-feed.md) |
 
@@ -17,6 +18,7 @@
 | 文档 | 说明 |
 |------|------|
 | [new-user-onboarding.md](new-user-onboarding.md) | 新用户从配置到每日使用的旅程 |
+| [consumer-onboarding.md](consumer-onboarding.md) | 面向正式用户的产品化 onboarding 与资源导入方案 |
 | [../core-beliefs.md](../core-beliefs.md) | 产品定位与学习哲学 |
 | [../PRODUCT_SENSE.md](../PRODUCT_SENSE.md) | 产品边界与决策原则 |
 

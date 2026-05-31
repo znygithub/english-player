@@ -77,7 +77,7 @@ mpv 收不到单独的 `flagsChanged`（修饰键），Darwin 上额外：
 
 ## player.lua 要点
 
-- `mp.add_forced_key_binding`：ENTER（双按 0.45s 判 prev）、LEFT/RIGHT、M/m（覆盖静音）、darwin 上 `0x3C`
+- `mp.add_forced_key_binding`：ENTER / LEFT（0.45s 连按判 prev，单次 replay）、RIGHT、M/m（覆盖静音）、darwin 上 `0x3C`
 - `mp.register_script_message("mark-important", mark_sentence)` — 供 IPC 助手调用
 - `mark_sentence()`：JSONL 追加 `manual_mark` + `important:true` + `ai_note:user_marked_important`；OSD「已标记 · 重要句」
 - feed 连播时 ↓ → `next_clip`，Delete / Backspace → `remove_clip`，ESC / Meta+ESC → `quit_all`；单段推荐时 ESC 单次退出、连按删除后退出
@@ -95,6 +95,7 @@ mpv 收不到单独的 `flagsChanged`（修饰键），Darwin 上额外：
 
 - 选集模式：每次播放创建 `session_id`，Lua 向 `~/.english-player/sessions/<id>.jsonl` 追加 JSON 行
 - 事件类型：`replay`、`prev_sentence`、`next_sentence`、`manual_mark`、`progress`（约每 10s）、`shutdown`
+- 重听后 1 秒内触发上一句：Lua 撤销刚写入的 `replay`，只保留 `prev_sentence`；入库时 `watch_event_merge.py` 再次合并相邻 replay→prev
 - feed 动作：`next_clip` / `remove_clip` / `quit_all`（仅 `--feed`，由 `session_actions.py` 消费）
 
 ### session_ingest.py

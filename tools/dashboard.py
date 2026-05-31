@@ -10,38 +10,114 @@ import subprocess
 import sys
 import time
 import webbrowser
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from db import connect, episode_stats, init_db, summary_stats
-from feed import Clip, Feed, due_sentence_count, feed_unplayed_items
-from forgetting import retrievability_label
-from library import format_time, load_pool, status_label
-from paths import PROJECT_ROOT
+from db import connect, episode_stats, init_db, set_daily_goal, summary_stats
+from feed import Clip, Feed, feed_unplayed_items
+from library import format_time, list_pools, load_pool, status_label
+from paths import LOGS_DIR, PROJECT_ROOT
 from play_feed import PLAY_FEED_LOG, feed_playback_running, focus_mpv_window
-from rolling_feed import (
-    ROLLING_SLOT,
-    ensure_current_feed,
-    regenerate_current_feed,
-)
+from daily_feed import append_extra, build_today_feed
+from daily_feed import ensure_today_feed as ensure_current_feed
+from daily_feed import load_current_feed, regenerate_today_feed as regenerate_current_feed
 from marks_export import (
     episode_part_count,
     load_marks_dashboard,
     sentences_for_part,
 )
-from recommendation_pool import (
-    QUEUE_LABELS,
-    load_recommendation_pool,
-    pool_list_part_count,
-    slice_pool_items,
-)
 from learning_progress import load_simple_stats
-from scheduler import FEED_SIZE
+from phrase_loops import phrase_loop_by_slug, phrase_loops_for_pool
+from subtitle_display import load_subtitle_mode, normalize_subtitle_mode, save_subtitle_mode
+from today_progress import compute_pool_stats, compute_today_progress
+
+FEED_SIZE = 30
+
+QUEUE_LABELS = {
+    "urgent": "快忘了",
+    "due": "待复习",
+    "near_due": "巩固中",
+}
+
+
+def retrievability_label(value) -> str:
+    if value is None:
+        return "待复习"
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return "待复习"
+    if value < 0.35:
+        return "快忘了"
+    if value < 0.7:
+        return "待复习"
+    return "巩固中"
+
+
+def due_sentence_count(conn, pool_id: str) -> int:
+    row = conn.execute(
+        """
+        SELECT COUNT(*) AS c
+        FROM sentence_memory_v2 m
+        JOIN episodes e ON e.id = m.episode_id
+        WHERE e.pool_id = ?
+          AND m.status = 'reviewing'
+          AND COALESCE(m.clean_pass_count, 0) < 2
+        """,
+        (pool_id,),
+    ).fetchone()
+    return int(row["c"] or 0) if row else 0
+
+
+def load_recommendation_pool(conn, pool_id: str) -> dict:
+    row = conn.execute(
+        """
+        SELECT COUNT(*) AS c
+        FROM sentence_memory_v2 m
+        JOIN episodes e ON e.id = m.episode_id
+        WHERE e.pool_id = ?
+          AND m.status = 'reviewing'
+          AND COALESCE(m.clean_pass_count, 0) < 2
+        """,
+        (pool_id,),
+    ).fetchone()
+    active_count = int(row["c"] or 0) if row else 0
+    return {
+        "memory_pool_size": active_count,
+        "available_sentence_count": active_count,
+        "waiting_sentence_count": 0,
+        "cooldown_filtered_count": 0,
+        "feed_size": FEED_SIZE,
+        "queue_counts": {"urgent": 0, "due": 0, "near_due": 0},
+        "by_queue": {"urgent": [], "due": [], "near_due": []},
+    }
+
+
+def pool_list_part_count(count: int, part_size: int = 25) -> int:
+    return max(1, (count + part_size - 1) // part_size)
+
+
+def slice_pool_items(items: list, part: int, part_size: int = 25) -> list:
+    start = max(0, part - 1) * part_size
+    return items[start : start + part_size]
 
 DEFAULT_PORT = 8765
 PLAY_SCRIPT = PROJECT_ROOT / "tools" / "play.py"
 PLAY_FEED_SCRIPT = PROJECT_ROOT / "tools" / "play_feed.py"
+PLAY_PHRASE_FEED_SCRIPT = PROJECT_ROOT / "tools" / "play_phrase_feed.py"
+PLAY_PHRASE_FEED_LOG = LOGS_DIR / "phrase_feed.log"
+DASHBOARD_POOL_COOKIE = "english_player_pool"
+
+
+def valid_pool_id(pool_id: str | None, fallback: str = "bcs-s04") -> str:
+    pool_ids = {pool["id"] for pool in list_pools()}
+    if pool_id in pool_ids:
+        return str(pool_id)
+    if fallback in pool_ids:
+        return fallback
+    return sorted(pool_ids)[0] if pool_ids else fallback
 
 
 def _feed_tab_href(
@@ -194,11 +270,8 @@ def render_feed_clips_section(
         return f"""
       <div class="section-head">
         <div>
-          <p class="panel-desc">由 {pool_points} 个复习点位择优拼成视频（相近标记会合并）· 播完可点「重新生成」换一批 · 空闲 30 分钟后也会自动刷新 · ↑=上一视频 · ↓=下一视频 · Delete=删除 · ESC=关闭连播{due_hint}</p>
+          <p class="panel-desc">由 {pool_points} 个复习点位择优拼成视频（相近标记会合并）· 空闲 30 分钟后会自动刷新 · ↑=上一视频 · ↓=下一视频 · Delete=删除 · ESC=关闭连播{due_hint}</p>
         </div>
-        <form method="post" action="/feed/regenerate">
-          <button type="submit" class="secondary">重新生成</button>
-        </form>
       </div>
       {status_banner}
       <p class="empty">暂无推荐视频，请先观看并产生回看记录，或点「重新生成」</p>
@@ -209,11 +282,13 @@ def render_feed_clips_section(
     total_sec = sum(c.duration_sec for _, c in unplayed)
     clip_items = []
     for index, clip in unplayed:
-        if clip.source == "watch":
-            label = retrievability_label(clip.retrievability)
+        clip_source = getattr(clip, "source", None) or "reviewing"
+        clip_retrievability = getattr(clip, "retrievability", None)
+        if clip_source == "watch":
+            label = retrievability_label(clip_retrievability)
             source = f"基于回看 · {label}"
-        elif clip.source in ("urgent", "due", "near_due"):
-            label = retrievability_label(clip.retrievability)
+        elif clip_source in ("urgent", "due", "near_due", "reviewing"):
+            label = retrievability_label(clip_retrievability)
             source = f"复习队列 · {label}"
         else:
             source = "探索片段"
@@ -237,11 +312,8 @@ def render_feed_clips_section(
     return f"""
       <div class="section-head">
         <div>
-          <p class="panel-desc">由 {pool_points} 个复习点位择优拼成视频（相近标记会合并）· 播完可点「重新生成」换一批 · 空闲 30 分钟后也会自动刷新 · ↑=上一视频 · ↓=下一视频 · Delete=删除 · ESC=关闭连播{due_hint}</p>
+          <p class="panel-desc">由 {pool_points} 个复习点位择优拼成视频（相近标记会合并）· 空闲 30 分钟后会自动刷新 · ↑=上一视频 · ↓=下一视频 · Delete=删除 · ESC=关闭连播{due_hint}</p>
         </div>
-        <form method="post" action="/feed/regenerate">
-          <button type="submit" class="secondary">重新生成</button>
-        </form>
       </div>
       {status_banner}
       <section class="feed-block">
@@ -259,7 +331,55 @@ def render_feed_clips_section(
     """
 
 
+def _today_progress_label(state: str) -> tuple[str, str]:
+    return {
+        "not_started": ("今日还没开始", "播放今日推荐"),
+        "in_progress": ("今日复习中", "继续复习"),
+        "goal_done": ("今日目标已完成", "复习更多"),
+        "extra_in_progress": ("加练进行中", "继续加练"),
+        "all_done": ("复习池已清空", "今天先收工"),
+        "cold_start": ("还没有复习信号", "先去播放看板看一集"),
+    }.get(state, ("今日复习", "开始复习"))
+
+
+def render_today_progress_card(pool_id: str, feed: Feed | None) -> str:
+    pool_stats = compute_pool_stats(pool_id)
+    progress = compute_today_progress(pool_id, feed)
+    title, cta = _today_progress_label(progress.state)
+    pct = min(100.0, max(0.0, progress.progress_pct))
+    disabled = " disabled" if progress.state in {"all_done", "cold_start"} else ""
+    return f"""
+      <section class="today-progress {html.escape(progress.state)}">
+        <div class="today-progress-head">
+          <div>
+            <p class="today-progress-title">{html.escape(title)}</p>
+            <p class="today-progress-sub">
+              今日 {progress.today_played_sentences}/{progress.today_total_sentences} 句 ·
+              视频 {progress.today_played_videos}/{progress.today_video_count} 条 ·
+              复习池 {pool_stats.reviewing_total} 个点位 · 已掌握 {pool_stats.mastered_total}
+            </p>
+          </div>
+          <form method="post" action="/feed/play-all" class="today-progress-cta">
+            <button type="submit"{disabled}>{html.escape(cta)}</button>
+          </form>
+        </div>
+        <form method="post" action="/feed/daily-goal" class="daily-goal-form">
+          <label for="daily-goal">每日目标</label>
+          <select id="daily-goal" name="goal" onchange="this.form.submit()">
+            {''.join(f'<option value="{n}"{" selected" if n == progress.daily_goal else ""}>{n} 句</option>' for n in (10, 20, 30, 40, 60))}
+          </select>
+        </form>
+        <div class="progress-row">
+          <span class="progress-label">今日进度</span>
+          <div class="progress-track"><div class="progress-fill" style="width:{pct:.1f}%"></div></div>
+          <span class="progress-num">{pct:.0f}%</span>
+        </div>
+      </section>
+    """
+
+
 def render_feed_section(
+    pool_id: str,
     feed: Feed | None,
     pool_data: dict,
     due_count: int = 0,
@@ -297,6 +417,7 @@ def render_feed_section(
 
     return f"""
     <div class="tab-panel-inner">
+      {render_today_progress_card(pool_id, feed)}
       {nav}
       {body}
     </div>
@@ -558,7 +679,93 @@ def render_simple_stats_section(stats: dict) -> str:
     """
 
 
-def render_board_section(stats, summary) -> str:
+def render_phrase_loop_section(pool_id: str) -> str:
+    phrases = phrase_loops_for_pool(pool_id)
+    if not phrases:
+        return """
+    <div class="tab-panel-inner phrase-page">
+      <p class="empty">当前剧集还没有整理 Phrase Loop。</p>
+    </div>
+    """
+
+    pool = load_pool(pool_id)
+    episode_titles = {
+        int(ep["num"]): str(ep["title"])
+        for ep in pool.get("episodes", [])
+    }
+    phrases_by_episode: dict[int, list] = {}
+    for item in phrases:
+        phrases_by_episode.setdefault(item.episode_num, []).append(item)
+
+    groups = []
+    for episode_num in sorted(phrases_by_episode):
+        items = phrases_by_episode[episode_num]
+        title = episode_titles.get(episode_num, "")
+        cards = []
+        for item in items:
+            context = "".join(f"<li>{html.escape(line)}</li>" for line in item.context_lines)
+            cards.append(
+                f"""
+            <article class="phrase-card">
+              <div class="phrase-scene">E{item.episode_num:02d} · {html.escape(item.scene_title)}</div>
+              <h2>{html.escape(item.phrase)}</h2>
+              <p class="phrase-zh">{html.escape(item.zh)}</p>
+              <ol class="phrase-context">{context}</ol>
+              <form method="post" action="/phrase/play">
+                <input type="hidden" name="slug" value="{html.escape(item.slug)}">
+                <button type="submit" class="phrase-play">从这里用 MPV 连续播放</button>
+              </form>
+            </article>
+                """
+            )
+        groups.append(
+            f"""
+        <details class="phrase-episode" {"open" if episode_num == min(phrases_by_episode) else ""}>
+          <summary>
+            <span>E{episode_num:02d} · {html.escape(title)}</span>
+            <small>{len(items)} 句</small>
+          </summary>
+          <section class="phrase-grid">{''.join(cards)}</section>
+        </details>
+            """
+        )
+
+    return f"""
+    <div class="tab-panel-inner phrase-page">
+      <section class="phrase-hero">
+        <div>
+          <p>先按季和集收起来；打开某一集，再挑一句丢回原剧语境里反复听。</p>
+          <p class="phrase-keys">MPV 中：↓ 下一条 · ↑ 上一条 · ESC 退出</p>
+        </div>
+        <form method="post" action="/phrase/play-all">
+          <button type="submit">用 MPV 连续播放全部</button>
+        </form>
+      </section>
+      <section class="phrase-episodes">{''.join(groups)}</section>
+    </div>
+    """
+
+
+def render_subtitle_mode_control(subtitle_mode: str) -> str:
+    subtitle_mode = normalize_subtitle_mode(subtitle_mode)
+    english_checked = " checked" if subtitle_mode == "english" else ""
+    none_checked = " checked" if subtitle_mode == "none" else ""
+    return f"""
+      <form method="post" action="/playback/subtitle-mode" class="subtitle-mode-form">
+        <span class="setting-label">字幕</span>
+        <label class="seg-option">
+          <input type="radio" name="subtitle_mode" value="english"{english_checked} onchange="this.form.submit()">
+          <span>纯英文字幕</span>
+        </label>
+        <label class="seg-option">
+          <input type="radio" name="subtitle_mode" value="none"{none_checked} onchange="this.form.submit()">
+          <span>无字幕</span>
+        </label>
+      </form>
+    """
+
+
+def render_board_section(stats, summary, *, subtitle_mode: str) -> str:
     cards = []
     for item in stats:
         progress_width = min(100, max(0, item.progress_pct))
@@ -596,6 +803,9 @@ def render_board_section(stats, summary) -> str:
         )
     return f"""
     <div class="tab-panel-inner">
+      <section class="board-settings">
+        {render_subtitle_mode_control(subtitle_mode)}
+      </section>
       <section class="summary">
         <div><strong>{summary["episode_count"]}</strong><span>总集数</span></div>
         <div><strong>{summary["started_count"]}</strong><span>已开看</span></div>
@@ -630,14 +840,17 @@ def render_dashboard(
         simple_stats = load_simple_stats(conn, pool_id)
     summary = summary_stats(stats)
     feed_playing = feed_playback_running()
+    subtitle_mode = load_subtitle_mode()
 
-    if active_tab not in {"feed", "board", "marks", "progress"}:
+    if active_tab not in {"feed", "phrase", "board", "marks", "progress"}:
         active_tab = "feed"
     feed_active = "active" if active_tab == "feed" else ""
+    phrase_active = "active" if active_tab == "phrase" else ""
     board_active = "active" if active_tab == "board" else ""
     marks_active = "active" if active_tab == "marks" else ""
     progress_active = "active" if active_tab == "progress" else ""
     feed_hidden = "" if active_tab == "feed" else " hidden"
+    phrase_hidden = "" if active_tab == "phrase" else " hidden"
     board_hidden = "" if active_tab == "board" else " hidden"
     marks_hidden = "" if active_tab == "marks" else " hidden"
     progress_hidden = "" if active_tab == "progress" else " hidden"
@@ -654,8 +867,18 @@ def render_dashboard(
         refresh_href = marks_refresh
     elif active_tab == "progress":
         refresh_href = "/?tab=progress"
+    elif active_tab == "phrase":
+        refresh_href = "/?tab=phrase"
     else:
         refresh_href = f"/?tab={active_tab}"
+
+    pool_options = []
+    for item in list_pools():
+        selected = " selected" if item["id"] == pool_id else ""
+        label = item.get("title_zh") or item.get("title") or item["id"]
+        pool_options.append(
+            f'<option value="{html.escape(item["id"])}"{selected}>{html.escape(label)}</option>'
+        )
 
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -737,6 +960,49 @@ def render_dashboard(
     }}
     .summary strong {{ display: block; font-size: 24px; margin-bottom: 4px; }}
     .summary span {{ color: var(--muted); font-size: 13px; }}
+    .board-settings {{
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 16px;
+    }}
+    .subtitle-mode-form {{
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #12151c;
+    }}
+    .setting-label {{
+      color: var(--muted);
+      font-size: 13px;
+      padding: 0 8px;
+    }}
+    .seg-option {{
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+    }}
+    .seg-option input {{
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }}
+    .seg-option span {{
+      min-width: 92px;
+      text-align: center;
+      border-radius: 8px;
+      padding: 8px 12px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+    }}
+    .seg-option input:checked + span {{
+      background: var(--accent);
+      color: #081018;
+    }}
     .grid {{
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -813,11 +1079,32 @@ def render_dashboard(
       align-items: center;
       margin-bottom: 18px;
       gap: 12px;
+      flex-wrap: wrap;
     }}
     .toolbar a {{
       color: var(--accent);
       text-decoration: none;
       font-size: 14px;
+    }}
+    .toolbar-actions {{
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }}
+    .pool-select-form {{
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }}
+    .pool-select-form select {{
+      background: #12151c;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
     }}
     .section-head {{
       display: flex;
@@ -826,6 +1113,39 @@ def render_dashboard(
       gap: 12px;
       margin-bottom: 16px;
     }}
+    .today-progress {{
+      background: linear-gradient(135deg, rgba(110, 168, 254, 0.10), rgba(110, 168, 254, 0.02));
+      border: 1px solid rgba(110, 168, 254, 0.28);
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }}
+    .today-progress.goal_done {{
+      background: linear-gradient(135deg, rgba(255, 191, 105, 0.14), rgba(255, 191, 105, 0.02));
+      border-color: rgba(255, 191, 105, 0.45);
+    }}
+    .today-progress.all_done {{
+      background: linear-gradient(135deg, rgba(61, 220, 151, 0.16), rgba(61, 220, 151, 0.03));
+      border-color: rgba(61, 220, 151, 0.45);
+    }}
+    .today-progress-head {{
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 14px;
+    }}
+    .today-progress-title {{ margin: 0 0 4px; font-size: 17px; font-weight: 700; }}
+    .today-progress-sub {{ margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }}
+    .today-progress-cta button {{ width: auto; min-width: 130px; }}
+    .today-progress-cta button:disabled {{ opacity: 0.5; cursor: not-allowed; }}
+    .daily-goal-form {{ display: flex; gap: 8px; align-items: center; margin-bottom: 10px; font-size: 13px; color: var(--muted); }}
+    .daily-goal-form select {{ background: #12151c; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }}
+    .progress-row {{ display: flex; align-items: center; gap: 12px; margin-top: 8px; }}
+    .progress-label {{ flex: 0 0 76px; color: var(--muted); font-size: 12px; }}
+    .progress-track {{ flex: 1; height: 10px; background: rgba(255, 255, 255, 0.06); border-radius: 999px; overflow: hidden; }}
+    .progress-fill {{ height: 100%; background: linear-gradient(90deg, var(--accent), #89c0ff); border-radius: 999px; }}
+    .progress-num {{ flex: 0 0 auto; color: var(--text); font-size: 13px; min-width: 44px; text-align: right; }}
     .feed-block + .feed-block {{
       margin-top: 20px;
       padding-top: 20px;
@@ -1142,11 +1462,113 @@ def render_dashboard(
     .stat-delta {{ color: var(--green); font-size: 0.875rem; margin-top: 0.5rem; }}
     .stat-delta.zero {{ color: var(--muted); }}
     .stats-footer {{ text-align: center; color: var(--muted); margin-top: 3rem; font-size: 0.85rem; }}
+    .phrase-page {{
+      padding: 2px 0 4px;
+    }}
+    .phrase-hero {{
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 18px;
+      padding: 4px 0 14px;
+      border-bottom: 1px solid var(--border);
+    }}
+    .phrase-hero p {{
+      margin: 0;
+      max-width: 620px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.5;
+    }}
+    .phrase-hero form {{ margin: 0; flex: 0 0 auto; }}
+    .phrase-hero button {{ width: auto; min-width: 180px; }}
+    .phrase-keys {{ margin-top: 4px !important; font-size: 13px !important; }}
+    .phrase-grid {{
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 14px;
+    }}
+    .phrase-episodes {{
+      display: grid;
+      gap: 12px;
+    }}
+    .phrase-episode {{
+      background: #12151c;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0;
+      overflow: hidden;
+    }}
+    .phrase-episode summary {{
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      font-weight: 700;
+      color: var(--text);
+    }}
+    .phrase-episode summary small {{
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+    }}
+    .phrase-episode[open] {{
+      border-color: rgba(110, 168, 254, 0.45);
+    }}
+    .phrase-episode[open] .phrase-grid {{
+      padding: 0 16px 16px;
+    }}
+    .phrase-card {{
+      background: #12151c;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }}
+    .phrase-scene {{
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }}
+    .phrase-card h2 {{
+      margin: 0;
+      font-size: 24px;
+      line-height: 1.1;
+    }}
+    .phrase-zh {{
+      margin: -2px 0 2px;
+      color: var(--muted);
+      font-size: 14px;
+    }}
+    .phrase-context {{
+      margin: 2px 0 4px;
+      padding-left: 20px;
+      color: #d7dee8;
+      font-size: 13px;
+      line-height: 1.45;
+    }}
+    .phrase-context li {{
+      margin: 0 0 4px;
+    }}
+    .phrase-play {{
+      margin-top: auto;
+    }}
     @media (max-width: 800px) {{
       .summary {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
       .marks-summary {{ grid-template-columns: 1fr; }}
       .pool-summary {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
       .pool-queue-grid {{ grid-template-columns: 1fr; }}
+      .phrase-grid {{ grid-template-columns: 1fr; }}
+      .board-settings {{ justify-content: stretch; }}
+      .subtitle-mode-form {{ width: 100%; }}
+      .seg-option {{ flex: 1; }}
+      .seg-option span {{ width: 100%; }}
     }}
   </style>
 </head>
@@ -1157,16 +1579,27 @@ def render_dashboard(
         <h1>{html.escape(pool["title_zh"])}</h1>
         <div class="subtitle">{html.escape(pool["title"])} · 本地学习看板</div>
       </div>
-      <a href="{refresh_href}">刷新</a>
+      <div class="toolbar-actions">
+        <form class="pool-select-form" method="get" action="/">
+          <input type="hidden" name="tab" value="{html.escape(active_tab)}">
+          <label for="pool-select">当前季</label>
+          <select id="pool-select" name="pool" onchange="this.form.submit()">
+            {''.join(pool_options)}
+          </select>
+        </form>
+        <a href="{refresh_href}">刷新</a>
+      </div>
     </div>
     <nav class="tabs">
       <a class="tab {feed_active}" href="/?tab=feed">今日推荐</a>
+      <a class="tab {phrase_active}" href="/?tab=phrase">Phrase Loop</a>
       <a class="tab {progress_active}" href="/?tab=progress">学习数据</a>
       <a class="tab {board_active}" href="/?tab=board">播放看板</a>
       <a class="tab {marks_active}" href="/?tab=marks">标记</a>
     </nav>
     <section class="tab-panel{feed_hidden}" id="tab-feed">
       {render_feed_section(
+        pool_id,
         feed,
         pool_data,
         due_count,
@@ -1177,11 +1610,14 @@ def render_dashboard(
         feed_playing=feed_playing,
       )}
     </section>
+    <section class="tab-panel{phrase_hidden}" id="tab-phrase">
+      {render_phrase_loop_section(pool_id)}
+    </section>
     <section class="tab-panel{progress_hidden}" id="tab-progress">
       {render_simple_stats_section(simple_stats)}
     </section>
     <section class="tab-panel{board_hidden}" id="tab-board">
-      {render_board_section(stats, summary)}
+      {render_board_section(stats, summary, subtitle_mode=subtitle_mode)}
     </section>
     <section class="tab-panel{marks_hidden}" id="tab-marks">
       {render_marks_section(marks_view, active_ep=marks_ep, active_part=marks_part)}
@@ -1200,8 +1636,12 @@ def launch_play(
     feed_mode: bool = False,
     feed_id: str | None = None,
     clip_index: int | None = None,
+    phrase_loop=None,
+    subtitle_mode: str | None = None,
 ) -> None:
     cmd = [sys.executable, str(PLAY_SCRIPT), "--pool", pool_id, "--episode", str(episode_num)]
+    if subtitle_mode is not None:
+        cmd.extend(["--subtitle-mode", normalize_subtitle_mode(subtitle_mode)])
     if start is not None:
         cmd.extend(["--start", str(start)])
     if end is not None:
@@ -1212,6 +1652,22 @@ def launch_play(
         cmd.extend(["--feed-id", feed_id])
     if clip_index is not None:
         cmd.extend(["--clip-index", str(clip_index)])
+    if phrase_loop is not None:
+        cmd.extend(
+            [
+                "--phrase-loop",
+                "--phrase-loop-start",
+                str(phrase_loop.loop_start),
+                "--phrase-loop-end",
+                str(phrase_loop.loop_end),
+                "--phrase-focus-start",
+                str(phrase_loop.focus_start),
+                "--phrase-focus-end",
+                str(phrase_loop.focus_end),
+                "--phrase-text",
+                phrase_loop.phrase,
+            ]
+        )
     subprocess.Popen(cmd, cwd=str(PROJECT_ROOT), start_new_session=True)
 
 
@@ -1224,10 +1680,11 @@ def launch_feed_clip(pool_id: str, feed: Feed, clip: Clip, clip_index: int) -> N
         feed_mode=True,
         feed_id=feed.feed_id,
         clip_index=clip_index,
+        subtitle_mode=load_subtitle_mode(),
     )
 
 
-def launch_feed_all(pool_id: str) -> str:
+def launch_feed_all(pool_id: str, *, subtitle_mode: str | None = None) -> str:
     """Start sequential feed playback. Returns a status token for the dashboard."""
     if feed_playback_running():
         focus_mpv_window()
@@ -1238,7 +1695,14 @@ def launch_feed_all(pool_id: str) -> str:
     log_handle.write(f"\n--- play_feed start pool={pool_id} ---\n")
     log_handle.flush()
     proc = subprocess.Popen(
-        [sys.executable, str(PLAY_FEED_SCRIPT), "--pool", pool_id],
+        [
+            sys.executable,
+            str(PLAY_FEED_SCRIPT),
+            "--pool",
+            pool_id,
+            "--subtitle-mode",
+            normalize_subtitle_mode(subtitle_mode or load_subtitle_mode()),
+        ],
         cwd=str(PROJECT_ROOT),
         start_new_session=True,
         stdout=log_handle,
@@ -1256,14 +1720,82 @@ def launch_feed_all(pool_id: str) -> str:
     return "started" if feed_playback_running() else "failed"
 
 
+def launch_phrase_feed(pool_id: str, *, start_slug: str | None = None) -> str:
+    PLAY_PHRASE_FEED_LOG.parent.mkdir(parents=True, exist_ok=True)
+    log_handle = PLAY_PHRASE_FEED_LOG.open("a", encoding="utf-8")
+    log_handle.write(f"\n--- play_phrase_feed start pool={pool_id} start_slug={start_slug or ''} ---\n")
+    log_handle.flush()
+    cmd = [sys.executable, str(PLAY_PHRASE_FEED_SCRIPT), "--pool", pool_id]
+    if start_slug:
+        cmd.extend(["--start-slug", start_slug])
+    proc = subprocess.Popen(
+        cmd,
+        cwd=str(PROJECT_ROOT),
+        start_new_session=True,
+        stdout=log_handle,
+        stderr=subprocess.STDOUT,
+    )
+    log_handle.close()
+    time.sleep(0.2)
+    if proc.poll() is not None:
+        return "failed"
+    return "started"
+
+
+def _launch_unplayed_feed(pool_id: str, *, subtitle_mode: str | None = None) -> str:
+    return launch_feed_all(pool_id, subtitle_mode=subtitle_mode)
+
+
+def start_or_continue_feed(pool_id: str, *, subtitle_mode: str | None = None) -> str:
+    """State-machine entrypoint for the dashboard's primary review button."""
+    feed = load_current_feed(pool_id)
+    progress = compute_today_progress(pool_id, feed)
+    use_unplayed_wrapper = False
+    if feed is None or progress.state == "not_started":
+        feed = build_today_feed(pool_id)
+        use_unplayed_wrapper = True
+    elif progress.state == "goal_done":
+        feed = append_extra(pool_id)
+
+    if use_unplayed_wrapper:
+        return _launch_unplayed_feed(pool_id, subtitle_mode=subtitle_mode)
+    if not feed:
+        return "empty"
+    with connect() as conn:
+        if not feed_unplayed_items(conn, feed):
+            return "empty"
+    return launch_feed_all(pool_id, subtitle_mode=subtitle_mode)
+
+
 def make_handler(pool_id: str):
     class Handler(BaseHTTPRequestHandler):
+        def current_pool_id(self, params: dict[str, list[str]] | None = None) -> str:
+            requested = None
+            if params:
+                requested = params.get("pool", [None])[0]
+            if not requested:
+                cookie = SimpleCookie(self.headers.get("Cookie", ""))
+                morsel = cookie.get(DASHBOARD_POOL_COOKIE)
+                requested = morsel.value if morsel else None
+            return valid_pool_id(requested, pool_id)
+
+        def send_dashboard_headers(self, body: bytes, current_pool: str) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header(
+                "Set-Cookie",
+                f"{DASHBOARD_POOL_COOKIE}={current_pool}; Path=/; SameSite=Lax",
+            )
+            self.end_headers()
+
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
             if parsed.path not in {"/", "/index.html"}:
                 self.send_error(404)
                 return
             params = parse_qs(parsed.query)
+            current_pool = self.current_pool_id(params)
             tab = params.get("tab", ["feed"])[0]
             feed_msg = params.get("feed_msg", [None])[0]
             feed_view = "clips"
@@ -1295,7 +1827,7 @@ def make_handler(pool_id: str):
                 except ValueError:
                     marks_part = 1
             body = render_dashboard(
-                pool_id,
+                current_pool,
                 active_tab=tab,
                 feed_msg=feed_msg,
                 feed_view=feed_view,
@@ -1304,10 +1836,7 @@ def make_handler(pool_id: str):
                 marks_ep=marks_ep,
                 marks_part=marks_part,
             ).encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
+            self.send_dashboard_headers(body, current_pool)
             self.wfile.write(body)
 
         def do_POST(self) -> None:
@@ -1315,40 +1844,55 @@ def make_handler(pool_id: str):
             length = int(self.headers.get("Content-Length", "0"))
             body = self.rfile.read(length).decode("utf-8")
             params = parse_qs(body)
+            current_pool = self.current_pool_id(params)
 
             feed_msg: str | None = None
-            if parsed.path in {"/play", "/marks/play"}:
+            if parsed.path == "/playback/subtitle-mode":
+                save_subtitle_mode(params.get("subtitle_mode", ["english"])[0])
+            elif parsed.path in {"/play", "/marks/play"}:
                 episode = int(params.get("episode", ["0"])[0])
                 start_raw = params.get("start", [None])[0]
                 start = float(start_raw) if start_raw not in (None, "") else None
-                launch_play(pool_id, episode, start=start)
-            elif parsed.path == "/feed/regenerate":
-                regenerate_current_feed(pool_id)
+                launch_play(current_pool, episode, start=start, subtitle_mode=load_subtitle_mode())
             elif parsed.path == "/feed/play":
                 index = int(params.get("index", ["0"])[0])
-                feed = ensure_current_feed(pool_id)
+                feed = ensure_current_feed(current_pool)
                 if 0 <= index < len(feed.clips):
-                    launch_feed_clip(pool_id, feed, feed.clips[index], index)
+                    launch_feed_clip(current_pool, feed, feed.clips[index], index)
             elif parsed.path == "/feed/play-all":
-                feed = ensure_current_feed(pool_id)
+                feed_msg = start_or_continue_feed(current_pool, subtitle_mode=load_subtitle_mode())
+            elif parsed.path == "/feed/daily-goal":
+                try:
+                    goal = int(params.get("goal", ["30"])[0])
+                except ValueError:
+                    goal = 30
                 with connect() as conn:
-                    unplayed = feed_unplayed_items(conn, feed) if feed else []
-                if unplayed:
-                    feed_msg = launch_feed_all(pool_id)
-                else:
-                    feed_msg = "empty"
+                    set_daily_goal(conn, current_pool, goal)
+                    conn.commit()
+                regenerate_current_feed(current_pool)
+            elif parsed.path == "/phrase/play":
+                slug = params.get("slug", [""])[0]
+                phrase = phrase_loop_by_slug(current_pool, slug)
+                if phrase is None:
+                    self.send_error(404)
+                    return
+                feed_msg = launch_phrase_feed(current_pool, start_slug=slug)
+            elif parsed.path == "/phrase/play-all":
+                feed_msg = launch_phrase_feed(current_pool)
             else:
                 self.send_error(404)
                 return
 
             location_extra = ""
-            if parsed.path == "/play":
+            if parsed.path in {"/play", "/playback/subtitle-mode"}:
                 redirect_tab = "board"
             elif parsed.path == "/marks/play":
                 redirect_tab = "marks"
                 ep_play = params.get("episode", [None])[0]
                 if ep_play:
                     location_extra = f"&ep={ep_play}"
+            elif parsed.path in {"/phrase/play", "/phrase/play-all"}:
+                redirect_tab = "phrase"
             else:
                 redirect_tab = "feed"
             location = f"/?tab={redirect_tab}{location_extra}"
@@ -1356,6 +1900,10 @@ def make_handler(pool_id: str):
                 location += f"&feed_msg={feed_msg}"
             self.send_response(303)
             self.send_header("Location", location)
+            self.send_header(
+                "Set-Cookie",
+                f"{DASHBOARD_POOL_COOKIE}={current_pool}; Path=/; SameSite=Lax",
+            )
             self.end_headers()
 
         def log_message(self, format: str, *args) -> None:

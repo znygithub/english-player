@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from db import (
@@ -11,14 +10,13 @@ from db import (
     finish_session,
     insert_event,
     update_episode_progress,
-    upsert_sentence_memory_on_watch,
     utc_now,
 )
 from coverage import heard_indices_from_events
-from db import apply_heard_indices
-from signal_processor import process_watch_signals
+from signal_processor import apply_heard_from_watch, process_watch_signals
 from subtitle_parser import load_or_parse_sentences, sentence_at_time
 from marks_export_watcher import export_after_ingest
+from watch_event_merge import load_events_jsonl
 
 
 MANUAL_MARK_AI_NOTE = "user_marked_important"
@@ -40,10 +38,7 @@ def ingest_session_events(
     replay_sentences: set[int] = set()
 
     with connect() as conn:
-        for line in events_path.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            payload = json.loads(line)
+        for payload in load_events_jsonl(events_path):
             event_type = payload["type"]
             time_pos = payload.get("time_pos")
             sentence_idx = payload.get("sentence_idx")
@@ -87,20 +82,8 @@ def ingest_session_events(
                 sentence_zh=sentence_zh,
                 ai_note=ai_note,
             )
-            # Legacy v1 memory update
-            if (
-                sentence_idx is not None
-                and event_type in {"replay", "prev_sentence", "manual_mark"}
-            ):
-                upsert_sentence_memory_on_watch(
-                    conn,
-                    episode_id=episode_id,
-                    sentence_idx=int(sentence_idx),
-                    event_type=event_type,
-                    at=utc_now(),
-                )
 
-        # v2 memory update: process aggregated signals for initial difficulty
+        # v2 memory updates: per-sentence aggregated counts + status revive
         process_watch_signals(
             conn,
             episode_id=episode_id,
@@ -110,7 +93,12 @@ def ingest_session_events(
 
         heard = heard_indices_from_events(events_path, sentences)
         if heard:
-            apply_heard_indices(conn, episode_id=episode_id, heard_indices=heard, at=utc_now())
+            apply_heard_from_watch(
+                conn,
+                episode_id=episode_id,
+                heard_indices=heard,
+                at=utc_now(),
+            )
 
         finish_session(
             conn,

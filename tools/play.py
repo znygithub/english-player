@@ -19,18 +19,110 @@ from library import resolve_episode, load_pool
 from mpv_opts import build_mpv_base_opts
 from mpv_window import MPV_WINDOW_STATE_PATH, mpv_ipc_request
 from paths import DATA_DIR, SESSIONS_DIR, ensure_data_dirs
-from feed import mark_clip_played, remove_clip_from_feed
+from daily_feed import abandon_clip, record_clip_played
 from session_actions import peek_feed_action, read_feed_action
 from session_ingest import ingest_session_events
 from marks_export_watcher import MarksExportWatcher
+from subtitle_parser import load_or_parse_sentences, segments_cache_path
+from subtitle_display import display_subtitle_path, load_subtitle_mode, normalize_subtitle_mode
 
 FEED_MPV_IPC = DATA_DIR / "feed_mpv.ipc.sock"
+
+
+def _parse_time_value(value: str) -> float:
+    hours, minutes, rest = value.split(":")
+    return int(hours) * 3600 + int(minutes) * 60 + float(rest)
+
+
+def _clean_ass_text(value: str) -> str:
+    import re
+
+    value = re.sub(r"\{[^}]*\}", "", value)
+    value = value.replace("\\N", " ")
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def _extract_phrase_english(raw_text: str) -> str:
+    import re
+
+    chunks = [_clean_ass_text(chunk) for chunk in raw_text.split("\\N")]
+    chunks = [chunk for chunk in chunks if chunk]
+    if len(chunks) >= 2:
+        return chunks[-1]
+    if chunks and re.search(r"[A-Za-z]", chunks[0]):
+        return chunks[0]
+    return ""
+
+
+def build_phrase_data_file(
+    *,
+    ass_path: Path,
+    loop_start: float,
+    loop_end: float,
+    focus_start: float,
+    focus_end: float,
+    phrase_text: str | None,
+) -> Path:
+    import re
+
+    lines = []
+    for raw_line in ass_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if not raw_line.startswith("Dialogue:"):
+            continue
+        parts = raw_line.split(",", 9)
+        if len(parts) < 10:
+            continue
+        start = _parse_time_value(parts[1])
+        end = _parse_time_value(parts[2])
+        if end < loop_start or start > loop_end:
+            continue
+        text = _extract_phrase_english(parts[9])
+        if not text:
+            continue
+        overlap_focus = start < focus_end and end > focus_start
+        if overlap_focus and phrase_text:
+            text = phrase_text
+        lines.append(
+            {
+                "start": start,
+                "end": end,
+                "text": text,
+                "focus": overlap_focus,
+            }
+        )
+
+    ensure_data_dirs()
+    phrase_dir = DATA_DIR / "phrase-loops"
+    phrase_dir.mkdir(parents=True, exist_ok=True)
+    path = phrase_dir / f"{uuid.uuid4().hex}.json"
+    path.write_text(
+        json.dumps(
+            {
+                "loop_start": loop_start,
+                "loop_end": loop_end,
+                "focus_start": focus_start,
+                "focus_end": focus_end,
+                "phrase_text": phrase_text or "",
+                "lines": lines,
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def ensure_sentence_segments_file(ass_path: Path) -> Path:
+    load_or_parse_sentences(ass_path)
+    return segments_cache_path(ass_path)
 
 
 def build_feed_clip_payload(
     *,
     video_path: Path,
     ass_path: Path,
+    display_ass_path: Path | None = None,
     start: float,
     end: float | None,
     events_path: Path | None = None,
@@ -40,12 +132,16 @@ def build_feed_clip_payload(
     episode_title: str | None = None,
     can_go_prev: bool = False,
     use_preload: bool = False,
+    progress_text: str | None = None,
+    phrase_data_file: Path | None = None,
 ) -> dict:
     payload: dict = {
         "video": str(video_path),
-        "ass": str(ass_path),
         "start": start,
+        "segments_file": str(ensure_sentence_segments_file(ass_path)),
     }
+    if display_ass_path is not None:
+        payload["ass"] = str(display_ass_path)
     if end is not None:
         payload["clip_end"] = end
     if events_path is not None:
@@ -62,7 +158,22 @@ def build_feed_clip_payload(
     payload["can_go_prev"] = "yes" if can_go_prev else "no"
     if use_preload:
         payload["use_preload"] = "yes"
+    if progress_text:
+        payload["progress_text"] = progress_text
+    if phrase_data_file is not None:
+        payload["phrase_data_file"] = str(phrase_data_file)
     return payload
+
+
+def show_feed_progress_osd(ipc_path: Path, text: str) -> None:
+    """Show feed queue progress after mpv is ready (first clip in a session)."""
+    if not text:
+        return
+    payload = {"text": text}
+    for attempt in range(8):
+        if send_feed_script_message(ipc_path, "english-player-feed-progress", payload):
+            return
+        time.sleep(0.12 * (attempt + 1))
 
 
 def send_feed_script_message(ipc_path: Path, message: str, payload: dict) -> bool:
@@ -90,7 +201,8 @@ def wait_feed_mpv_ipc(ipc_path: Path, timeout: float = 5.0) -> bool:
 
 
 def slot_from_feed_id(feed_id: str) -> str | None:
-    for slot in ("noon", "evening"):
+    # Daily-feed only model; old noon/evening kept for back-compat.
+    for slot in ("daily", "noon", "evening"):
         if feed_id.endswith(f"-{slot}"):
             return slot
     return None
@@ -175,19 +287,37 @@ def ensure_modifier_mark_helper() -> Path | None:
     return binary if binary.exists() else None
 
 
+def modifier_mark_helper_command(ipc_path: Path, keycode: str) -> tuple[list[str], str] | None:
+    """Return the helper command for right-Shift marking on macOS.
+
+    Prefer the Python helper because existing Accessibility grants are tied to
+    the Python executable used by the dashboard. The Swift helper remains as a
+    fallback for installs without the Python bridge.
+    """
+    helper_py = Path(__file__).resolve().parent / "modifier_mark_helper.py"
+    if helper_py.exists():
+        if not ensure_modifier_mark_accessibility():
+            return None
+        return (
+            [sys.executable, str(helper_py), f"--ipc={ipc_path}", f"--keycode={keycode}"],
+            sys.executable,
+        )
+    binary = ensure_modifier_mark_helper()
+    if binary:
+        return (
+            [str(binary), f"--ipc={ipc_path}", f"--keycode={keycode}"],
+            str(binary),
+        )
+    return None
+
+
 def start_modifier_mark_helper(ipc_path: Path, keycode: str = "0x3C") -> subprocess.Popen | None:
     if platform.system() != "Darwin":
         return None
-    if not ensure_modifier_mark_accessibility():
+    helper = modifier_mark_helper_command(ipc_path, keycode)
+    if helper is None:
         return None
-    helper_py = Path(__file__).resolve().parent / "modifier_mark_helper.py"
-    if not helper_py.exists():
-        binary = ensure_modifier_mark_helper()
-        if not binary:
-            return None
-        cmd = [str(binary), f"--ipc={ipc_path}", f"--keycode={keycode}"]
-    else:
-        cmd = [sys.executable, str(helper_py), f"--ipc={ipc_path}", f"--keycode={keycode}"]
+    cmd, permission_target = helper
 
     for _ in range(50):
         if ipc_path.exists():
@@ -207,7 +337,7 @@ def start_modifier_mark_helper(ipc_path: Path, keycode: str = "0x3C") -> subproc
         err = (proc.stderr.read() if proc.stderr else b"").decode(errors="replace").strip()
         print(
             "  ⚠ 右 Shift 标记助手未启动。"
-            + (f" {err}" if err else f" 请在辅助功能中启用 {Path(sys.executable).name}。"),
+            + (f" {err}" if err else f" 请在辅助功能中启用 {Path(permission_target).name}。"),
             file=sys.stderr,
         )
         return None
@@ -218,6 +348,7 @@ def build_mpv_command(
     *,
     video_path: Path,
     ass_path: Path,
+    display_ass_path: Path | None,
     start: float,
     end: float | None = None,
     session_id: str | None = None,
@@ -229,6 +360,7 @@ def build_mpv_command(
     can_go_prev: bool = False,
     keep_open: str = "no",
     use_length: bool = True,
+    phrase_data_file: Path | None = None,
 ) -> list[str]:
     script_path = Path(__file__).resolve().parent / "player.lua"
     base_opts = [o for o in build_mpv_base_opts() if not o.startswith("--keep-open")]
@@ -237,11 +369,14 @@ def build_mpv_command(
         "mpv",
         f"--start={start}",
         str(video_path),
-        f"--sub-file={ass_path}",
-        "--sub-visibility=no",
+        f"--sub-visibility={'yes' if display_ass_path is not None else 'no'}",
         f"--script={script_path}",
         *base_opts,
     ]
+    if display_ass_path is not None:
+        cmd.insert(3, f"--sub-file={display_ass_path}")
+    else:
+        cmd.insert(3, "--sid=no")
     if use_length and end is not None and end > start:
         cmd.insert(1, f"--length={end - start:.3f}")
 
@@ -251,7 +386,13 @@ def build_mpv_command(
     if events_path:
         script_opts.append(f"player-events_file={events_path}")
     ensure_data_dirs()
+    segments_file = ensure_sentence_segments_file(ass_path)
     script_opts.append(f"player-window_state_file={MPV_WINDOW_STATE_PATH}")
+    script_opts.append(f"player-segments_file={segments_file}")
+    if display_ass_path is not None:
+        script_opts.append("player-subtitle_default_visible=yes")
+    if phrase_data_file is not None:
+        script_opts.append(f"player-phrase_data_file={phrase_data_file}")
     if feed_mode:
         script_opts.append("player-mode=feed")
         if feed_chain:
@@ -275,14 +416,21 @@ def _print_mpv_help(
     feed_chain: bool = False,
     video_path: Path,
     ass_path: Path,
+    display_ass_path: Path | None,
     start: float,
     end: float | None,
     session_id: str | None,
+    phrase_loop: bool = False,
 ) -> None:
     print("English Player")
+    if phrase_loop:
+        print("  Phrase loop  -> focus phrase repeats in context")
+        print("  ESC          -> quit phrase loop")
     print("  Enter        -> replay current sentence")
-    print("  Double Enter -> previous sentence")
-    print("  Left / Right -> previous / next sentence")
+    print("  Left / Up    -> previous sentence")
+    print("  Right        -> next sentence")
+    print("  V            -> open English subtitles")
+    print("  Hold F       -> temporarily show subtitles")
     print("  M            -> mark current sentence (recommended)")
     print("  B            -> toggle subtitle cover block")
     print("  E            -> edit cover area (right sliders, drag to adjust)")
@@ -290,14 +438,15 @@ def _print_mpv_help(
     if feed_mode:
         if feed_chain:
             print("  Down Arrow   -> next video")
-            print("  Up Arrow     -> previous video")
+            print("  Up Arrow     -> previous sentence")
             print("  Delete       -> remove from recommendations")
             print("  ESC          -> close feed mode")
         else:
             print("  ESC          -> exit (wait ~0.45s; ESC x2 to remove)")
             print("  Cmd+ESC      -> exit feed mode")
     print(f"  Video        -> {video_path}")
-    print(f"  ASS (hidden) -> {ass_path}")
+    print(f"  ASS (index)  -> {ass_path}")
+    print(f"  Subtitle     -> {display_ass_path if display_ass_path else 'none'}")
     print(f"  Start        -> {start:.1f}s")
     if end is not None:
         print(f"  End          -> {end:.1f}s")
@@ -309,6 +458,7 @@ def launch_mpv(
     *,
     video_path: Path,
     ass_path: Path,
+    subtitle_mode: str | None = None,
     start: float,
     end: float | None = None,
     session_id: str | None = None,
@@ -318,10 +468,14 @@ def launch_mpv(
     feed_chain: bool = False,
     feed_id: str | None = None,
     clip_index: int | None = None,
+    phrase_data_file: Path | None = None,
 ) -> int:
+    resolved_subtitle_mode = normalize_subtitle_mode(subtitle_mode or load_subtitle_mode())
+    display_ass_path = display_subtitle_path(ass_path, resolved_subtitle_mode)
     cmd = build_mpv_command(
         video_path=video_path,
         ass_path=ass_path,
+        display_ass_path=display_ass_path,
         start=start,
         end=end,
         session_id=session_id,
@@ -330,6 +484,7 @@ def launch_mpv(
         feed_chain=feed_chain,
         feed_id=feed_id,
         clip_index=clip_index,
+        phrase_data_file=phrase_data_file,
     )
 
     ipc_path: Path | None = None
@@ -344,9 +499,11 @@ def launch_mpv(
         feed_chain=feed_chain,
         video_path=video_path,
         ass_path=ass_path,
+        display_ass_path=display_ass_path,
         start=start,
         end=end,
         session_id=session_id,
+        phrase_loop=phrase_data_file is not None,
     )
 
     proc = subprocess.Popen(cmd)
@@ -377,6 +534,7 @@ def start_feed_mpv(
     *,
     video_path: Path,
     ass_path: Path,
+    display_ass_path: Path | None = None,
     start: float,
     end: float | None,
     session_id: str,
@@ -384,6 +542,7 @@ def start_feed_mpv(
     feed_id: str,
     clip_index: int,
     can_go_prev: bool = False,
+    phrase_data_file: Path | None = None,
 ) -> tuple[subprocess.Popen, Path]:
     """Start one mpv window for the whole feed; window stays put across clips."""
     ensure_data_dirs()
@@ -391,6 +550,7 @@ def start_feed_mpv(
     cmd = build_mpv_command(
         video_path=video_path,
         ass_path=ass_path,
+        display_ass_path=display_ass_path,
         start=start,
         end=end,
         session_id=session_id,
@@ -402,6 +562,7 @@ def start_feed_mpv(
         can_go_prev=can_go_prev,
         keep_open="always",
         use_length=False,
+        phrase_data_file=phrase_data_file,
     )
     cmd.append(f"--input-ipc-server={FEED_MPV_IPC}")
     _print_mpv_help(
@@ -409,6 +570,7 @@ def start_feed_mpv(
         feed_chain=True,
         video_path=video_path,
         ass_path=ass_path,
+        display_ass_path=display_ass_path,
         start=start,
         end=end,
         session_id=session_id,
@@ -421,6 +583,7 @@ def switch_feed_clip(
     *,
     video_path: Path,
     ass_path: Path,
+    display_ass_path: Path | None = None,
     start: float,
     end: float | None,
     events_path: Path,
@@ -430,10 +593,13 @@ def switch_feed_clip(
     use_preload: bool = False,
     episode_num: int | None = None,
     episode_title: str | None = None,
+    progress_text: str | None = None,
+    phrase_data_file: Path | None = None,
 ) -> None:
     payload = build_feed_clip_payload(
         video_path=video_path,
         ass_path=ass_path,
+        display_ass_path=display_ass_path,
         start=start,
         end=end,
         events_path=events_path,
@@ -443,6 +609,8 @@ def switch_feed_clip(
         episode_title=episode_title,
         can_go_prev=can_go_prev,
         use_preload=use_preload,
+        progress_text=progress_text,
+        phrase_data_file=phrase_data_file,
     )
     send_feed_script_message(ipc_path, "english-player-new-clip", payload)
 
@@ -452,6 +620,7 @@ def preload_feed_clip(
     *,
     video_path: Path,
     ass_path: Path,
+    display_ass_path: Path | None = None,
     start: float,
     end: float | None,
     clip_index: int,
@@ -461,6 +630,7 @@ def preload_feed_clip(
     payload = build_feed_clip_payload(
         video_path=video_path,
         ass_path=ass_path,
+        display_ass_path=display_ass_path,
         start=start,
         end=end,
         clip_index=clip_index,
@@ -511,14 +681,48 @@ def play_episode(
     feed_mode: bool = False,
     feed_id: str | None = None,
     clip_index: int | None = None,
+    phrase_loop_start: float | None = None,
+    phrase_loop_end: float | None = None,
+    phrase_focus_start: float | None = None,
+    phrase_focus_end: float | None = None,
+    phrase_text: str | None = None,
+    subtitle_mode: str | None = None,
 ) -> tuple[int, str]:
     init_db()
     ensure_data_dirs()
     pool = load_pool(pool_id)
     episode = resolve_episode(pool, episode_num)
 
+    is_phrase_loop = (
+        phrase_loop_start is not None
+        and phrase_loop_end is not None
+        and phrase_focus_start is not None
+        and phrase_focus_end is not None
+    )
+    if is_phrase_loop:
+        phrase_data_file = build_phrase_data_file(
+            ass_path=episode.ass_path,
+            loop_start=phrase_loop_start,
+            loop_end=phrase_loop_end,
+            focus_start=phrase_focus_start,
+            focus_end=phrase_focus_end,
+            phrase_text=phrase_text,
+        )
+        code = launch_mpv(
+            video_path=episode.video_path,
+            ass_path=episode.ass_path,
+            subtitle_mode=subtitle_mode,
+            start=start if start is not None else phrase_loop_start,
+            end=None,
+            phrase_data_file=phrase_data_file,
+        )
+        return code, "end"
+
+    requested_start = start
+    if requested_start is None and phrase_loop_start is not None:
+        requested_start = phrase_loop_start
     with connect() as conn:
-        resume = start if start is not None else get_last_position(conn, episode.episode_id)
+        resume = requested_start if requested_start is not None else get_last_position(conn, episode.episode_id)
 
     session_id = uuid.uuid4().hex
     events_path = SESSIONS_DIR / f"{session_id}.jsonl"
@@ -543,6 +747,7 @@ def play_episode(
         code = launch_mpv(
             video_path=episode.video_path,
             ass_path=episode.ass_path,
+            subtitle_mode=subtitle_mode,
             start=resume,
             end=end,
             session_id=session_id,
@@ -568,7 +773,7 @@ def play_episode(
         and clip_index is not None
         and action != "remove_clip"
     ):
-        mark_clip_played(pool_id, feed_id, clip_index, events_path)
+        record_clip_played(pool_id, feed_id, clip_index, events_path)
     return code, action
 
 
@@ -583,7 +788,32 @@ def main() -> int:
     parser.add_argument("--feed", action="store_true", help="Enable feed mode shortcuts")
     parser.add_argument("--feed-id", help="Feed id for feed mode")
     parser.add_argument("--clip-index", type=int, help="Clip index in feed")
+    parser.add_argument("--phrase-loop", action="store_true", help="Loop a short context and highlight one phrase")
+    parser.add_argument("--phrase-loop-start", type=float, help="Phrase loop context start time in seconds")
+    parser.add_argument("--phrase-loop-end", type=float, help="Phrase loop context end time in seconds")
+    parser.add_argument("--phrase-focus-start", type=float, help="Focused phrase start time in seconds")
+    parser.add_argument("--phrase-focus-end", type=float, help="Focused phrase end time in seconds")
+    parser.add_argument("--phrase-text", help="Focused phrase text to display")
+    parser.add_argument("--subtitle-mode", choices=["english", "none"], default=None)
     args = parser.parse_args()
+
+    phrase_args = {}
+    if args.phrase_loop:
+        required = [
+            args.phrase_loop_start,
+            args.phrase_loop_end,
+            args.phrase_focus_start,
+            args.phrase_focus_end,
+        ]
+        if any(value is None for value in required):
+            parser.error("--phrase-loop requires --phrase-loop-start, --phrase-loop-end, --phrase-focus-start, and --phrase-focus-end")
+        phrase_args = {
+            "phrase_loop_start": args.phrase_loop_start,
+            "phrase_loop_end": args.phrase_loop_end,
+            "phrase_focus_start": args.phrase_focus_start,
+            "phrase_focus_end": args.phrase_focus_end,
+            "phrase_text": args.phrase_text,
+        }
 
     if not shutil.which("mpv"):
         print("mpv not found. Install with: brew install mpv", file=sys.stderr)
@@ -598,6 +828,8 @@ def main() -> int:
             feed_mode=args.feed,
             feed_id=args.feed_id,
             clip_index=args.clip_index,
+            subtitle_mode=args.subtitle_mode,
+            **phrase_args,
         )
         if (
             args.feed
@@ -605,10 +837,8 @@ def main() -> int:
             and args.feed_id
             and args.clip_index is not None
         ):
-            slot = slot_from_feed_id(args.feed_id)
-            if slot is not None:
-                remove_clip_from_feed(args.pool, slot, args.clip_index)
-                print("Removed clip from feed.")
+            abandon_clip(args.pool, args.feed_id, args.clip_index)
+            print("Abandoned clip — sentences moved to 已放弃.")
         return code
 
     if not args.video:
@@ -628,10 +858,23 @@ def main() -> int:
         print(f"Subtitle not found: {ass_path}", file=sys.stderr)
         return 1
 
+    phrase_data_file = None
+    if args.phrase_loop:
+        phrase_data_file = build_phrase_data_file(
+            ass_path=ass_path,
+            loop_start=args.phrase_loop_start,
+            loop_end=args.phrase_loop_end,
+            focus_start=args.phrase_focus_start,
+            focus_end=args.phrase_focus_end,
+            phrase_text=args.phrase_text,
+        )
+
     return launch_mpv(
         video_path=video_path,
         ass_path=ass_path,
-        start=args.start or 0.0,
+        subtitle_mode=args.subtitle_mode,
+        start=args.start if args.start is not None else (args.phrase_loop_start if args.phrase_loop else 0.0),
+        phrase_data_file=phrase_data_file,
     )
 
 

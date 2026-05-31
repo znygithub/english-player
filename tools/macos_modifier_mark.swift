@@ -1,14 +1,23 @@
 import Foundation
+import AppKit
 import ApplicationServices
 import Darwin
 
 final class MonitorState {
     var keyDown = false
+    var volumeUpDown = false
 }
 
-func sendMark(ipcPath: String) {
-    let payload = "{\"command\":[\"script-message\",\"mark-important\"]}\n"
-    guard let data = payload.data(using: .utf8) else { return }
+let systemDefinedEventRaw = 14
+let auxControlButtonSubtype = 8
+let nxKeyTypeSoundUp = 0
+let nxKeyDownFlag = 0x0A
+
+func sendScriptMessage(ipcPath: String, _ args: [String]) {
+    let command = ["script-message"] + args
+    guard let payloadData = try? JSONSerialization.data(withJSONObject: ["command": command]) else { return }
+    var payload = payloadData
+    payload.append(0x0A)
 
     let fd = socket(AF_UNIX, SOCK_STREAM, 0)
     if fd < 0 { return }
@@ -35,11 +44,29 @@ func sendMark(ipcPath: String) {
         }
     }
     if !connected { return }
-    data.withUnsafeBytes { buf in
+    payload.withUnsafeBytes { buf in
         if let base = buf.baseAddress {
             _ = write(fd, base, buf.count)
         }
     }
+}
+
+func sendMark(ipcPath: String) {
+    sendScriptMessage(ipcPath: ipcPath, ["mark-important"])
+}
+
+func sendSubtitleHold(ipcPath: String, event: String) {
+    sendScriptMessage(ipcPath: ipcPath, ["subtitle-hold", event])
+}
+
+func accessibilityTrusted(prompt: Bool) -> Bool {
+    let options: CFDictionary?
+    if prompt {
+        options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+    } else {
+        options = nil
+    }
+    return AXIsProcessTrustedWithOptions(options)
 }
 
 let ipcArg = CommandLine.arguments.first(where: { $0.hasPrefix("--ipc=") })
@@ -49,7 +76,11 @@ guard let ipcArg, ipcArg.count > 6, let keyArg, keyArg.count > 10 else {
     exit(1)
 }
 let ipcPath = String(ipcArg.dropFirst(6))
-let keyCode = Int64(keyArg.dropFirst(10), radix: 16) ?? 0
+let rawKeyCode = String(keyArg.dropFirst(10))
+let normalizedKeyCode = rawKeyCode.lowercased().hasPrefix("0x")
+    ? String(rawKeyCode.dropFirst(2))
+    : rawKeyCode
+let keyCode = Int64(normalizedKeyCode, radix: 16) ?? 0
 guard keyCode > 0 else {
     fputs("invalid --keycode\n", stderr)
     exit(1)
@@ -57,28 +88,52 @@ guard keyCode > 0 else {
 
 let state = MonitorState()
 
+if !accessibilityTrusted(prompt: true) {
+    fputs("Right Shift 标记需要「辅助功能」权限。请在系统设置中启用 macos_modifier_mark，然后重启播放。\n", stderr)
+    exit(1)
+}
+
 let callback: CGEventTapCallBack = { _, type, event, userInfo in
-    guard type == .flagsChanged else {
-        return Unmanaged.passUnretained(event)
-    }
     guard let raw = userInfo else { return Unmanaged.passUnretained(event) }
     let monitor = Unmanaged<MonitorState>.fromOpaque(raw).takeUnretainedValue()
 
-    guard event.getIntegerValueField(.keyboardEventKeycode) == keyCode else {
-        return Unmanaged.passUnretained(event)
+    if type.rawValue == systemDefinedEventRaw,
+       let nsEvent = NSEvent(cgEvent: event),
+       nsEvent.subtype.rawValue == auxControlButtonSubtype {
+        let data1 = Int64(nsEvent.data1)
+        let mediaKey = Int((data1 >> 16) & 0xFFFF)
+        if mediaKey != nxKeyTypeSoundUp {
+            return Unmanaged.passUnretained(event)
+        }
+        let mediaFlags = Int((data1 >> 8) & 0xFF)
+        let isDown = mediaFlags == nxKeyDownFlag
+        if isDown {
+            monitor.volumeUpDown = true
+            sendSubtitleHold(ipcPath: ipcPath, event: "down")
+        } else if monitor.volumeUpDown {
+            monitor.volumeUpDown = false
+            sendSubtitleHold(ipcPath: ipcPath, event: "up")
+        }
+        return nil
     }
 
-    let down = event.flags.contains(.maskShift)
-    if down && !monitor.keyDown {
-        monitor.keyDown = true
-        sendMark(ipcPath: ipcPath)
-    } else if !down {
-        monitor.keyDown = false
+    if type == .flagsChanged {
+        guard event.getIntegerValueField(.keyboardEventKeycode) == keyCode else {
+            return Unmanaged.passUnretained(event)
+        }
+
+        let down = event.flags.contains(.maskShift)
+        if monitor.keyDown {
+            monitor.keyDown = false
+        } else if down {
+            monitor.keyDown = true
+            sendMark(ipcPath: ipcPath)
+        }
     }
     return Unmanaged.passUnretained(event)
 }
 
-let mask = CGEventMask(1 << CGEventType.flagsChanged.rawValue)
+let mask = CGEventMask(1 << CGEventType.flagsChanged.rawValue) | CGEventMask(1 << systemDefinedEventRaw)
 guard let tap = CGEvent.tapCreate(
     tap: .cgSessionEventTap,
     place: .headInsertEventTap,

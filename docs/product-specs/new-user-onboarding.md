@@ -11,13 +11,15 @@
 
 ```
 配置视频库
-  └─ 视频 + ASS 字幕放入 video/
-  └─ 创建 library/<pool-id>.json（参考 library/bcs-s04.json）
+  └─ **方式 A（推荐 · 主路径）**：[资源配对 Tab](resource-pairing.md)（`/?tab=pair`）
+       把视频、字幕、文件夹或 `.zip` / `.rar` 拖进**同一个框**，自动分类左右栏、自动配对，确认后导入
+       详见 [resource-pairing.md](resource-pairing.md)；`.rar` 需本机安装 unar（`brew install unar`）
+  └─ 方式 B（手动）：视频 + ASS 字幕放入 `video/`，创建 `library/<pool-id>.json`
   └─ python3 tools/library.py index --pool <pool-id>
 
 首次观看
   └─ python3 tools/play.py --pool <pool-id> --episode 1
-  └─ Enter 重听难句 · ←/→ 跳句 · M 标记重要句
+  └─ Enter / ← 重听难句 · 连按 2 次跳上一句 · → 下一句 · M 标记重要句
 
 可选
   └─ python3 tools/dashboard.py 查看看板

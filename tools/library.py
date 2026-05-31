@@ -32,6 +32,29 @@ def load_pool(pool_id: str) -> dict:
     return json.loads(manifest.read_text(encoding="utf-8"))
 
 
+def list_pool_ids() -> list[str]:
+    if not LIBRARY_DIR.is_dir():
+        return []
+    return sorted(path.stem for path in LIBRARY_DIR.glob("*.json"))
+
+
+def list_pools() -> list[dict]:
+    pools: list[dict] = []
+    for pool_id in list_pool_ids():
+        try:
+            pool = load_pool(pool_id)
+        except (OSError, json.JSONDecodeError, KeyError):
+            continue
+        pools.append(
+            {
+                "id": pool_id,
+                "title": pool.get("title", pool_id),
+                "title_zh": pool.get("title_zh", pool_id),
+            }
+        )
+    return pools
+
+
 def resolve_episode(pool: dict, episode_num: int) -> EpisodeRef:
     pool_id = pool["id"]
     entry = next((ep for ep in pool["episodes"] if ep["num"] == episode_num), None)

@@ -12,7 +12,7 @@
 
 | 功能 | 说明 |
 |------|------|
-| **句级播放** | 基于 ASS/SRT 字幕，Enter 重播当前句、双击 Enter 上一句、←/→ 跳句 |
+| **句级播放** | 基于 ASS/SRT 字幕，Enter / ← 重播当前句、连按 2 次跳上一句、→ 下一句 |
 | **重要句标记** | 右 Shift 或 M 标记想留住的句子，自动导出到 `exports/` |
 | **字幕遮挡** | B 开关遮挡条、E 编辑位置，练听力时不看字幕 |
 | **进度看板** | 本地 Web 看板，查看每集进度、待复习句数 |
@@ -46,9 +46,9 @@ python3 tools/play.py --pool my-show --episode 1
 
 **播放快捷键：**
 
-- `Enter` — 重播当前句
-- 双击 `Enter` — 上一句
-- `←` / `→` — 上一句 / 下一句
+- `Enter` / `←` — 重播当前句
+- 0.45 秒内连按 `Enter` 或 `←` — 上一句
+- `→` — 下一句
 - `M` 或右 `Shift` — 标记重要句
 - `B` — 开关字幕遮挡条
 - `E` — 编辑遮挡条位置
@@ -131,8 +131,14 @@ English_player/
 # 列出剧集
 python3 tools/library.py list --pool my-show
 
+# 导入本地文件夹（MKV 自动抽 default 字幕，不复制大文件）
+python3 tools/library_import.py import-dir --dir video/your-folder --pool my-show
+
 # 手动导出标记句
 python3 tools/export_marks.py --pool my-show
+
+# 调用本机 Codex 分析已导出的标记句
+python3 tools/codex_analyze_marks.py --limit 5
 
 # 手动触发推荐刷新
 python3 tools/rolling_feed.py regenerate --pool my-show

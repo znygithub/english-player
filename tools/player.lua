@@ -2,9 +2,14 @@ local utils = require "mp.utils"
 local assdraw = require "mp.assdraw"
 
 local last_enter_at = 0
+local last_left_at = 0
+local last_replay_at = 0
 local last_esc_at = 0
 local esc_timer = nil
 local ESC_DOUBLE_SEC = 0.45
+local DOUBLE_TAP_SEC = 0.45
+local REPLAY_MERGE_SEC = 1.0
+local SUBTITLE_HOLD_MAX_SEC = 3.0
 local opts = {
   session_id = "",
   events_file = "",
@@ -15,6 +20,9 @@ local opts = {
   feed_id = "",
   clip_index = "",
   clip_end = "",
+  segments_file = "",
+  phrase_data_file = "",
+  subtitle_default_visible = "",
 }
 
 local clip_end_sec = nil
@@ -23,9 +31,14 @@ local pending_feed_clip = nil
 local preloaded_next = nil
 local preload_ready = false
 local pending_finalize_timer = nil
+local FEED_PROGRESS_OSD_SEC = 3.0
 
 local transition_overlay = mp.create_osd_overlay("ass-events")
 transition_overlay.z = 300
+local phrase_overlay = mp.create_osd_overlay("ass-events")
+phrase_overlay.z = 260
+local phrase_data = nil
+local phrase_intro_active = false
 
 local BLOCK_MIN_PCT = 0.03
 local BLOCK_DEFAULT_W_PCT = 0.5
@@ -52,6 +65,10 @@ local panel_state = { px = 0, py = 0, pw = BLOCK_PANEL_W, ph = 0, sliders = {} }
 local block_overlay = mp.create_osd_overlay("ass-events")
 block_overlay.z = 200
 local block_overlay_timer = nil
+local subtitle_hold_timer = nil
+local subtitle_hold_restore_visible = nil
+local sentence_segments = {}
+local osd_dimensions
 
 local function read_opts()
   local ok, options = pcall(require, "mp.options")
@@ -76,6 +93,13 @@ end
 local function toast(msg, duration)
   mp.osd_message(msg, duration or 2.5)
   mp.msg.info(msg)
+end
+
+local function show_feed_progress(text)
+  if not text or text == "" then
+    return
+  end
+  toast(text, FEED_PROGRESS_OSD_SEC)
 end
 
 local window_save_timer = nil
@@ -142,24 +166,199 @@ local function append_event(event_type, time_pos, extra_json)
   end
 end
 
+local function remove_last_replay_event()
+  local events_file = script_opt("events_file")
+  if not events_file then
+    return
+  end
+  local file = io.open(events_file, "r")
+  if not file then
+    return
+  end
+  local content = file:read("*a")
+  file:close()
+  if not content or content == "" then
+    return
+  end
+  local lines = {}
+  for line in content:gmatch("[^\r\n]+") do
+    if line ~= "" then
+      lines[#lines + 1] = line
+    end
+  end
+  if #lines == 0 then
+    return
+  end
+  local last = lines[#lines]
+  if not last:match('"type"%s*:%s*"replay"') then
+    return
+  end
+  lines[#lines] = nil
+  local out = io.open(events_file, "w")
+  if out then
+    if #lines > 0 then
+      out:write(table.concat(lines, "\n") .. "\n")
+    end
+    out:close()
+  end
+end
+
+local function record_replay()
+  append_event("replay")
+  last_replay_at = mp.get_time()
+end
+
+local function record_prev_sentence()
+  local now = mp.get_time()
+  if last_replay_at > 0 and (now - last_replay_at) < REPLAY_MERGE_SEC then
+    remove_last_replay_event()
+  end
+  append_event("prev_sentence")
+  last_replay_at = 0
+end
+
+local function load_sentence_segments(path)
+  sentence_segments = {}
+  if not path or path == "" then
+    return
+  end
+  local file = io.open(path, "r")
+  if not file then
+    mp.msg.warn("Sentence segments not found: " .. path)
+    return
+  end
+  local content = file:read("*a")
+  file:close()
+  local ok, data = pcall(utils.parse_json, content or "")
+  if not ok or type(data) ~= "table" or type(data.sentences) ~= "table" then
+    mp.msg.warn("Could not parse sentence segments: " .. path)
+    return
+  end
+  for _, item in ipairs(data.sentences) do
+    if type(item) == "table" and type(item.start) == "number" and type(item["end"]) == "number" then
+      sentence_segments[#sentence_segments + 1] = { start = item.start, ["end"] = item["end"] }
+    end
+  end
+end
+
+local function sentence_context(pos)
+  local previous_idx = nil
+  for idx, segment in ipairs(sentence_segments) do
+    if pos < segment.start - 0.05 then
+      return nil, previous_idx
+    end
+    if pos <= segment["end"] + 0.05 then
+      return idx, previous_idx
+    end
+    previous_idx = idx
+  end
+  return nil, previous_idx
+end
+
+local function seek_segment_start(idx, message)
+  local segment = sentence_segments[idx]
+  if not segment then
+    return false
+  end
+  mp.commandv("seek", segment.start, "absolute+exact")
+  mp.set_property_bool("pause", false)
+  log(message)
+  return true
+end
+
+local function seek_segment_current()
+  if #sentence_segments == 0 then
+    return false
+  end
+  local pos = mp.get_property_number("time-pos")
+  if not pos then
+    return false
+  end
+  local inside_idx, previous_idx = sentence_context(pos)
+  local target_idx = inside_idx or previous_idx or 1
+  return seek_segment_start(target_idx, "Replay sentence")
+end
+
+local function seek_segment_previous()
+  if #sentence_segments == 0 then
+    return false
+  end
+  local pos = mp.get_property_number("time-pos")
+  if not pos then
+    return false
+  end
+  local inside_idx, previous_idx = sentence_context(pos)
+  local target_idx = nil
+  if inside_idx then
+    target_idx = inside_idx - 1
+  else
+    target_idx = previous_idx
+  end
+  if not target_idx or target_idx < 1 then
+    toast("已是第一句", 1.2)
+    return true
+  end
+  return seek_segment_start(target_idx, "Previous sentence")
+end
+
+local function seek_segment_next()
+  if #sentence_segments == 0 then
+    return false
+  end
+  local pos = mp.get_property_number("time-pos")
+  if not pos then
+    return false
+  end
+  local inside_idx, previous_idx = sentence_context(pos)
+  local target_idx = nil
+  if inside_idx then
+    target_idx = inside_idx + 1
+  elseif previous_idx then
+    target_idx = previous_idx + 1
+  else
+    target_idx = 1
+  end
+  if not sentence_segments[target_idx] then
+    toast("已是最后一句", 1.2)
+    return true
+  end
+  return seek_segment_start(target_idx, "Next sentence")
+end
+
 local function seek_sentence(previous)
   if previous then
-    mp.commandv("sub-seek", "-1")
-    log("Previous sentence")
-    append_event("prev_sentence")
+    if not seek_segment_previous() then
+      mp.commandv("sub-seek", "-1")
+      mp.set_property_bool("pause", false)
+      log("Previous sentence")
+    end
+    record_prev_sentence()
   else
-    mp.commandv("sub-seek", "0")
-    log("Replay sentence")
-    append_event("replay")
+    if not seek_segment_current() then
+      mp.commandv("sub-seek", "0")
+      mp.set_property_bool("pause", false)
+      log("Replay sentence")
+    end
+    record_replay()
   end
-  mp.set_property_bool("pause", false)
 end
 
 local function seek_next_sentence()
-  mp.commandv("sub-seek", "1")
-  mp.set_property_bool("pause", false)
-  log("Next sentence")
+  if not seek_segment_next() then
+    mp.commandv("sub-seek", "1")
+    mp.set_property_bool("pause", false)
+    log("Next sentence")
+  end
   append_event("next_sentence")
+end
+
+local function seek_previous_sentence_start()
+  if not seek_segment_previous() then
+    mp.commandv("sub-seek", "-1")
+    mp.set_property_bool("pause", false)
+    log("Previous sentence")
+  end
+  record_prev_sentence()
 end
 
 local function mark_sentence()
@@ -174,6 +373,124 @@ end
 local function feed_chain()
   local value = script_opt("feed_chain")
   return value == "yes" or value == "true" or value == "1"
+end
+
+local function phrase_loop_mode()
+  return phrase_data ~= nil
+end
+
+local function ass_escape_text(text)
+  text = tostring(text or "")
+  text = text:gsub("\\", "\\\\")
+  text = text:gsub("{", "\\{")
+  text = text:gsub("}", "\\}")
+  text = text:gsub("\n", "\\N")
+  return text
+end
+
+local function load_phrase_data(path)
+  phrase_data = nil
+  if not path or path == "" then
+    return
+  end
+  local file = io.open(path, "r")
+  if not file then
+    mp.msg.warn("Phrase data not found: " .. path)
+    return
+  end
+  local content = file:read("*a")
+  file:close()
+  local ok, data = pcall(utils.parse_json, content or "")
+  if not ok or type(data) ~= "table" then
+    mp.msg.warn("Could not parse phrase data: " .. path)
+    return
+  end
+  if type(data.loop_start) ~= "number" or type(data.loop_end) ~= "number" then
+    mp.msg.warn("Phrase data missing loop_start/loop_end")
+    return
+  end
+  phrase_data = data
+end
+
+local function phrase_line_at(pos)
+  if not phrase_data or type(phrase_data.lines) ~= "table" then
+    return nil
+  end
+  for _, line in ipairs(phrase_data.lines) do
+    if type(line) == "table"
+      and type(line.start) == "number"
+      and type(line["end"]) == "number"
+      and pos >= line.start
+      and pos < line["end"] then
+      return line
+    end
+  end
+  return nil
+end
+
+local function update_phrase_overlay()
+  if not phrase_loop_mode() then
+    phrase_overlay:remove()
+    return
+  end
+  local osd_w, osd_h = osd_dimensions()
+  local pos = mp.get_property_number("time-pos")
+  if not osd_w or not pos then
+    return
+  end
+  local line = phrase_intro_active
+    and { text = phrase_data.phrase_text or "", focus = true }
+    or phrase_line_at(pos)
+  if not line or not line.text or line.text == "" then
+    phrase_overlay:remove()
+    return
+  end
+  local is_focus = line.focus == true
+  local font_size = is_focus and math.max(44, math.floor(osd_h * 0.070)) or math.max(30, math.floor(osd_h * 0.050))
+  local margin_v = is_focus and math.floor(osd_h * 0.115) or math.floor(osd_h * 0.090)
+  local color = is_focus and "00E8FF" or "F3F1EA"
+  phrase_overlay.res_x = osd_w
+  phrase_overlay.res_y = osd_h
+  phrase_overlay.data = string.format(
+    "{\\an2\\pos(%d,%d)\\bord4\\shad0\\b%d\\fs%d\\c&H%s&\\3c&H000000&}%s",
+    math.floor(osd_w / 2),
+    osd_h - margin_v,
+    is_focus and 1 or 0,
+    font_size,
+    color,
+    ass_escape_text(line.text)
+  )
+  phrase_overlay:update()
+end
+
+local function check_phrase_loop()
+  if not phrase_loop_mode() then
+    return
+  end
+  local pos = mp.get_property_number("time-pos")
+  if phrase_intro_active then
+    if pos and pos >= (phrase_data.focus_end or phrase_data.loop_start) - 0.03 then
+      phrase_intro_active = false
+      mp.commandv("seek", phrase_data.loop_start, "absolute+exact")
+      mp.set_property_bool("pause", false)
+      update_phrase_overlay()
+    end
+    return
+  end
+  if pos and pos >= phrase_data.loop_end - 0.03 then
+    mp.commandv("seek", phrase_data.loop_start, "absolute+exact")
+    mp.set_property_bool("pause", false)
+  end
+end
+
+local function start_phrase_intro()
+  if not phrase_loop_mode() then
+    return
+  end
+  phrase_intro_active = true
+  mp.commandv("seek", phrase_data.focus_start or phrase_data.loop_start, "absolute+exact")
+  mp.set_property_bool("pause", false)
+  update_phrase_overlay()
 end
 
 local function bind_forced_key(key, name, fn, opts)
@@ -327,7 +644,7 @@ local function save_block_config()
   end
 end
 
-local function osd_dimensions()
+function osd_dimensions()
   local ok, w, h = pcall(mp.get_osd_size)
   if ok and w and h and w > 0 and h > 0 then
     return w, h
@@ -667,9 +984,66 @@ local function on_enter_key()
     return
   end
   local now = mp.get_time()
-  local double_enter = (now - last_enter_at) < 0.45
+  local double_tap = (now - last_enter_at) < DOUBLE_TAP_SEC
   last_enter_at = now
-  seek_sentence(double_enter)
+  seek_sentence(double_tap)
+end
+
+local function on_left_key()
+  seek_previous_sentence_start()
+end
+
+local function stop_subtitle_hold_timer()
+  if subtitle_hold_timer then
+    subtitle_hold_timer:kill()
+    subtitle_hold_timer = nil
+  end
+end
+
+local function subtitle_default_visible()
+  local value = script_opt("subtitle_default_visible")
+  return value == "yes" or value == "true" or value == "1"
+end
+
+local function apply_subtitle_default()
+  mp.set_property_bool("sub-visibility", subtitle_default_visible())
+end
+
+local function toggle_subtitles()
+  stop_subtitle_hold_timer()
+  subtitle_hold_restore_visible = nil
+  local visible = mp.get_property_bool("sub-visibility")
+  mp.set_property_bool("sub-visibility", not visible)
+  toast(visible and "字幕已关闭" or "字幕已打开", 1.2)
+end
+
+local function restore_subtitle_hold()
+  subtitle_hold_timer = nil
+  if subtitle_hold_restore_visible ~= nil then
+    mp.set_property_bool("sub-visibility", subtitle_hold_restore_visible)
+    subtitle_hold_restore_visible = nil
+  else
+    apply_subtitle_default()
+  end
+end
+
+local function on_subtitle_hold_key(event)
+  local event_name = type(event) == "table" and event.event or "press"
+  if event_name == "down" or event_name == "press" then
+    stop_subtitle_hold_timer()
+    subtitle_hold_restore_visible = mp.get_property_bool("sub-visibility")
+    mp.set_property_bool("sub-visibility", true)
+    subtitle_hold_timer = mp.add_timeout(SUBTITLE_HOLD_MAX_SEC, restore_subtitle_hold)
+    return
+  end
+  if event_name == "up" then
+    stop_subtitle_hold_timer()
+    restore_subtitle_hold()
+  end
+end
+
+local function ignore_down_key()
+  toast("↓ 已屏蔽", 0.8)
 end
 
 local function cancel_esc_timer()
@@ -692,6 +1066,14 @@ local function finish_feed_clip(event_type)
 end
 
 local function on_esc()
+  if phrase_loop_mode() then
+    if feed_chain() then
+      append_event("quit_all")
+    end
+    phrase_overlay:remove()
+    mp.commandv("quit")
+    return
+  end
   if not feed_mode() then
     return
   end
@@ -759,13 +1141,16 @@ local function on_esc_quit_all()
 end
 
 local function help_text()
+  if phrase_loop_mode() then
+    return "Phrase loop: 当前短语会循环播放 | ESC=退出"
+  end
   if feed_mode() and feed_chain() then
-    return "推荐连播: ↓=下一视频 | Delete=删除 | ESC=关闭连播"
+    return "推荐连播: ↓=下一视频 | ←/↑=上一句 | →=下一句 | Delete=删除 | ESC=关闭连播"
   end
   if feed_mode() then
     return "推荐: ESC=下一段 | ESC×2=删除 | Cmd+ESC=退出"
   end
-  return "Enter=replay | dbl Enter=prev | ←/→=prev/next | M=标记 | B=遮挡 | E=编辑 | 右Shift=标记"
+  return "Enter=replay | ←/↑=prev | →=next | V=字幕开关 | hold F=临时字幕 | M=标记 | B=遮挡 | E=编辑 | 右Shift=标记"
 end
 
 local function on_enter()
@@ -870,7 +1255,22 @@ local function apply_feed_clip_options(data)
   else
     opts.clip_end = ""
   end
+  if data.segments_file and data.segments_file ~= "" then
+    opts.segments_file = data.segments_file
+  else
+    opts.segments_file = ""
+  end
+  if data.phrase_data_file and data.phrase_data_file ~= "" then
+    opts.phrase_data_file = data.phrase_data_file
+    load_phrase_data(opts.phrase_data_file)
+  elseif data.phrase_data_file ~= nil then
+    opts.phrase_data_file = ""
+    phrase_data = nil
+    phrase_intro_active = false
+    phrase_overlay:remove()
+  end
   refresh_clip_end()
+  load_sentence_segments(opts.segments_file)
 end
 
 local function preload_feed_clip(payload)
@@ -902,11 +1302,17 @@ local function finalize_feed_clip_load(data)
   if data.ass and data.ass ~= "" then
     mp.commandv("sub-add", data.ass, "select")
   end
+  apply_subtitle_default()
   local start = tonumber(data.start) or 0
   mp.commandv("seek", start, "absolute+exact")
   mp.add_timeout(0.06, function()
     hide_transition_black()
-    mp.set_property_bool("pause", false)
+    if phrase_loop_mode() then
+      start_phrase_intro()
+    else
+      mp.set_property_bool("pause", false)
+      show_feed_progress(data.progress_text)
+    end
   end)
 end
 
@@ -943,10 +1349,16 @@ local function switch_feed_clip_in_place(data)
   if data.ass and data.ass ~= "" then
     mp.commandv("sub-add", data.ass, "select")
   end
+  apply_subtitle_default()
   mp.commandv("seek", tonumber(data.start) or 0, "absolute+exact")
   mp.add_timeout(0.06, function()
     hide_transition_black()
-    mp.set_property_bool("pause", false)
+    if phrase_loop_mode() then
+      start_phrase_intro()
+    else
+      mp.set_property_bool("pause", false)
+      show_feed_progress(data.progress_text)
+    end
   end)
 end
 
@@ -999,21 +1411,57 @@ local function apply_new_feed_clip(payload)
 end
 
 read_opts()
+load_phrase_data(script_opt("phrase_data_file"))
 refresh_clip_end()
 load_block_config()
+load_sentence_segments(script_opt("segments_file"))
+
+local function apply_feed_progress_message(payload)
+  local ok, data = pcall(utils.parse_json, payload or "")
+  if not ok or type(data) ~= "table" then
+    return
+  end
+  mp.add_timeout(0.15, function()
+    show_feed_progress(data.text)
+  end)
+end
 
 mp.register_script_message("english-player-new-clip", apply_new_feed_clip)
 mp.register_script_message("english-player-preload-clip", preload_feed_clip)
 mp.register_script_message("english-player-clear-preload", clear_preload)
+mp.register_script_message("english-player-feed-progress", apply_feed_progress_message)
+mp.register_script_message("subtitle-hold", function(event_name)
+  on_subtitle_hold_key({ event = event_name })
+end)
 
 mp.add_forced_key_binding("ENTER", "english-player-replay-forced", on_enter)
-mp.add_forced_key_binding("LEFT", "english-player-prev-forced", function()
-  mp.commandv("sub-seek", "-1")
-  mp.set_property_bool("pause", false)
-  log("Previous sentence")
-  append_event("prev_sentence")
-end)
+mp.add_forced_key_binding("LEFT", "english-player-left-forced", on_left_key)
+mp.add_forced_key_binding("UP", "english-player-prev-sentence-up-forced", seek_previous_sentence_start)
+mp.add_forced_key_binding("Up", "english-player-prev-sentence-up-alias-forced", seek_previous_sentence_start)
 mp.add_forced_key_binding("RIGHT", "english-player-next-forced", seek_next_sentence)
+mp.add_forced_key_binding("Right", "english-player-next-alias-forced", seek_next_sentence)
+mp.add_forced_key_binding(
+  "v",
+  "english-player-subtitle-toggle-forced",
+  toggle_subtitles
+)
+mp.add_forced_key_binding(
+  "V",
+  "english-player-subtitle-toggle-upper-forced",
+  toggle_subtitles
+)
+mp.add_forced_key_binding(
+  "f",
+  "english-player-subtitle-hold-forced",
+  on_subtitle_hold_key,
+  { complex = true, repeatable = false }
+)
+mp.add_forced_key_binding(
+  "F",
+  "english-player-subtitle-hold-upper-forced",
+  on_subtitle_hold_key,
+  { complex = true, repeatable = false }
+)
 mp.add_forced_key_binding(
   "MBTN_LEFT",
   "english-player-block-slider-mouse",
@@ -1046,25 +1494,36 @@ mp.register_script_message("mark-important", mark_sentence)
 bind_forced_key("ESC", "english-player-feed-esc-forced", on_esc)
 bind_forced_key("Meta+ESC", "english-player-feed-quit-all-forced", on_esc_quit_all)
 if feed_mode() then
-  bind_forced_key("UP", "english-player-feed-up-forced", on_feed_prev)
-  bind_forced_key("Up", "english-player-feed-up-alias-forced", on_feed_prev)
   bind_forced_key("DOWN", "english-player-feed-down-forced", on_feed_next)
   bind_forced_key("Down", "english-player-feed-down-alias-forced", on_feed_next)
   bind_forced_key("DEL", "english-player-feed-del-forced", on_feed_remove)
   bind_forced_key("Delete", "english-player-feed-delete-alias-forced", on_feed_remove)
   bind_forced_key("BS", "english-player-feed-bs-forced", on_feed_remove)
   bind_forced_key("Backspace", "english-player-feed-backspace-alias-forced", on_feed_remove)
+else
+  bind_forced_key("DOWN", "english-player-down-disabled-forced", ignore_down_key)
+  bind_forced_key("Down", "english-player-down-disabled-alias-forced", ignore_down_key)
 end
 
 mp.register_event("file-loaded", function()
-  mp.set_property_bool("sub-visibility", false)
+  apply_subtitle_default()
+  mp.add_timeout(0.2, function()
+    append_event("progress")
+  end)
 
   if pending_feed_clip then
     complete_pending_feed_switch()
   end
 
   schedule_block_overlay_update(0.2)
-  log(help_text())
+  if phrase_loop_mode() then
+    start_phrase_intro()
+  else
+    update_phrase_overlay()
+  end
+  if not (feed_mode() and feed_chain()) then
+    log(help_text())
+  end
 end)
 
 mp.register_event("video-reconfig", function()
@@ -1074,15 +1533,19 @@ end)
 mp.observe_property("time-pos", "number", function()
   maybe_record_progress()
   check_clip_end()
+  check_phrase_loop()
+  update_phrase_overlay()
 end)
 mp.observe_property("pause", "bool", function()
   schedule_block_overlay_update(0.05)
 end)
 mp.observe_property("osd-width", "number", function()
   schedule_block_overlay_update(0.05)
+  update_phrase_overlay()
 end)
 mp.observe_property("osd-height", "number", function()
   schedule_block_overlay_update(0.05)
+  update_phrase_overlay()
 end)
 mp.observe_property("fullscreen", "bool", function()
   schedule_block_overlay_update(0.05)
@@ -1096,7 +1559,9 @@ mp.observe_property("fullscreen", "bool", schedule_persist_window_state)
 
 mp.register_event("shutdown", function()
   cancel_esc_timer()
+  stop_subtitle_hold_timer()
   hide_transition_black()
+  phrase_overlay:remove()
   clear_preload()
   if window_save_timer then
     window_save_timer:kill()

@@ -16,10 +16,9 @@ import sys
 
 from db import connect, init_db
 from learning_progress import graduations_this_week, graduations_today
-from rolling_feed import ensure_current_feed
-from scheduler import FEED_SIZE
+from daily_feed import ensure_today_feed
 
-SLOT_LABELS = {"noon": "午间提醒", "evening": "晚间提醒"}
+SLOT_LABELS = {"noon": "午间提醒", "evening": "晚间提醒", "daily": "复习提醒"}
 NOTIFY_OPEN_URL = "http://127.0.0.1:8765/?tab=progress"
 
 
@@ -107,7 +106,7 @@ def build_notify_copy(pool_id: str, feed, slot: str) -> tuple[str, str]:
 
 
 def notify(pool_id: str, slot: str) -> int:
-    feed = ensure_current_feed(pool_id)
+    feed = ensure_today_feed(pool_id)
     title, message = build_notify_copy(pool_id, feed, slot)
     subtitle = f"打开看板：{NOTIFY_OPEN_URL}"
     try:
@@ -119,14 +118,14 @@ def notify(pool_id: str, slot: str) -> int:
             file=sys.stderr,
         )
         return 1
-    print(f"Notified: {title} — {len(feed.clips)}/{FEED_SIZE} clips")
+    print(f"Notified: {title} — {len(feed.clips)} clips")
     return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Push feed reminder notification")
     parser.add_argument("--pool", default="bcs-s04")
-    parser.add_argument("--slot", default="noon", choices=sorted(SLOT_LABELS))
+    parser.add_argument("--slot", default="daily", choices=sorted(SLOT_LABELS))
     args = parser.parse_args()
     return notify(args.pool, args.slot)
 

@@ -10,6 +10,7 @@ video/*
 !video/README.md
 exports/
 *.jpg
+tmp/
 
 # 编译产物
 tools/macos_modifier_mark

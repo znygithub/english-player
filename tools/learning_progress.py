@@ -1,4 +1,9 @@
-"""Learning stats for dashboard progress tab and graduation helpers for notify/play_feed."""
+"""Simple stats for the dashboard's「学习数据」tab + mastery helpers.
+
+Logical「已掌握」= `status='reviewing' AND clean_pass_count >= 2` (Q12).
+This module keeps the old function names so the rest of the codebase
+(notify_feed, play_feed banner) keeps working.
+"""
 
 from __future__ import annotations
 
@@ -7,23 +12,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from db import MASTERED_CLEAN_PASS_THRESHOLD, REVIEW_STATUS_REVIEWING
 from subtitle_parser import load_or_parse_sentences
-
-GRADUATION_MIN_CLEAN_PASSES = 2
-GRADUATION_MIN_STABILITY_DAYS = 5.0
-
-# Shared SQL fragment: rows that have graduated (出师).
-GRADUATION_WHERE_SQL = """
-    AND m.heard = 1
-    AND (
-      COALESCE(m.mark_count, 0) >= 1
-      OR (COALESCE(m.watch_replay_count, 0) + COALESCE(m.feed_replay_count, 0)) >= 2
-    )
-    AND (
-      COALESCE(m.consecutive_clean_passes, 0) >= ?
-      OR COALESCE(m.stability_days, 0) >= ?
-    )
-"""
 
 _REPLAY_EVENT_TYPES = ("replay", "prev_sentence")
 
@@ -32,23 +22,10 @@ def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _parse_iso(iso: str | None) -> datetime | None:
-    if not iso:
-        return None
-    try:
-        dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
-        return dt
-    except ValueError:
-        return None
-
-
 def _looks_like_subtitle_text(text: str) -> bool:
     t = text.strip()
     if len(t) < 2:
         return False
-    # ASS vector drawing cached as dialogue (e.g. "m 200 -1 l 200 13 ...").
     if t.startswith("m ") and " l " in t:
         return False
     if "{\\" in t or "\\an" in t:
@@ -85,35 +62,26 @@ def _sentence_preview(
     return "", ""
 
 
-def is_graduated_row(row: sqlite3.Row | dict[str, Any]) -> bool:
-    """Return True when a memory row meets 出师 criteria."""
+def is_mastered_row(row) -> bool:
+    """A memory_v2 row counts as logically mastered (Q12)."""
+    try:
+        status = row["status"]
+        clean = int(row["clean_pass_count"] or 0)
+    except (KeyError, IndexError, TypeError):
+        if isinstance(row, dict):
+            status = row.get("status")
+            clean = int(row.get("clean_pass_count") or 0)
+        else:
+            return False
+    return status == REVIEW_STATUS_REVIEWING and clean >= MASTERED_CLEAN_PASS_THRESHOLD
 
-    def val(key: str, default: int | float = 0) -> int | float:
-        try:
-            v = row[key]
-        except (KeyError, IndexError, TypeError):
-            v = row.get(key, default) if isinstance(row, dict) else default
-        return default if v is None else v
 
-    heard = int(val("heard", 0))
-    if heard != 1:
-        return False
-    mark_count = int(val("mark_count", 0))
-    watch_replay = int(val("watch_replay_count", 0))
-    feed_replay = int(val("feed_replay_count", 0))
-    clean = int(val("consecutive_clean_passes", 0))
-    stability = float(val("stability_days", 0))
-    struggled = mark_count >= 1 or (watch_replay + feed_replay) >= 2
-    mastered = clean >= GRADUATION_MIN_CLEAN_PASSES or stability >= GRADUATION_MIN_STABILITY_DAYS
-    return struggled and mastered
+# Back-compat alias (a few callers still import the old name).
+is_graduated_row = is_mastered_row
 
 
 def _week_since_iso() -> str:
     return (_utc_now() - timedelta(days=7)).isoformat()
-
-
-def _range_since_week() -> str:
-    return _week_since_iso()
 
 
 def _count_memory_metric(
@@ -170,9 +138,7 @@ def _this_week_repeatedly_heard(conn: sqlite3.Connection, pool_id: str, since: s
         f"""
         WITH replay_events AS (
             SELECT
-                we.episode_id,
-                we.sentence_idx,
-                we.created_at,
+                we.episode_id, we.sentence_idx, we.created_at,
                 ROW_NUMBER() OVER (
                     PARTITION BY we.episode_id, we.sentence_idx
                     ORDER BY we.created_at
@@ -234,7 +200,7 @@ def _this_week_reviewed(conn: sqlite3.Connection, pool_id: str, since: str) -> i
 
 
 def load_simple_stats(conn: sqlite3.Connection, pool_id: str) -> dict[str, Any]:
-    """三指标看板的极简数据。"""
+    """Three simple counters for the 学习数据 tab."""
     since = _week_since_iso()
     return {
         "marked": {
@@ -257,43 +223,38 @@ def load_simple_stats(conn: sqlite3.Connection, pool_id: str) -> dict[str, Any]:
     }
 
 
-def _graduation_rows(
+# ---------------------------------------------------------------------------
+# Mastery banner helpers (used by play_feed / notify_feed)
+# ---------------------------------------------------------------------------
+
+
+def mastered_rows_since(
     conn: sqlite3.Connection,
     pool_id: str,
-    *,
     since: str,
+    *,
     limit: int | None = None,
 ) -> list[sqlite3.Row]:
-    sql = f"""
-        SELECT
-            m.episode_id,
-            m.sentence_idx,
-            m.heard_at,
-            e.episode_num,
-            e.title,
-            e.ass_path
+    sql = """
+        SELECT m.episode_id, m.sentence_idx, m.last_feed_at,
+               e.episode_num, e.title, e.ass_path
         FROM sentence_memory_v2 m
         JOIN episodes e ON e.id = m.episode_id
         WHERE e.pool_id = ?
-          AND m.retired = 0
-          AND m.importance > 0
-          {GRADUATION_WHERE_SQL}
-          AND m.heard_at >= ?
-        ORDER BY m.heard_at DESC
+          AND m.status = 'reviewing'
+          AND COALESCE(m.clean_pass_count, 0) >= ?
+          AND m.last_feed_at IS NOT NULL
+          AND m.last_feed_at >= ?
+        ORDER BY m.last_feed_at DESC
     """
-    params: list[Any] = [
-        pool_id,
-        GRADUATION_MIN_CLEAN_PASSES,
-        GRADUATION_MIN_STABILITY_DAYS,
-        since,
-    ]
+    params: list[Any] = [pool_id, MASTERED_CLEAN_PASS_THRESHOLD, since]
     if limit is not None:
         sql += " LIMIT ?"
         params.append(limit)
     return conn.execute(sql, params).fetchall()
 
 
-def _graduation_item(conn: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
+def _mastered_item(conn: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
     en, zh = _sentence_preview(
         conn,
         row["episode_id"],
@@ -305,35 +266,25 @@ def _graduation_item(conn: sqlite3.Connection, row: sqlite3.Row) -> dict[str, An
         "episode_title": row["title"],
         "sentence_en": en or "（暂无台词缓存）",
         "sentence_zh": zh,
-        "learned_at": (row["heard_at"] or "")[:10],
+        "learned_at": (row["last_feed_at"] or "")[:10],
     }
-
-
-def graduations_since(
-    conn: sqlite3.Connection,
-    pool_id: str,
-    since: str,
-    *,
-    limit: int | None = None,
-) -> list[dict[str, Any]]:
-    rows = _graduation_rows(conn, pool_id, since=since, limit=limit)
-    return [_graduation_item(conn, row) for row in rows]
 
 
 def graduations_today(conn: sqlite3.Connection, pool_id: str) -> list[dict[str, Any]]:
     today = _utc_now().date().isoformat()
     since = f"{today}T00:00:00+00:00"
-    return graduations_since(conn, pool_id, since)
-
-
-def latest_graduation_today(conn: sqlite3.Connection, pool_id: str) -> dict[str, Any] | None:
-    """Most recent graduation today, or None."""
-    items = graduations_today(conn, pool_id)
-    return items[0] if items else None
+    rows = mastered_rows_since(conn, pool_id, since)
+    return [_mastered_item(conn, r) for r in rows]
 
 
 def graduations_this_week(conn: sqlite3.Connection, pool_id: str) -> list[dict[str, Any]]:
-    return graduations_since(conn, pool_id, _range_since_week())
+    rows = mastered_rows_since(conn, pool_id, _week_since_iso())
+    return [_mastered_item(conn, r) for r in rows]
+
+
+def latest_graduation_today(conn: sqlite3.Connection, pool_id: str) -> dict[str, Any] | None:
+    items = graduations_today(conn, pool_id)
+    return items[0] if items else None
 
 
 def snapshot_graduation_state(
@@ -341,19 +292,13 @@ def snapshot_graduation_state(
     episode_id: str,
     sentence_indices: list[int],
 ) -> dict[int, bool]:
+    """Return {sentence_idx: was_mastered_before_clip}. Used by play_feed banner."""
     if not sentence_indices:
         return {}
     placeholders = ",".join("?" * len(sentence_indices))
     rows = conn.execute(
         f"""
-        SELECT
-            sentence_idx,
-            heard,
-            mark_count,
-            watch_replay_count,
-            feed_replay_count,
-            consecutive_clean_passes,
-            stability_days
+        SELECT sentence_idx, status, clean_pass_count
         FROM sentence_memory_v2
         WHERE episode_id = ?
           AND sentence_idx IN ({placeholders})
@@ -362,7 +307,7 @@ def snapshot_graduation_state(
     ).fetchall()
     state: dict[int, bool] = {idx: False for idx in sentence_indices}
     for row in rows:
-        state[int(row["sentence_idx"])] = is_graduated_row(row)
+        state[int(row["sentence_idx"])] = is_mastered_row(row)
     return state
 
 
@@ -372,3 +317,8 @@ def count_new_graduations(before: dict[int, bool], after: dict[int, bool]) -> in
         if not was and after.get(idx):
             count += 1
     return count
+
+
+# Back-compat name used in older notify_feed flows.
+GRADUATION_MIN_CLEAN_PASSES = 2
+GRADUATION_MIN_STABILITY_DAYS = 5.0

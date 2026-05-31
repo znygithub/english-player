@@ -11,6 +11,7 @@ import argparse
 import json
 import socket
 import sys
+import threading
 from ctypes import (
     CFUNCTYPE,
     Structure,
@@ -28,8 +29,9 @@ from ctypes.util import find_library
 kCGKeyboardEventKeycode = 9
 kCGEventFlagMaskShift = 1 << 17
 kCGEventTapOptionDefault = 0
+kCGHIDEventTap = 0
 kCGHeadInsertEventTap = 0
-kCGSessionEventTap = 0
+kCGSessionEventTap = kCGHIDEventTap
 kCGEventTapDisabledByTimeout = 0xFFFFFFFE
 kCGEventTapDisabledByUserInput = 0xFFFFFFFF
 
@@ -150,6 +152,27 @@ def send_mark(ipc_path: str) -> None:
     ipc_command(ipc_path, ["show-text", "已标记 · 重要句", "2000", "1"])
 
 
+class ModifierKeyState:
+    """Track a single modifier key from key-specific flagsChanged events."""
+
+    def __init__(self) -> None:
+        self.down = False
+
+    def mark_on_event(self, shift_flag_down: bool) -> bool:
+        """Return True on the key-down edge, False on key-up/repeat noise.
+
+        This mirrors the original helper behavior that proved reliable for
+        right Shift: mark only on the first key-down event, then wait for the
+        shared Shift flag to drop before arming again.
+        """
+        if shift_flag_down and not self.down:
+            self.down = True
+            return True
+        if not shift_flag_down:
+            self.down = False
+        return False
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--ipc", required=True, help="mpv IPC unix socket path")
@@ -171,24 +194,22 @@ def main() -> int:
     cf = cdll.LoadLibrary(find_library("CoreFoundation"))
     cf.kCFRunLoopCommonModes = c_void_p.in_dll(cf, "kCFRunLoopCommonModes")
 
-    state = {"down": False}
+    state = ModifierKeyState()
+    tap_ref = {"tap": None}
 
     def callback(proxy, event_type, event, refcon):  # noqa: ARG001
         if event_type in (kCGEventTapDisabledByTimeout, kCGEventTapDisabledByUserInput):
-            if refcon:
-                cg.CGEventTapEnable(refcon, True)
+            if tap_ref["tap"]:
+                cg.CGEventTapEnable(tap_ref["tap"], True)
             return event
         if event_type != 12:  # kCGEventFlagsChanged
             return event
         code = cg.CGEventGetIntegerValueField(event, kCGKeyboardEventKeycode)
         if code != keycode:
             return event
-        down = bool(cg.CGEventGetFlags(event) & kCGEventFlagMaskShift)
-        if down and not state["down"]:
-            state["down"] = True
-            send_mark(ipc_path)
-        elif not down:
-            state["down"] = False
+        shift_flag_down = bool(cg.CGEventGetFlags(event) & kCGEventFlagMaskShift)
+        if state.mark_on_event(shift_flag_down):
+            threading.Thread(target=send_mark, args=(ipc_path,), daemon=True).start()
         return event
 
     cb = CGEventTapCallBack(callback)
@@ -208,6 +229,7 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
+    tap_ref["tap"] = tap
 
     source = cg.CFMachPortCreateRunLoopSource(None, tap, 0)
     cg.CFRunLoopAddSource(cg.CFRunLoopGetCurrent(), source, cf.kCFRunLoopCommonModes)
