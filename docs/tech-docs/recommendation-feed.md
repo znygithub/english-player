@@ -53,8 +53,8 @@
                         ▼
    ┌─────────────────────────────────────────────────────────┐
    │ 5. dashboard.render                                      │
-   │    顶部三块：复习池统计 / 今日复习进度 / 视频列表          │
-   │    状态机：进行中 / 达成 / 额外 / 全部学完                 │
+   │    今日复习卡：进度 / 每日目标 / 单主按钮 / 启动状态       │
+   │    内部 feed 队列不在主界面逐条渲染                         │
    └─────────────────────────────────────────────────────────┘
 ```
 
@@ -528,7 +528,7 @@ class TodayProgress:    # 顶部第 2 块「今日复习」
 
 ### 3.10 主按钮路由与「复习更多」
 
-看板只有**一个主 CTA**，统一 POST `/feed/start-or-continue`：
+看板只有**一个主 CTA**，产品语义统一为 `start_or_continue_feed`：
 
 | `state` | 服务端行为 |
 |---------|------------|
@@ -536,14 +536,28 @@ class TodayProgress:    # 顶部第 2 块「今日复习」
 | `in_progress` / `extra_in_progress` | 直接 `play_feed` 从第一条未播 clip 连播 |
 | `goal_done` | `append_extra(count=daily_goal)` → 连播 |
 
+当前实现可继续复用兼容路由 POST `/feed/play-all`，但它只允许由顶部主 CTA 调用，按钮文案不得出现「播放全部」。若后续重命名为 `/feed/start-or-continue`，行为必须保持一致。
+
 **已删除的 UI 路由**（函数层保留供脚本/测试）：
 - ~~POST `/feed/regenerate`~~ — 队列模型无「重新生成」
-- ~~POST `/feed/play-all`~~ — 合并入主按钮
+- ~~POST `/feed/play-all` 作为可见「播放全部」入口~~ — 合并入主按钮；路由名可作为兼容实现细节保留
 - ~~POST `/feed/load-more`~~ — 合并入 `start-or-continue`（`goal_done` 分支）
 
 保留：
 - POST `/feed/daily-goal` { goal=N }：写 `user_settings.daily_goal`，触发 `regenerate_today_feed` 重排（已播 clip 保留 `played_at`）
-- POST `/feed/play` { index=N }：单条 clip 播放（内部/调试；看板列表不展示逐条卡片）
+- POST `/feed/play` { index=N }：单条 clip 播放（内部/调试；今日推荐主界面不展示逐条卡片）
+
+**看板渲染约束：**
+- `?tab=feed` 只渲染今日复习卡 + 单主按钮；不渲染 `.feed-list`、`.feed-clip`、推荐池子 Tab、二级播放按钮。
+- 启动成功/失败/已有连播的状态提示显示在今日复习卡内。
+- 隐藏 Tab（如 Phrase Loop、播放看板）可以有自己的按钮，但不得在今日推荐可见区域制造第二个推荐播放入口。
+
+**连播进程约束：**
+- `play_feed.py` 必须持有 `play_feed.lock`，且控制进程存活期间才算连播进行中。
+- `feed_playback_running()` 如果能拿到锁，必须把 stale lock 清掉并返回 false；不能只因锁文件里有 zombie PID 就认为连播存在。
+- 若 `play_feed.py` 异常退出，异常必须写入 `~/.english-player/logs/play_feed.log`。
+- 启动新 feed 前若发现遗留 `feed_mpv.ipc.sock`，先尝试 IPC `quit` 清理旧 mpv，避免只剩孤儿 mpv 播整集。
+- 手动 `↓` 产生 `next_clip`，表示跳过当前视频；不标记 `played_at`，不执行 clean-pass / mastered 更新。只有自然 `end` 才算完整播放。
 
 **预生成策略：**
 - `dashboard.render` → `load_current_feed` only（无 feed 时不调用 `ensure_today_feed`）
@@ -591,7 +605,8 @@ def feed_for_today(pool_id):
 | `forgetting.py` 旧公式 | **删除** |
 | `sentence_memory` (v1) 表 | 保留兼容，但代码不再写入 |
 | `dashboard.py` advance / 提前复习 UI | **替换为** 单一主 CTA「开始复习 / 复习 / 复习更多」 |
-| `dashboard.py` `/feed/regenerate` / `/feed/play-all` / `/feed/load-more` | **删除**；统一 `/feed/start-or-continue` |
+| `dashboard.py` `/feed/regenerate` / `/feed/load-more` | **删除可见入口**；统一主 CTA 行为 |
+| `dashboard.py` `/feed/play-all` | **保留兼容路由可选**，只能承载顶部主 CTA；页面文案不得出现「播放全部」 |
 
 `feed.py` 保留：`Clip`、`Feed` dataclass、`ensure_feed_schema`、`load_feed`、`save_feed`、`feed_unplayed_items`、`active_memory_indices_in_range`。删除：`clips_from_scores`、`cold_start_clips`、`select_clips`、`_candidates_to_clips`、`mark_clip_played`、`remove_clip_from_feed`（后两个迁到 `daily_feed.py`）、`due_sentence_count`、`sentence_urgency_scores`、`recent_feed_penalty`、`region_from_indices`。
 

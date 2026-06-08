@@ -152,6 +152,7 @@ sequenceDiagram
 | manifest / 视频 / 字幕缺失 | `play.py` 启动前 FileNotFoundError |
 | 直接路径模式 | 无 `events_file`，无 ingest，无 Shift 助手 |
 | `--end <= --start` | 不设置 `--length` |
-| mpv 窗口 | 默认居中 90%；**推荐连播**（`play_feed.py`）全程单实例 mpv，`--keep-open=always`，段末 IPC 切 `loadfile` 不关窗，外接屏位置自然保留。单独开集仍每次新 mpv，可选读 `~/.english-player/mpv_window.json` 恢复坐标 |
+| mpv 窗口 | 默认居中 90%；**推荐连播**（`play_feed.py`）正常路径全程单实例 mpv，`--keep-open=always`，段末 IPC 切 `loadfile` 不关窗，外接屏位置自然保留。切换后必须验证 mpv 已落到目标 `path/time-pos`；若 IPC 切换失败，可重启 mpv 作为异常兜底。单独开集仍每次新 mpv，可选读 `~/.english-player/mpv_window.json` 恢复坐标 |
+| 连播控制进程 | `play_feed.py` 必须持续存活并消费 `next_clip` / `end` / `remove_clip` / `quit_all` 事件；只剩 mpv 进程不算连播进行中。启动新连播前需清理 stale lock 与遗留 `feed_mpv.ipc.sock`。 |
 | 辅助功能未授权 | 不启 helper；mpv OSD + stderr 提示；M 仍可用 |
 | helper 启动后立刻退出 | `proc.poll()` 检测，打印 stderr |

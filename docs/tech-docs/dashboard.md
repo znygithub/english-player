@@ -20,22 +20,22 @@ python tools/dashboard.py [--pool bcs-s04] [--port 8765] [--no-open]
 |------|------|
 | `GET /`, `/index.html` | `render_dashboard(pool_id, active_tab)` → HTML；`?tab=feed\|board`（默认 `feed`） |
 | `POST /play` | `launch_play(pool_id, episode_num)` → `play.py --pool … --episode N` |
-| `POST /feed/regenerate` | 对 `noon` / `evening` 各调 `generate_feed()` |
-| `POST /feed/play` | `launch_feed_clip()` → `play.py --feed …` |
-| `POST /feed/play-all` | `launch_feed_all()` → `play_feed.py`（仅当 `feed.clips` 非空） |
+| `POST /feed/play-all` | 兼容路由；顶部主 CTA 调 `start_or_continue_feed()` → `play_feed.py` |
+| `POST /feed/daily-goal` | 写每日目标并重排今日队列 |
+| `POST /feed/play` | 内部/调试路由；看板不展示逐条播放入口 |
 
 POST 统一 `303` → `/?tab=feed` 或 `/?tab=board`（播放类操作回 feed Tab，整集播放回 board Tab）。子进程用 `subprocess.Popen(..., start_new_session=True)` detached。无 AJAX / toast。
 
 ## 页面结构
 
-- **Tab 导航**：`今日推荐`（`?tab=feed`）、`播放看板`（`?tab=board`）
-- `render_feed_section()`：仅 feed Tab 内容
+- **Tab 导航**：`今日推荐`（`?tab=feed`）、`Phrase Loop`、`学习数据`、`播放看板`（`?tab=board`）、`标记`
+- `render_feed_section()`：只渲染今日复习卡 + 单主按钮；不渲染逐条推荐卡片
 - `render_board_section()`：汇总 4 格 + 剧集卡片，仅 board Tab 内容
 
 ## 渲染
 
-- `render_dashboard()`：`load_pool` → `ensure_today_feeds()` → `episode_stats()` / `summary_stats()` → 内联 HTML/CSS
-- `render_feed_section()`：clip 来源 `watch` →「基于回看」，`fallback` →「探索片段」
+- `render_dashboard()`：`load_pool` → `load_current_feed()`（只读）→ `episode_stats()` / `summary_stats()` → 内联 HTML/CSS
+- `render_feed_section()`：`compute_today_progress()` + `compute_pool_stats()`；启动状态 `feed_msg` 显示在今日复习卡内
 - 时间格式化：`library.format_time`；状态文案：`library.status_label`
 
 ## 数据读取与指标映射
@@ -51,7 +51,7 @@ POST 统一 `303` → `/?tab=feed` 或 `/?tab=board`（播放类操作回 feed T
 |----|--------|
 | `episodes` | 卡片进度、时长、句数 |
 | `watch_events` | 聚合回看 / 涉及句数 / manual_mark |
-| `feeds` / `feed_clips` | 推荐区块（写入在 `feed.py`） |
+| `feeds` / `feed_clips` | 今日复习进度与内部队列（写入在 `daily_feed.py` / `recommender.py`） |
 
 **PM 指标 → SQL 口径：**
 
@@ -71,9 +71,9 @@ POST 统一 `303` → `/?tab=feed` 或 `/?tab=board`（播放类操作回 feed T
 |------|------|
 | 未 index | `episode_stats` 返回空列表 |
 | ffprobe 失败 | `duration_sec` 为 NULL → 进度 0%、时长 `?` |
-| 空 feed clip | `play-all` 检查 `feed.clips` 非空才启动 |
+| 空 feed clip | 主 CTA 返回 `empty`，卡片内提示暂无可播放推荐 |
 | clip index 越界 | handler 忽略，仍 303 |
-| 重复 POST 播放 | 每次新 `Popen`，无互斥 |
+| 重复 POST 推荐主 CTA | 若 `play_feed.py` 已持锁，聚焦现有 mpv，不启动第二个连播 |
 | 端口占用 | `OSError`，需 `--port` |
 
 ## 依赖关系

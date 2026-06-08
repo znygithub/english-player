@@ -27,6 +27,8 @@ from subtitle_parser import load_or_parse_sentences, segments_cache_path
 from subtitle_display import display_subtitle_path, load_subtitle_mode, normalize_subtitle_mode
 
 FEED_MPV_IPC = DATA_DIR / "feed_mpv.ipc.sock"
+FEED_SWITCH_VERIFY_SEC = 2.0
+FEED_SWITCH_START_TOLERANCE_SEC = 2.5
 
 
 def _parse_time_value(value: str) -> float:
@@ -191,10 +193,34 @@ def send_feed_script_message(ipc_path: Path, message: str, payload: dict) -> boo
     return False
 
 
+def _mpv_get_property(ipc_path: Path, name: str):
+    result = mpv_ipc_request(ipc_path, ["get_property", name], timeout=0.5)
+    if not result or result.get("error") != "success":
+        return None
+    return result.get("data")
+
+
+def _wait_for_feed_clip_switch(ipc_path: Path, video_path: Path, start: float) -> bool:
+    """Return True once mpv has actually landed near the requested clip start."""
+    target_path = str(video_path)
+    deadline = time.monotonic() + FEED_SWITCH_VERIFY_SEC
+    while time.monotonic() < deadline:
+        current_path = _mpv_get_property(ipc_path, "path")
+        time_pos = _mpv_get_property(ipc_path, "time-pos")
+        if (
+            current_path == target_path
+            and isinstance(time_pos, (int, float))
+            and start - 0.5 <= float(time_pos) <= start + FEED_SWITCH_START_TOLERANCE_SEC
+        ):
+            return True
+        time.sleep(0.1)
+    return False
+
+
 def wait_feed_mpv_ipc(ipc_path: Path, timeout: float = 5.0) -> bool:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        if ipc_path.exists():
+        if ipc_path.exists() and mpv_ipc_request(ipc_path, ["get_property", "pid"], timeout=0.2):
             return True
         time.sleep(0.05)
     return False
@@ -296,8 +322,6 @@ def modifier_mark_helper_command(ipc_path: Path, keycode: str) -> tuple[list[str
     """
     helper_py = Path(__file__).resolve().parent / "modifier_mark_helper.py"
     if helper_py.exists():
-        if not ensure_modifier_mark_accessibility():
-            return None
         return (
             [sys.executable, str(helper_py), f"--ipc={ipc_path}", f"--keycode={keycode}"],
             sys.executable,
@@ -546,6 +570,9 @@ def start_feed_mpv(
 ) -> tuple[subprocess.Popen, Path]:
     """Start one mpv window for the whole feed; window stays put across clips."""
     ensure_data_dirs()
+    if FEED_MPV_IPC.exists():
+        mpv_ipc_request(FEED_MPV_IPC, ["quit"], timeout=0.5)
+        time.sleep(0.2)
     FEED_MPV_IPC.unlink(missing_ok=True)
     cmd = build_mpv_command(
         video_path=video_path,
@@ -595,7 +622,7 @@ def switch_feed_clip(
     episode_title: str | None = None,
     progress_text: str | None = None,
     phrase_data_file: Path | None = None,
-) -> None:
+) -> bool:
     payload = build_feed_clip_payload(
         video_path=video_path,
         ass_path=ass_path,
@@ -612,7 +639,9 @@ def switch_feed_clip(
         progress_text=progress_text,
         phrase_data_file=phrase_data_file,
     )
-    send_feed_script_message(ipc_path, "english-player-new-clip", payload)
+    if not send_feed_script_message(ipc_path, "english-player-new-clip", payload):
+        return False
+    return _wait_for_feed_clip_switch(ipc_path, video_path, start)
 
 
 def preload_feed_clip(

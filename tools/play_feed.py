@@ -7,9 +7,11 @@ import argparse
 import fcntl
 import os
 import platform
+import signal
 import subprocess
 import sys
 import time
+import traceback
 import uuid
 from pathlib import Path
 
@@ -55,6 +57,11 @@ PLAY_FEED_LOG = LOGS_DIR / "play_feed.log"
 COMPLETION_OSD_MS = 2500
 
 
+def install_signal_handlers() -> None:
+    if hasattr(signal, "SIGHUP"):
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+
+
 def feed_progress_text(
     session_pos: int,
     session_total: int,
@@ -79,12 +86,27 @@ def feed_completion_text(total: int) -> str:
     return f"复习完成 · 共 {total} 条"
 
 
+def should_commit_feed_clip(action: str, code: int) -> bool:
+    """Only a natural clip end counts as a completed review pass."""
+    return code == 0 and action == "end"
+
+
 def _process_alive(pid: int) -> bool:
     try:
         os.kill(pid, 0)
-        return True
     except OSError:
         return False
+    try:
+        stat = subprocess.run(
+            ["ps", "-p", str(pid), "-o", "stat="],
+            capture_output=True,
+            text=True,
+            timeout=0.5,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return True
+    return "Z" not in (stat.stdout or "")
 
 
 def _read_lock_pid() -> int | None:
@@ -102,13 +124,24 @@ def _read_lock_pid() -> int | None:
 def feed_playback_running() -> bool:
     """Return True when a live play_feed process holds the lock."""
     ensure_data_dirs()
+    if not PLAY_FEED_LOCK.exists():
+        return False
+    pid = _read_lock_pid()
+    if pid is not None:
+        if _process_alive(pid):
+            return True
+        PLAY_FEED_LOCK.unlink(missing_ok=True)
+        return False
+    try:
+        if time.time() - PLAY_FEED_LOCK.stat().st_mtime < 2.0:
+            return True
+    except OSError:
+        return False
     handle = PLAY_FEED_LOCK.open("a+")
     try:
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
-        pid = _read_lock_pid()
-        if pid is None or not _process_alive(pid):
-            PLAY_FEED_LOCK.unlink(missing_ok=True)
+        PLAY_FEED_LOCK.unlink(missing_ok=True)
         return False
     except BlockingIOError:
         return True
@@ -131,7 +164,7 @@ def stop_stale_feed_playback() -> bool:
     """Kill play_feed when it holds the lock but no mpv window is available."""
     if not feed_playback_running():
         return False
-    if focus_mpv_window():
+    if wait_feed_mpv_ipc(FEED_MPV_IPC, timeout=0.3) and focus_mpv_window():
         return False
     pid = _read_lock_pid()
     if pid is not None and _process_alive(pid):
@@ -267,7 +300,7 @@ def play_feed_clip(
             if platform.system() == "Darwin" and mark_helper is None:
                 mark_helper = start_modifier_mark_helper(ipc_path)
         else:
-            switch_feed_clip(
+            switched = switch_feed_clip(
                 ipc_path,
                 video_path=episode.video_path,
                 ass_path=episode.ass_path,
@@ -283,6 +316,28 @@ def play_feed_clip(
                 episode_title=episode.title,
                 progress_text=progress_text,
             )
+            if not switched:
+                print(
+                    "Feed IPC switch did not land on the next clip; restarting mpv.",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                if platform.system() == "Darwin":
+                    mark_helper = start_modifier_mark_helper(ipc_path)
+                close_feed_mpv(proc, ipc_path, mark_helper)
+                mark_helper = None
+                proc, ipc_path = start_feed_mpv(
+                    video_path=episode.video_path,
+                    ass_path=episode.ass_path,
+                    display_ass_path=display_ass_path,
+                    start=clip.start_sec,
+                    end=clip.end_sec,
+                    session_id=session_id,
+                    events_path=events_path,
+                    feed_id=feed.feed_id,
+                    clip_index=clip_index,
+                    can_go_prev=can_go_prev,
+                )
         if proc is not None and proc.poll() is None and wait_feed_mpv_ipc(ipc_path):
             if started_new_mpv and progress_text:
                 show_feed_progress_osd(ipc_path, progress_text)
@@ -310,7 +365,8 @@ def play_feed_clip(
     finally:
         mark_watcher.stop()
 
-    if action not in {"remove_clip", "prev_clip"}:
+    clip_completed = should_commit_feed_clip(action, code)
+    if clip_completed:
         record_clip_played(pool_id, feed.feed_id, clip_index, events_path)
     try:
         ingest_session_events(
@@ -321,7 +377,7 @@ def play_feed_clip(
         )
     except Exception:
         pass
-    if action not in {"remove_clip", "prev_clip"}:
+    if clip_completed:
         with connect() as conn:
             after_graduation = snapshot_graduation_state(
                 conn, episode.episode_id, clip_indices
@@ -342,6 +398,7 @@ def play_feed_clip(
 
 
 def main() -> int:
+    install_signal_handlers()
     parser = argparse.ArgumentParser(description="Play the rolling recommendation feed")
     parser.add_argument("--pool", default="bcs-s04")
     # `--slot` kept for backward compat with launchd / shortcuts; ignored.
@@ -356,6 +413,15 @@ def main() -> int:
 
     try:
         return run_feed(args.pool, subtitle_mode=args.subtitle_mode)
+    except Exception:
+        traceback.print_exc()
+        try:
+            close_feed_mpv(None, FEED_MPV_IPC, None)
+        except Exception:
+            pass
+        sys.stdout.flush()
+        sys.stderr.flush()
+        return 1
     finally:
         fcntl.flock(lock_handle.fileno(), fcntl.LOCK_UN)
         lock_handle.close()
@@ -374,7 +440,8 @@ def run_feed(pool_id: str, *, subtitle_mode: str | None = None) -> int:
 
     print(
         f"Playing rolling feed ({len(playlist)} unplayed of {today_total}, "
-        f"{today_played} already done) — one player window"
+        f"{today_played} already done) — one player window",
+        flush=True,
     )
     proc: subprocess.Popen | None = None
     mark_helper: subprocess.Popen | None = None
@@ -393,7 +460,8 @@ def run_feed(pool_id: str, *, subtitle_mode: str | None = None) -> int:
             preload_next = playlist[index + 1] if index + 1 < len(playlist) else None
             print(
                 f"[{index + 1}/{len(playlist)}] E{clip.episode_num:02d} "
-                f"{clip.start_sec:.0f}-{clip.end_sec:.0f}s"
+                f"{clip.start_sec:.0f}-{clip.end_sec:.0f}s",
+                flush=True,
             )
             progress_text = feed_progress_text(
                 index + 1,
@@ -415,13 +483,14 @@ def run_feed(pool_id: str, *, subtitle_mode: str | None = None) -> int:
                 progress_text=progress_text,
                 subtitle_mode=subtitle_mode,
             )
+            print(f"Feed action: {action} (code={code})", flush=True)
 
             if index + 1 < len(playlist):
                 preloaded_clip_index = playlist[index + 1][0]
             else:
                 preloaded_clip_index = None
 
-            if action == "quit_all":
+            if action in {"quit_all", "closed"}:
                 print("Exited feed mode.")
                 return 0
             if action == "remove_clip":

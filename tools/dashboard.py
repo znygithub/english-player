@@ -8,6 +8,7 @@ import html
 import json
 import subprocess
 import sys
+import threading
 import time
 import webbrowser
 from http.cookies import SimpleCookie
@@ -19,6 +20,7 @@ from db import connect, episode_stats, init_db, set_daily_goal, summary_stats
 from feed import Clip, Feed, feed_unplayed_items
 from library import format_time, list_pools, load_pool, status_label
 from paths import LOGS_DIR, PROJECT_ROOT
+from play import FEED_MPV_IPC, wait_feed_mpv_ipc
 from play_feed import PLAY_FEED_LOG, feed_playback_running, focus_mpv_window
 from daily_feed import append_extra, build_today_feed
 from daily_feed import ensure_today_feed as ensure_current_feed
@@ -40,6 +42,243 @@ QUEUE_LABELS = {
     "due": "待复习",
     "near_due": "巩固中",
 }
+
+FREQUENCY_CASES = (
+    {
+        "pattern": "need to / have to / got to",
+        "level": "easy",
+        "level_label": "基础高频骨架",
+        "s04_count": 95,
+        "s04_eps": "E01-E10",
+        "s05_count": 136,
+        "s05_eps": "E01-E10",
+        "why": "表达必须、需要和即时压力，两季每一集都会反复出现。",
+        "examples": (
+            {
+                "source": "S04E01",
+                "prev": "If you would please let him know.",
+                "target": "I really need to talk to him.",
+                "next": "It's Chuck.",
+                "zh": "我有事一定要和他说。",
+            },
+            {
+                "source": "S05E01",
+                "prev": "Sorry.",
+                "target": "I'm -- I'm gonna -- I got to get back to work.",
+                "next": "Come on, man.",
+                "zh": "我得回去工作了。",
+            },
+        ),
+    },
+    {
+        "pattern": "I don't think / know / want...",
+        "level": "easy",
+        "level_label": "基础高频骨架",
+        "s04_count": 33,
+        "s04_eps": "E01-E09",
+        "s05_count": 47,
+        "s05_eps": "E01-E10",
+        "why": "温和否定、拒绝、不确定都靠它，真实口语里比直接说 no 更常见。",
+        "examples": (
+            {
+                "source": "S04E02",
+                "prev": "It'll help you heal quicker.",
+                "target": "I don't think it works like that.",
+                "next": "Eh, it might. You don't know.",
+                "zh": "我觉得不是这样的。",
+            },
+            {
+                "source": "S05E09",
+                "prev": "You want to keep Varga for the long run,",
+                "target": "I don't think fear is a great motivator.",
+                "next": "A dog who bites every owner he's had...",
+                "zh": "恐惧可不是最佳的激励。",
+            },
+        ),
+    },
+    {
+        "pattern": "let me...",
+        "level": "easy",
+        "level_label": "基础高频骨架",
+        "s04_count": 15,
+        "s04_eps": "E01/E02/E03/E05/E06/E07/E08/E09/E10",
+        "s05_count": 21,
+        "s05_eps": "E01/E02/E04/E05/E06/E07/E09/E10",
+        "why": "用来插入动作、接管话轮或礼貌推进事情，短但迁移性很强。",
+        "examples": (
+            {
+                "source": "S04E02",
+                "prev": "his share of the estate.",
+                "target": "Let me guess. $4,000?",
+                "next": "$5,000.",
+                "zh": "我猜猜，四千块？",
+            },
+            {
+                "source": "S05E01",
+                "prev": "This is right.",
+                "target": "So, let me just... I'll get this done,",
+                "next": "and then we can talk about it, okay?",
+                "zh": "让我先把这件事解决了。",
+            },
+        ),
+    },
+    {
+        "pattern": "talk about / talk to",
+        "level": "easy",
+        "level_label": "基础高频骨架",
+        "s04_count": 55,
+        "s04_eps": "E01-E05/E07-E10",
+        "s05_count": 50,
+        "s05_eps": "E01-E10",
+        "why": "启动对话、转入议题、约定稍后再谈，覆盖两季几乎所有集。",
+        "examples": (
+            {
+                "source": "S04E01",
+                "prev": "If you would please let him know.",
+                "target": "I really need to talk to him.",
+                "next": "It's Chuck.",
+                "zh": "我有事一定要和他说。",
+            },
+            {
+                "source": "S05E01",
+                "prev": "I'm already calling myself Saul Goodman.",
+                "target": "We've talked about this.",
+                "next": "The skells who've been buying my phones...",
+                "zh": "这事我们谈过了。",
+            },
+        ),
+    },
+    {
+        "pattern": "want me to / what you want me to",
+        "level": "medium",
+        "level_label": "进阶协商表达",
+        "s04_count": 13,
+        "s04_eps": "E01/E02/E03/E05/E06/E07/E08/E09",
+        "s05_count": 12,
+        "s05_eps": "E01/E02/E04/E05/E07/E08/E09",
+        "why": "协商任务边界时很有用，表达“你到底要我怎么做”。",
+        "examples": (
+            {
+                "source": "S04E01",
+                "prev": "It's just the chain.",
+                "target": "You want me to do it,",
+                "next": "or you want to try it yourself?",
+                "zh": "你想让我来，还是你自己试试？",
+            },
+            {
+                "source": "S05E02",
+                "prev": "I get it.",
+                "target": "Just tell me what you want me to do.",
+                "next": "Lalo Salamanca.",
+                "zh": "就告诉我你想让我怎么做吧。",
+            },
+        ),
+    },
+    {
+        "pattern": "I just want(ed) to...",
+        "level": "medium",
+        "level_label": "进阶协商表达",
+        "s04_count": 7,
+        "s04_eps": "E02/E03/E06/E08/E09",
+        "s05_count": 7,
+        "s05_eps": "E01/E04/E06/E07/E09/E10",
+        "why": "降低语气，适合澄清、解释目的、提出敏感问题。",
+        "examples": (
+            {
+                "source": "S04E03",
+                "prev": "Nice to meet you.",
+                "target": "Listen, Kim, I just wanted to say",
+                "next": "how sorry I am about Charles McGill.",
+                "zh": "我只是想说我对 Chuck 的事很抱歉。",
+            },
+            {
+                "source": "S05E04",
+                "prev": "Thank you for coming in today, Mr. Harkness.",
+                "target": "I just want to clarify a few things from your testimony,",
+                "next": "if that's okay.",
+                "zh": "我只想确认你证词里的几个细节。",
+            },
+        ),
+    },
+    {
+        "pattern": "if you want / if that's okay",
+        "level": "medium",
+        "level_label": "进阶协商表达",
+        "s04_count": 7,
+        "s04_eps": "E01/E03/E04/E05/E08/E10",
+        "s05_count": 7,
+        "s05_eps": "E01/E04/E06/E08/E10",
+        "why": "给建议、拒绝或安排时留余地，语气不压人。",
+        "examples": (
+            {
+                "source": "S04E01",
+                "prev": "Oh, yeah.",
+                "target": "I can pick her up the rest of the week if you want.",
+                "next": "Are you sure? What about your new job?",
+                "zh": "如果你愿意，这周剩下几天我都能去接她。",
+            },
+            {
+                "source": "S05E06",
+                "prev": "A warm towel.",
+                "target": "I appreciate the offer, but I'm gonna -- I'm gonna politely decline, if that's okay.",
+                "next": "Rain check.",
+                "zh": "谢谢你们的提议，但我恐怕要婉拒。",
+            },
+        ),
+    },
+    {
+        "pattern": "supposed to...",
+        "level": "hard",
+        "level_label": "高阶逻辑表达",
+        "s04_count": 14,
+        "s04_eps": "E01/E02/E05/E07/E08/E09",
+        "s05_count": 8,
+        "s05_eps": "E04/E05/E06/E09/E10",
+        "why": "表达预期、规则、本该如此，常带质疑或讽刺语气。",
+        "examples": (
+            {
+                "source": "S04E01",
+                "prev": "I got a cousin who moved to Tacoma.",
+                "target": "It's supposed to be beautiful up there.",
+                "next": "Yeah. It's, um...",
+                "zh": "那里应该很美。",
+            },
+            {
+                "source": "S05E05",
+                "prev": 'A better question might be, "Where are we?"',
+                "target": "What's that supposed to mean?",
+                "next": "Well, you know what?",
+                "zh": "这是什么意思？",
+            },
+        ),
+    },
+    {
+        "pattern": "that's why / that's what...",
+        "level": "hard",
+        "level_label": "高阶逻辑表达",
+        "s04_count": 13,
+        "s04_eps": "E01/E02/E03/E04/E05/E06/E07/E09/E10",
+        "s05_count": 11,
+        "s05_eps": "E01/E03/E04/E06/E09/E10",
+        "why": "用来总结、解释原因、确认理解，是承接上下文的核心句型。",
+        "examples": (
+            {
+                "source": "S04E01",
+                "prev": "it's Ali in three minutes or less.",
+                "target": "See? That's what I'm saying.",
+                "next": "That's what I'm s--",
+                "zh": "看吧？我就是这个意思。",
+            },
+            {
+                "source": "S05E01",
+                "prev": "Didn't do a single day.",
+                "target": "That's why he calls me the \"Magic man.\"",
+                "next": "I asked him not to call me that, but he insists.",
+                "zh": "所以他才叫我“魔法师”。",
+            },
+        ),
+    },
+)
 
 
 def retrievability_label(value) -> str:
@@ -109,6 +348,30 @@ PLAY_FEED_SCRIPT = PROJECT_ROOT / "tools" / "play_feed.py"
 PLAY_PHRASE_FEED_SCRIPT = PROJECT_ROOT / "tools" / "play_phrase_feed.py"
 PLAY_PHRASE_FEED_LOG = LOGS_DIR / "phrase_feed.log"
 DASHBOARD_POOL_COOKIE = "english_player_pool"
+_BACKGROUND_PROCS: list[subprocess.Popen] = []
+
+
+def reap_background_processes() -> None:
+    alive: list[subprocess.Popen] = []
+    for proc in _BACKGROUND_PROCS:
+        if proc.poll() is None:
+            alive.append(proc)
+    _BACKGROUND_PROCS[:] = alive
+
+
+def track_background_process(proc: subprocess.Popen, *, label: str, log_path: Path) -> None:
+    _BACKGROUND_PROCS.append(proc)
+
+    def wait_and_log() -> None:
+        code = proc.wait()
+        try:
+            with log_path.open("a", encoding="utf-8") as log:
+                log.write(f"\n--- {label} exited code={code} ---\n")
+        except OSError:
+            pass
+        reap_background_processes()
+
+    threading.Thread(target=wait_and_log, name=f"{label}-watcher", daemon=True).start()
 
 
 def valid_pool_id(pool_id: str | None, fallback: str = "bcs-s04") -> str:
@@ -333,21 +596,38 @@ def render_feed_clips_section(
 
 def _today_progress_label(state: str) -> tuple[str, str]:
     return {
-        "not_started": ("今日还没开始", "播放今日推荐"),
-        "in_progress": ("今日复习中", "继续复习"),
+        "not_started": ("今日还没开始", "开始复习"),
+        "in_progress": ("今日复习中", "复习"),
         "goal_done": ("今日目标已完成", "复习更多"),
-        "extra_in_progress": ("加练进行中", "继续加练"),
-        "all_done": ("复习池已清空", "今天先收工"),
+        "extra_in_progress": ("加练进行中", "复习"),
+        "all_done": ("复习池已清空", "去看新内容"),
         "cold_start": ("还没有复习信号", "先去播放看板看一集"),
     }.get(state, ("今日复习", "开始复习"))
 
 
-def render_today_progress_card(pool_id: str, feed: Feed | None) -> str:
+def render_today_progress_card(
+    pool_id: str,
+    feed: Feed | None,
+    *,
+    feed_msg: str | None = None,
+    feed_playing: bool = False,
+) -> str:
     pool_stats = compute_pool_stats(pool_id)
     progress = compute_today_progress(pool_id, feed)
     title, cta = _today_progress_label(progress.state)
     pct = min(100.0, max(0.0, progress.progress_pct))
     disabled = " disabled" if progress.state in {"all_done", "cold_start"} else ""
+    status = ""
+    if feed_msg == "already_running" and feed_playing:
+        status = '<p class="today-progress-status warn">连播已在进行中，已尝试切换到播放器窗口。</p>'
+    elif feed_msg == "started":
+        status = '<p class="today-progress-status ok">已开始连播，请查看播放器窗口。</p>'
+    elif feed_msg == "empty":
+        status = '<p class="today-progress-status warn">当前没有可播放的推荐视频。</p>'
+    elif feed_msg == "failed":
+        status = '<p class="today-progress-status warn">连播启动失败，请查看 ~/.english-player/logs/play_feed.log。</p>'
+    elif feed_playing:
+        status = '<p class="today-progress-status ok">连播进行中。再次点击会尝试切到播放器窗口。</p>'
     return f"""
       <section class="today-progress {html.escape(progress.state)}">
         <div class="today-progress-head">
@@ -363,6 +643,7 @@ def render_today_progress_card(pool_id: str, feed: Feed | None) -> str:
             <button type="submit"{disabled}>{html.escape(cta)}</button>
           </form>
         </div>
+        {status}
         <form method="post" action="/feed/daily-goal" class="daily-goal-form">
           <label for="daily-goal">每日目标</label>
           <select id="daily-goal" name="goal" onchange="this.form.submit()">
@@ -390,36 +671,14 @@ def render_feed_section(
     feed_msg: str | None = None,
     feed_playing: bool = False,
 ) -> str:
-    clips_active = "active" if feed_view == "clips" else ""
-    pool_active = "active" if feed_view == "pool" else ""
-    clip_count = 0
-    if feed and feed.clips:
-        with connect() as conn:
-            clip_count = len(feed_unplayed_items(conn, feed))
-    nav = f"""
-      <nav class="sub-tabs">
-        <a class="sub-tab {clips_active}" href="{_feed_tab_href("clips")}">今日推荐 · {clip_count}/{pool_data["feed_size"]} 个视频</a>
-        <a class="sub-tab {pool_active}" href="{_feed_tab_href("pool")}">推荐池 · {pool_data["available_sentence_count"]} 个点位</a>
-      </nav>
-    """
-    if feed_view == "pool":
-        body = render_feed_pool_section(
-            pool_data, active_queue=feed_queue, active_part=feed_part
-        )
-    else:
-        body = render_feed_clips_section(
-            feed,
-            pool_data,
-            due_count,
-            feed_msg=feed_msg,
-            feed_playing=feed_playing,
-        )
-
     return f"""
     <div class="tab-panel-inner">
-      {render_today_progress_card(pool_id, feed)}
-      {nav}
-      {body}
+      {render_today_progress_card(
+        pool_id,
+        feed,
+        feed_msg=feed_msg,
+        feed_playing=feed_playing,
+      )}
     </div>
     """
 
@@ -679,6 +938,96 @@ def render_simple_stats_section(stats: dict) -> str:
     """
 
 
+def render_frequency_case_section() -> str:
+    level_order = (
+        ("easy", "基础高频骨架", "先练能立刻迁移到日常口语里的结构。"),
+        ("medium", "进阶协商表达", "练怎么降低语气、谈条件、要求对方说清楚。"),
+        ("hard", "高阶逻辑表达", "练承接上下文、表达预期、总结原因和立场。"),
+    )
+    cases_by_level: dict[str, list[dict]] = {}
+    for case in FREQUENCY_CASES:
+        cases_by_level.setdefault(str(case["level"]), []).append(case)
+
+    level_cards = []
+    for level, label, _description in level_order:
+        items = cases_by_level.get(level, [])
+        if not items:
+            continue
+        total_hits = sum(int(item["s04_count"]) + int(item["s05_count"]) for item in items)
+        level_cards.append(
+            f"""
+        <a class="freq-level-card {level}" href="#freq-level-{level}">
+          <span>{html.escape(label)}</span>
+          <strong>{len(items)} 类</strong>
+          <small>{total_hits} 次命中</small>
+        </a>
+            """
+        )
+
+    sections = []
+    for level, label, description in level_order:
+        items = cases_by_level.get(level, [])
+        if not items:
+            continue
+        cards = []
+        for item in items:
+            example_html = []
+            for example in item["examples"]:
+                example_html.append(
+                    f"""
+              <li>
+                <div class="freq-example-source">{html.escape(example["source"])}</div>
+                <p class="freq-context muted">前：{html.escape(example["prev"])}</p>
+                <p class="freq-target">{html.escape(example["target"])}</p>
+                <p class="freq-context muted">后：{html.escape(example["next"])}</p>
+                <p class="freq-context zh">译：{html.escape(example["zh"])}</p>
+              </li>
+                    """
+                )
+            cards.append(
+                f"""
+            <article class="freq-case-card {html.escape(str(item["level"]))}">
+              <div class="freq-case-head">
+                <div>
+                  <span class="freq-badge {html.escape(str(item["level"]))}">{html.escape(str(item["level_label"]))}</span>
+                  <h3>{html.escape(str(item["pattern"]))}</h3>
+                </div>
+                <div class="freq-counts">
+                  <span>S04 <strong>{int(item["s04_count"])}</strong><small>{html.escape(str(item["s04_eps"]))}</small></span>
+                  <span>S05 <strong>{int(item["s05_count"])}</strong><small>{html.escape(str(item["s05_eps"]))}</small></span>
+                </div>
+              </div>
+              <p class="freq-why">{html.escape(str(item["why"]))}</p>
+              <ol class="freq-examples">{''.join(example_html)}</ol>
+            </article>
+                """
+            )
+        sections.append(
+            f"""
+        <details class="freq-level-section {level}" id="freq-level-{level}" open>
+          <summary>
+            <span>{html.escape(label)}</span>
+            <small>{html.escape(description)}</small>
+          </summary>
+          <section class="freq-case-grid">{''.join(cards)}</section>
+        </details>
+            """
+        )
+
+    return f"""
+      <section class="frequency-lab">
+        <div class="frequency-lab-head">
+          <div>
+            <h2>高频表达块 · 难度梯度</h2>
+            <p>按 S04/S05 字幕里的表达块家族统计，不是完全相同句子；每个 case 都给次数、覆盖集数和真实上下文。</p>
+          </div>
+        </div>
+        <nav class="freq-level-nav">{''.join(level_cards)}</nav>
+        <section class="freq-levels">{''.join(sections)}</section>
+      </section>
+    """
+
+
 def render_phrase_loop_section(pool_id: str) -> str:
     phrases = phrase_loops_for_pool(pool_id)
     if not phrases:
@@ -693,39 +1042,87 @@ def render_phrase_loop_section(pool_id: str) -> str:
         int(ep["num"]): str(ep["title"])
         for ep in pool.get("episodes", [])
     }
-    phrases_by_episode: dict[int, list] = {}
+    level_meta = {
+        "easy": ("基础表达", "句型清楚，适合先热身和建立口语块。"),
+        "medium": ("进阶表达", "有真实口语结构、搭配或语气，适合重点循环。"),
+        "hard": ("高阶表达", "句子更长、结构更多层，适合精听和跟读挑战。"),
+    }
+    level_order = ("easy", "medium", "hard")
+    phrases_by_level: dict[str, list] = {}
     for item in phrases:
-        phrases_by_episode.setdefault(item.episode_num, []).append(item)
+        level = getattr(item, "level", "medium")
+        if level not in level_meta:
+            level = "medium"
+        phrases_by_level.setdefault(level, []).append(item)
 
-    groups = []
-    for episode_num in sorted(phrases_by_episode):
-        items = phrases_by_episode[episode_num]
-        title = episode_titles.get(episode_num, "")
-        cards = []
-        for item in items:
-            context = "".join(f"<li>{html.escape(line)}</li>" for line in item.context_lines)
-            cards.append(
+    level_tabs = []
+    level_sections = []
+    first_level = next((level for level in level_order if phrases_by_level.get(level)), "medium")
+    for level in level_order:
+        level_items = phrases_by_level.get(level, [])
+        if not level_items:
+            continue
+        label, description = level_meta[level]
+        level_tabs.append(
+            f"""
+        <a class="phrase-level-chip {level}" href="#phrase-level-{level}">
+          <span>{html.escape(label)}</span>
+          <small>{len(level_items)} 句</small>
+        </a>
+            """
+        )
+
+        phrases_by_episode: dict[int, list] = {}
+        for item in level_items:
+            phrases_by_episode.setdefault(item.episode_num, []).append(item)
+
+        episode_groups = []
+        for episode_num in sorted(phrases_by_episode):
+            items = phrases_by_episode[episode_num]
+            title = episode_titles.get(episode_num, "")
+            cards = []
+            for item in items:
+                context = "".join(f"<li>{html.escape(line)}</li>" for line in item.context_lines)
+                level_label = getattr(item, "level_label", label) or label
+                level_reason = getattr(item, "level_reason", "") or description
+                cards.append(
+                    f"""
+                <article class="phrase-card {level}">
+                  <div class="phrase-card-top">
+                    <div class="phrase-scene">E{item.episode_num:02d} · {html.escape(item.scene_title)}</div>
+                    <span class="phrase-level-badge {level}">{html.escape(level_label)}</span>
+                  </div>
+                  <h2>{html.escape(item.phrase)}</h2>
+                  <p class="phrase-zh">{html.escape(item.zh)}</p>
+                  <p class="phrase-level-reason">{html.escape(level_reason)}</p>
+                  <ol class="phrase-context">{context}</ol>
+                  <form method="post" action="/phrase/play">
+                    <input type="hidden" name="slug" value="{html.escape(item.slug)}">
+                    <button type="submit" class="phrase-play">从这里用 MPV 连续播放</button>
+                  </form>
+                </article>
+                    """
+                )
+            episode_groups.append(
                 f"""
-            <article class="phrase-card">
-              <div class="phrase-scene">E{item.episode_num:02d} · {html.escape(item.scene_title)}</div>
-              <h2>{html.escape(item.phrase)}</h2>
-              <p class="phrase-zh">{html.escape(item.zh)}</p>
-              <ol class="phrase-context">{context}</ol>
-              <form method="post" action="/phrase/play">
-                <input type="hidden" name="slug" value="{html.escape(item.slug)}">
-                <button type="submit" class="phrase-play">从这里用 MPV 连续播放</button>
-              </form>
-            </article>
+            <details class="phrase-episode" {"open" if episode_num == min(phrases_by_episode) else ""}>
+              <summary>
+                <span>E{episode_num:02d} · {html.escape(title)}</span>
+                <small>{len(items)} 句</small>
+              </summary>
+              <section class="phrase-grid">{''.join(cards)}</section>
+            </details>
                 """
             )
-        groups.append(
+        level_sections.append(
             f"""
-        <details class="phrase-episode" {"open" if episode_num == min(phrases_by_episode) else ""}>
+        <details class="phrase-level-section {level}" id="phrase-level-{level}" {"open" if level == first_level else ""}>
           <summary>
-            <span>E{episode_num:02d} · {html.escape(title)}</span>
-            <small>{len(items)} 句</small>
+            <span>{html.escape(label)}</span>
+            <small>{len(level_items)} 句</small>
           </summary>
-          <section class="phrase-grid">{''.join(cards)}</section>
+          <p>{html.escape(description)}</p>
+          <section class="phrase-episodes">{''.join(episode_groups)}</section>
         </details>
             """
         )
@@ -734,14 +1131,16 @@ def render_phrase_loop_section(pool_id: str) -> str:
     <div class="tab-panel-inner phrase-page">
       <section class="phrase-hero">
         <div>
-          <p>先按季和集收起来；打开某一集，再挑一句丢回原剧语境里反复听。</p>
+          <p>先按难度选一档；再打开某一集，挑一句丢回原剧语境里反复听。</p>
           <p class="phrase-keys">MPV 中：↓ 下一条 · ↑ 上一条 · ESC 退出</p>
         </div>
         <form method="post" action="/phrase/play-all">
           <button type="submit">用 MPV 连续播放全部</button>
         </form>
       </section>
-      <section class="phrase-episodes">{''.join(groups)}</section>
+      {render_frequency_case_section()}
+      <nav class="phrase-level-nav">{''.join(level_tabs)}</nav>
+      <section class="phrase-levels">{''.join(level_sections)}</section>
     </div>
     """
 
@@ -1139,6 +1538,23 @@ def render_dashboard(
     .today-progress-sub {{ margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }}
     .today-progress-cta button {{ width: auto; min-width: 130px; }}
     .today-progress-cta button:disabled {{ opacity: 0.5; cursor: not-allowed; }}
+    .today-progress-status {{
+      margin: 12px 0 0;
+      padding: 9px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.45;
+    }}
+    .today-progress-status.ok {{
+      color: #86efac;
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.32);
+    }}
+    .today-progress-status.warn {{
+      color: #facc15;
+      background: rgba(234, 179, 8, 0.12);
+      border: 1px solid rgba(234, 179, 8, 0.35);
+    }}
     .daily-goal-form {{ display: flex; gap: 8px; align-items: center; margin-bottom: 10px; font-size: 13px; color: var(--muted); }}
     .daily-goal-form select {{ background: #12151c; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }}
     .progress-row {{ display: flex; align-items: center; gap: 12px; margin-top: 8px; }}
@@ -1484,6 +1900,254 @@ def render_dashboard(
     .phrase-hero form {{ margin: 0; flex: 0 0 auto; }}
     .phrase-hero button {{ width: auto; min-width: 180px; }}
     .phrase-keys {{ margin-top: 4px !important; font-size: 13px !important; }}
+    .frequency-lab {{
+      margin: 0 0 20px;
+      padding: 16px;
+      background: #10131a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }}
+    .frequency-lab-head {{
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 14px;
+    }}
+    .frequency-lab-head h2 {{
+      margin: 0 0 6px;
+      font-size: 20px;
+      line-height: 1.2;
+    }}
+    .frequency-lab-head p {{
+      margin: 0;
+      max-width: 760px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }}
+    .freq-level-nav {{
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }}
+    .freq-level-card {{
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 3px 10px;
+      align-items: baseline;
+      padding: 12px 14px;
+      color: var(--text);
+      text-decoration: none;
+      background: #12151c;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }}
+    .freq-level-card span {{ font-weight: 800; }}
+    .freq-level-card strong {{ font-size: 18px; }}
+    .freq-level-card small {{
+      grid-column: 1 / -1;
+      color: var(--muted);
+      font-size: 12px;
+    }}
+    .freq-level-card.easy {{ border-color: rgba(80, 200, 140, 0.42); }}
+    .freq-level-card.medium {{ border-color: rgba(110, 168, 254, 0.48); }}
+    .freq-level-card.hard {{ border-color: rgba(244, 162, 97, 0.5); }}
+    .freq-levels {{
+      display: grid;
+      gap: 12px;
+    }}
+    .freq-level-section {{
+      background: #12151c;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }}
+    .freq-level-section > summary {{
+      cursor: pointer;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      color: var(--text);
+      font-weight: 800;
+    }}
+    .freq-level-section > summary small {{
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+    }}
+    .freq-case-grid {{
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 12px;
+      padding: 0 16px 16px;
+    }}
+    .freq-case-card {{
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px;
+      background: #0f1218;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }}
+    .freq-case-card.easy {{ border-color: rgba(80, 200, 140, 0.35); }}
+    .freq-case-card.medium {{ border-color: rgba(110, 168, 254, 0.35); }}
+    .freq-case-card.hard {{ border-color: rgba(244, 162, 97, 0.42); }}
+    .freq-case-head {{
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }}
+    .freq-badge {{
+      display: inline-block;
+      margin-bottom: 8px;
+      padding: 4px 7px;
+      border-radius: 999px;
+      background: #8fbafe;
+      color: #08111d;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1;
+    }}
+    .freq-badge.easy {{ background: #6ed7a5; }}
+    .freq-badge.hard {{ background: #f4a261; }}
+    .freq-case-card h3 {{
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.12;
+    }}
+    .freq-counts {{
+      display: flex;
+      gap: 8px;
+      flex: 0 0 auto;
+    }}
+    .freq-counts span {{
+      display: grid;
+      min-width: 70px;
+      padding: 8px;
+      background: #151a23;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 11px;
+    }}
+    .freq-counts strong {{
+      color: var(--text);
+      font-size: 20px;
+      line-height: 1.1;
+    }}
+    .freq-counts small {{
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.2;
+      overflow-wrap: anywhere;
+    }}
+    .freq-why {{
+      margin: 0;
+      color: #c8d1de;
+      font-size: 13px;
+      line-height: 1.45;
+    }}
+    .freq-examples {{
+      display: grid;
+      gap: 9px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }}
+    .freq-examples li {{
+      padding: 10px;
+      background: #151a23;
+      border-radius: 8px;
+    }}
+    .freq-example-source {{
+      margin-bottom: 6px;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 800;
+    }}
+    .freq-context {{
+      margin: 0 0 4px;
+      font-size: 12px;
+      line-height: 1.35;
+    }}
+    .freq-context.muted {{ color: var(--muted); }}
+    .freq-context.zh {{ color: #c8d1de; }}
+    .freq-target {{
+      margin: 6px 0;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 800;
+      line-height: 1.3;
+    }}
+    .phrase-level-nav {{
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 0 0 14px;
+    }}
+    .phrase-level-chip {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      color: var(--text);
+      text-decoration: none;
+      background: #12151c;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-weight: 700;
+    }}
+    .phrase-level-chip small {{
+      color: var(--muted);
+      font-size: 12px;
+    }}
+    .phrase-level-chip.easy {{ border-color: rgba(80, 200, 140, 0.42); }}
+    .phrase-level-chip.medium {{ border-color: rgba(110, 168, 254, 0.48); }}
+    .phrase-level-chip.hard {{ border-color: rgba(244, 162, 97, 0.5); }}
+    .phrase-levels {{
+      display: grid;
+      gap: 14px;
+    }}
+    .phrase-level-section {{
+      background: #10131a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }}
+    .phrase-level-section > summary {{
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 15px 16px;
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text);
+    }}
+    .phrase-level-section > summary small {{
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }}
+    .phrase-level-section > p {{
+      margin: -4px 16px 14px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }}
+    .phrase-level-section[open] {{
+      border-color: rgba(110, 168, 254, 0.34);
+    }}
+    .phrase-level-section[open] > .phrase-episodes {{
+      padding: 0 16px 16px;
+    }}
     .phrase-grid {{
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
@@ -1530,12 +2194,33 @@ def render_dashboard(
       flex-direction: column;
       gap: 10px;
     }}
+    .phrase-card.easy {{ border-color: rgba(80, 200, 140, 0.35); }}
+    .phrase-card.medium {{ border-color: rgba(110, 168, 254, 0.35); }}
+    .phrase-card.hard {{ border-color: rgba(244, 162, 97, 0.42); }}
+    .phrase-card-top {{
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }}
     .phrase-scene {{
       color: var(--accent);
       font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.04em;
     }}
+    .phrase-level-badge {{
+      flex: 0 0 auto;
+      padding: 4px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1;
+      color: #08111d;
+      background: #8fbafe;
+    }}
+    .phrase-level-badge.easy {{ background: #6ed7a5; }}
+    .phrase-level-badge.hard {{ background: #f4a261; }}
     .phrase-card h2 {{
       margin: 0;
       font-size: 24px;
@@ -1545,6 +2230,12 @@ def render_dashboard(
       margin: -2px 0 2px;
       color: var(--muted);
       font-size: 14px;
+    }}
+    .phrase-level-reason {{
+      margin: -2px 0 0;
+      color: #aeb8c5;
+      font-size: 12px;
+      line-height: 1.35;
     }}
     .phrase-context {{
       margin: 2px 0 4px;
@@ -1564,6 +2255,10 @@ def render_dashboard(
       .marks-summary {{ grid-template-columns: 1fr; }}
       .pool-summary {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
       .pool-queue-grid {{ grid-template-columns: 1fr; }}
+      .freq-level-nav {{ grid-template-columns: 1fr; }}
+      .freq-case-grid {{ grid-template-columns: 1fr; }}
+      .freq-case-head {{ flex-direction: column; }}
+      .phrase-level-nav {{ grid-template-columns: 1fr; }}
       .phrase-grid {{ grid-template-columns: 1fr; }}
       .board-settings {{ justify-content: stretch; }}
       .subtitle-mode-form {{ width: 100%; }}
@@ -1686,6 +2381,7 @@ def launch_feed_clip(pool_id: str, feed: Feed, clip: Clip, clip_index: int) -> N
 
 def launch_feed_all(pool_id: str, *, subtitle_mode: str | None = None) -> str:
     """Start sequential feed playback. Returns a status token for the dashboard."""
+    reap_background_processes()
     if feed_playback_running():
         focus_mpv_window()
         return "already_running"
@@ -1708,16 +2404,17 @@ def launch_feed_all(pool_id: str, *, subtitle_mode: str | None = None) -> str:
         stdout=log_handle,
         stderr=subprocess.STDOUT,
     )
+    track_background_process(proc, label="play_feed", log_path=PLAY_FEED_LOG)
     log_handle.close()
 
     deadline = time.monotonic() + 1.0
     while time.monotonic() < deadline:
         if proc.poll() is not None:
             return "failed"
-        if feed_playback_running():
+        if feed_playback_running() or wait_feed_mpv_ipc(FEED_MPV_IPC, timeout=0.05):
             return "started"
         time.sleep(0.05)
-    return "started" if feed_playback_running() else "failed"
+    return "started" if proc.poll() is None else "failed"
 
 
 def launch_phrase_feed(pool_id: str, *, start_slug: str | None = None) -> str:

@@ -17,16 +17,16 @@
 |------|------|------|
 | GET | `/`, `/index.html` | `render_dashboard(pool_id, tab)` |
 | POST | `/play` | 启动 `play.py` |
-| POST | `/feed/regenerate` | 刷新 noon + evening |
-| POST | `/feed/play` | 单段推荐播放 |
-| POST | `/feed/play-all` | 连播 |
+| POST | `/feed/play-all` | 兼容路由；顶部主 CTA 生成或续播今日队列 |
+| POST | `/feed/daily-goal` | 更新每日目标并重排今日队列 |
+| POST | `/feed/play` | 内部/调试路由；主界面不展示 |
 
 Tab 由 query `?tab=feed|board` 控制，默认 `feed`。
 
 ## 渲染函数
 
 - `render_dashboard()` — 页壳 + Tab 导航
-- `render_feed_section()` — 推荐列表、来源标签（`watch` →「基于回看」，`fallback` →「探索片段」）
+- `render_feed_section()` — 今日复习卡、每日目标、单主按钮和启动状态；不渲染逐条推荐列表
 - `render_board_section()` — 汇总 + 剧集卡片
 
 ## 子进程启动

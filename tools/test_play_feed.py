@@ -18,7 +18,14 @@ from pathlib import Path
 from unittest.mock import patch
 
 import play_feed
-from play_feed import feed_completion_text, feed_progress_text, get_unplayed_for_play
+import play
+import session_actions
+from play_feed import (
+    feed_completion_text,
+    feed_progress_text,
+    get_unplayed_for_play,
+    should_commit_feed_clip,
+)
 
 _ASS_HEADER = """[Script Info]
 ScriptType: v4.00+
@@ -176,7 +183,14 @@ class FeedUnplayedResumeTests(unittest.TestCase):
 
 
 @contextmanager
-def _patched_run_feed(playlist, *, ipc_exists: bool = False, today_played: int = 0, today_total: int | None = None):
+def _patched_run_feed(
+    playlist,
+    *,
+    actions: list[str] | None = None,
+    ipc_exists: bool = False,
+    today_played: int = 0,
+    today_total: int | None = None,
+):
     """Patch out all of run_feed's side effects so we can probe its loop."""
     feed = _StubFeed(clips=[c for _, c in playlist])
     today_total = today_total if today_total is not None else len(playlist) + today_played
@@ -184,6 +198,8 @@ def _patched_run_feed(playlist, *, ipc_exists: bool = False, today_played: int =
 
     def fake_get_unplayed(pool_id: str):
         return feed, playlist, today_played, today_total
+
+    action_queue = list(actions or [])
 
     def fake_play_feed_clip(
         pool_id, feed_arg, clip, clip_index, proc, ipc_path, mark_helper, **kw
@@ -196,7 +212,8 @@ def _patched_run_feed(playlist, *, ipc_exists: bool = False, today_played: int =
                 "can_go_prev": kw.get("can_go_prev"),
             }
         )
-        return 0, "end", proc or _LiveProc(), mark_helper
+        action = action_queue.pop(0) if action_queue else "end"
+        return 0, action, proc or _LiveProc(), mark_helper
 
     real_exists_target = play_feed.FEED_MPV_IPC
 
@@ -234,6 +251,107 @@ class FeedProgressTextTests(unittest.TestCase):
 
     def test_completion_message(self) -> None:
         self.assertEqual(feed_completion_text(28), "复习完成 · 共 28 条")
+
+
+class FeedCompletionSemanticsTests(unittest.TestCase):
+    def test_natural_end_commits_clip(self) -> None:
+        self.assertTrue(should_commit_feed_clip("end", 0))
+
+    def test_manual_next_does_not_commit_clip(self) -> None:
+        self.assertFalse(should_commit_feed_clip("next_clip", 0))
+
+    def test_delete_and_prev_do_not_commit_clip(self) -> None:
+        self.assertFalse(should_commit_feed_clip("remove_clip", 0))
+        self.assertFalse(should_commit_feed_clip("prev_clip", 0))
+
+    def test_window_close_does_not_commit_clip(self) -> None:
+        self.assertFalse(should_commit_feed_clip("closed", 0))
+
+
+class FeedActionParsingTests(unittest.TestCase):
+    def test_partial_json_line_does_not_crash_action_polling(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            events = Path(tmp) / "events.jsonl"
+            events.write_text(
+                '{"type":"progress","time_pos":1.0}\n'
+                '{"type":"next_clip","time_pos":2.0}\n'
+                '{"type":"progress",',
+                encoding="utf-8",
+            )
+            self.assertEqual(session_actions.peek_feed_action(events), "next_clip")
+
+    def test_read_action_without_terminal_event_is_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            events = Path(tmp) / "events.jsonl"
+            events.write_text(
+                '{"type":"progress","time_pos":1.0}\n'
+                '{"type":"shutdown","time_pos":2.0}\n',
+                encoding="utf-8",
+            )
+            self.assertEqual(session_actions.read_feed_action(events), "closed")
+
+
+class FeedSwitchVerificationTests(unittest.TestCase):
+    def test_wait_feed_mpv_ipc_requires_live_socket(self) -> None:
+        with (
+            patch.object(Path, "exists", return_value=True),
+            patch.object(play, "mpv_ipc_request", return_value=None),
+            patch.object(play, "time") as fake_time,
+        ):
+            fake_time.monotonic.side_effect = [0.0, 0.01, 0.02]
+            fake_time.sleep.side_effect = None
+            self.assertFalse(play.wait_feed_mpv_ipc(Path("/tmp/stale.sock"), timeout=0.015))
+
+    def test_wait_feed_mpv_ipc_accepts_responding_socket(self) -> None:
+        with (
+            patch.object(Path, "exists", return_value=True),
+            patch.object(play, "mpv_ipc_request", return_value={"error": "success", "data": 123}),
+        ):
+            self.assertTrue(play.wait_feed_mpv_ipc(Path("/tmp/live.sock"), timeout=0.1))
+
+    def test_switch_reports_failure_when_mpv_does_not_land_on_target(self) -> None:
+        def fake_property(_ipc_path, name):
+            return "/same/video.mkv" if name == "path" else 442.0
+
+        with (
+            patch.object(play, "build_feed_clip_payload", return_value={"video": "/target/video.mkv", "start": 1418.6}),
+            patch.object(play, "send_feed_script_message", return_value=True),
+            patch.object(play, "_mpv_get_property", side_effect=fake_property),
+            patch.object(play, "FEED_SWITCH_VERIFY_SEC", 0.01),
+            patch.object(play.time, "sleep"),
+        ):
+            ok = play.switch_feed_clip(
+                Path("/tmp/feed.ipc"),
+                video_path=Path("/target/video.mkv"),
+                ass_path=Path("/tmp/subs.ass"),
+                start=1418.6,
+                end=1500.8,
+                events_path=Path("/tmp/events.jsonl"),
+                feed_id="feed",
+                clip_index=1,
+            )
+
+        self.assertFalse(ok)
+
+    def test_switch_reports_success_when_mpv_lands_near_target_start(self) -> None:
+        with (
+            patch.object(play, "build_feed_clip_payload", return_value={"video": "/target/video.mkv", "start": 1418.6}),
+            patch.object(play, "send_feed_script_message", return_value=True),
+            patch.object(play, "_mpv_get_property", side_effect=["/target/video.mkv", 1419.0]),
+            patch.object(play.time, "sleep"),
+        ):
+            ok = play.switch_feed_clip(
+                Path("/tmp/feed.ipc"),
+                video_path=Path("/target/video.mkv"),
+                ass_path=Path("/tmp/subs.ass"),
+                start=1418.6,
+                end=1500.8,
+                events_path=Path("/tmp/events.jsonl"),
+                feed_id="feed",
+                clip_index=1,
+            )
+
+        self.assertTrue(ok)
 
 
 class RunFeedConnectedPlaybackTests(unittest.TestCase):
@@ -280,6 +398,20 @@ class RunFeedConnectedPlaybackTests(unittest.TestCase):
                 "今日 8/8 · 本条 5/5 · 还剩 0 条",
             ],
         )
+
+    def test_manual_next_advances_to_next_clip(self) -> None:
+        playlist = [(i, _StubClip(episode_num=i + 1)) for i in range(3)]
+        with _patched_run_feed(playlist, actions=["next_clip", "end", "end"]) as captured:
+            code = play_feed.run_feed("bcs-s04")
+        self.assertEqual(code, 0)
+        self.assertEqual([c["clip_index"] for c in captured["calls"]], [0, 1, 2])
+
+    def test_window_close_stops_feed(self) -> None:
+        playlist = [(i, _StubClip(episode_num=i + 1)) for i in range(3)]
+        with _patched_run_feed(playlist, actions=["closed"]) as captured:
+            code = play_feed.run_feed("bcs-s04")
+        self.assertEqual(code, 0)
+        self.assertEqual([c["clip_index"] for c in captured["calls"]], [0])
 
     def test_first_clip_disallows_prev(self) -> None:
         playlist = [(i, _StubClip()) for i in range(3)]
