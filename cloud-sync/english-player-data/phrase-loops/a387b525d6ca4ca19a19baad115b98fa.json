@@ -1,0 +1,51 @@
+{
+  "loop_start": 460.6,
+  "loop_end": 474.2,
+  "focus_start": 468.51,
+  "focus_end": 471.02,
+  "phrase_text": "I'm gonna -- I got to get back to work.",
+  "lines": [
+    {
+      "start": 460.71,
+      "end": 462.85,
+      "text": "You got me mixed up with someone.",
+      "focus": false
+    },
+    {
+      "start": 462.85,
+      "end": 464.81,
+      "text": "Uh, my name is Takavic.",
+      "focus": false
+    },
+    {
+      "start": 465.08,
+      "end": 466.59000000000003,
+      "text": "Gene Takavic.",
+      "focus": false
+    },
+    {
+      "start": 467.72,
+      "end": 468.51,
+      "text": "Sorry.",
+      "focus": false
+    },
+    {
+      "start": 468.51,
+      "end": 471.02,
+      "text": "I'm gonna -- I got to get back to work.",
+      "focus": true
+    },
+    {
+      "start": 471.02,
+      "end": 472.34000000000003,
+      "text": "Come on, man.",
+      "focus": false
+    },
+    {
+      "start": 472.54,
+      "end": 473.94,
+      "text": "That's not cool.",
+      "focus": false
+    }
+  ]
+}

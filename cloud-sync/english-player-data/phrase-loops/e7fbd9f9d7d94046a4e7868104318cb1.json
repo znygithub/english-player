@@ -1,0 +1,33 @@
+{
+  "loop_start": 192.23,
+  "loop_end": 200.3,
+  "focus_start": 193.31,
+  "focus_end": 195.14,
+  "phrase_text": "It was a false alarm.",
+  "lines": [
+    {
+      "start": 192.23,
+      "end": 193.31,
+      "text": "Yeah, I -- I'm fine.",
+      "focus": false
+    },
+    {
+      "start": 193.31,
+      "end": 195.14,
+      "text": "It was a false alarm.",
+      "focus": true
+    },
+    {
+      "start": 195.27,
+      "end": 199.02,
+      "text": "You know, um, turns out I was just dehydrated, so...",
+      "focus": false
+    },
+    {
+      "start": 199.02,
+      "end": 200.13,
+      "text": "Can you believe it?",
+      "focus": false
+    }
+  ]
+}

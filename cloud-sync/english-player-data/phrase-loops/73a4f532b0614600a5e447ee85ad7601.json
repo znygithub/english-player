@@ -1,0 +1,39 @@
+{
+  "loop_start": 491.76,
+  "loop_end": 509.16,
+  "focus_start": 499.96,
+  "focus_end": 501.77,
+  "phrase_text": "I just want you to admit it.",
+  "lines": [
+    {
+      "start": 491.96,
+      "end": 493.87,
+      "text": "He's even more famous than you.",
+      "focus": false
+    },
+    {
+      "start": 495.97,
+      "end": 497.51,
+      "text": "Whad'you -- Whad'you want?",
+      "focus": false
+    },
+    {
+      "start": 499.96,
+      "end": 501.77,
+      "text": "I just want you to admit it.",
+      "focus": true
+    },
+    {
+      "start": 505.77,
+      "end": 507.84,
+      "text": "I-I don't know what you're --",
+      "focus": false
+    },
+    {
+      "start": 507.84,
+      "end": 508.76,
+      "text": "Sure you do.",
+      "focus": false
+    }
+  ]
+}

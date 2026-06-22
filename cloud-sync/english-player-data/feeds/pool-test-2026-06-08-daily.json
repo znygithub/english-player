@@ -1,0 +1,45 @@
+{
+  "feed_id": "pool-test-2026-06-08-daily",
+  "feed_date": "2026-06-08",
+  "daily_goal": 5,
+  "generated_at": "2026-06-08T13:31:56.090364+00:00",
+  "clips": [
+    {
+      "episode_id": "ep1",
+      "episode_num": 1,
+      "episode_title": "Test",
+      "video_path": "/dev/null",
+      "ass_path": "/var/folders/9h/5zxmt_yj1zq65cfv5hxzwz680000gn/T/tmpxrwyy5zh/ass/ep1.ass",
+      "start_sec": 0.0,
+      "end_sec": 32.0,
+      "duration_sec": 32.0,
+      "preview_text": "Line zero. / Line one. / Line two.",
+      "review_indices": [
+        0,
+        1,
+        2
+      ],
+      "score": 4.10078139778669e-07,
+      "is_extra": 0,
+      "anchor_sentence_idx": 0
+    },
+    {
+      "episode_id": "ep1",
+      "episode_num": 1,
+      "episode_title": "Test",
+      "video_path": "/dev/null",
+      "ass_path": "/var/folders/9h/5zxmt_yj1zq65cfv5hxzwz680000gn/T/tmpxrwyy5zh/ass/ep1.ass",
+      "start_sec": 100.0,
+      "end_sec": 132.0,
+      "duration_sec": 32.0,
+      "preview_text": "Line three. / Line four.",
+      "review_indices": [
+        3,
+        4
+      ],
+      "score": 2.733854265191127e-07,
+      "is_extra": 0,
+      "anchor_sentence_idx": 3
+    }
+  ]
+}

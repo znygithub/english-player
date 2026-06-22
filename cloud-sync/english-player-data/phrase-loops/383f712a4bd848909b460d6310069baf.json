@@ -1,0 +1,45 @@
+{
+  "loop_start": 1632.12,
+  "loop_end": 1646.14,
+  "focus_start": 1637.74,
+  "focus_end": 1640.75,
+  "phrase_text": "Turns out the radiation level was completely safe.",
+  "lines": [
+    {
+      "start": 1629.86,
+      "end": 1632.31,
+      "text": "how the hell is Acker still in that house?",
+      "focus": false
+    },
+    {
+      "start": 1632.32,
+      "end": 1635.17,
+      "text": "That was really more of an OSHA situation.",
+      "focus": false
+    },
+    {
+      "start": 1635.63,
+      "end": 1637.74,
+      "text": "The concern was for the construction crew.",
+      "focus": false
+    },
+    {
+      "start": 1637.74,
+      "end": 1640.75,
+      "text": "Turns out the radiation level was completely safe.",
+      "focus": true
+    },
+    {
+      "start": 1640.81,
+      "end": 1643.75,
+      "text": "We should be cleared to resume construction on Thursday.",
+      "focus": false
+    },
+    {
+      "start": 1644.05,
+      "end": 1645.74,
+      "text": "Assuming nothing else comes up.",
+      "focus": false
+    }
+  ]
+}

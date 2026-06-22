@@ -1,0 +1,39 @@
+{
+  "loop_start": 575.9,
+  "loop_end": 583.0,
+  "focus_start": 576.23,
+  "focus_end": 577.55,
+  "phrase_text": "Anytime you need me,",
+  "lines": [
+    {
+      "start": 576.23,
+      "end": 577.55,
+      "text": "Anytime you need me,",
+      "focus": true
+    },
+    {
+      "start": 577.71,
+      "end": 580.22,
+      "text": "you just call up Omaha United Cabs.",
+      "focus": false
+    },
+    {
+      "start": 580.23,
+      "end": 580.97,
+      "text": "You ask for me.",
+      "focus": false
+    },
+    {
+      "start": 580.97,
+      "end": 582.53,
+      "text": "They'll find me, no matter where I'm at.",
+      "focus": false
+    },
+    {
+      "start": 582.62,
+      "end": 584.25,
+      "text": "Never more than five minutes away.",
+      "focus": false
+    }
+  ]
+}

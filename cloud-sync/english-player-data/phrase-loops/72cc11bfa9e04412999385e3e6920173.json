@@ -1,0 +1,39 @@
+{
+  "loop_start": 315.31,
+  "loop_end": 325.71,
+  "focus_start": 318.09,
+  "focus_end": 320.18,
+  "phrase_text": "so we can figure out a way, right?",
+  "lines": [
+    {
+      "start": 315.51,
+      "end": 316.92,
+      "text": "There's got to be a way, right?",
+      "focus": false
+    },
+    {
+      "start": 316.92,
+      "end": 317.87,
+      "text": "'Cause we're smart,",
+      "focus": false
+    },
+    {
+      "start": 318.09,
+      "end": 320.18,
+      "text": "so we can figure out a way, right?",
+      "focus": true
+    },
+    {
+      "start": 322.93,
+      "end": 324.22,
+      "text": "Cut the number of spots.",
+      "focus": false
+    },
+    {
+      "start": 324.3,
+      "end": 325.31,
+      "text": "No. It's --",
+      "focus": false
+    }
+  ]
+}

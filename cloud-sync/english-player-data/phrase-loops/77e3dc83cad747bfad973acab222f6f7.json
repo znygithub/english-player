@@ -1,0 +1,45 @@
+{
+  "loop_start": 2426.05,
+  "loop_end": 2435.87,
+  "focus_start": 2429.84,
+  "focus_end": 2432.32,
+  "phrase_text": "So, Ramirez, what do you think you're up to?",
+  "lines": [
+    {
+      "start": 2426.25,
+      "end": 2427.49,
+      "text": "Ramirez.",
+      "focus": false
+    },
+    {
+      "start": 2427.49,
+      "end": 2429.18,
+      "text": "- Team leader. - Yes, sir.",
+      "focus": false
+    },
+    {
+      "start": 2429.84,
+      "end": 2432.32,
+      "text": "So, Ramirez, what do you think you're up to?",
+      "focus": true
+    },
+    {
+      "start": 2432.53,
+      "end": 2434.15,
+      "text": "We're just filling an order.",
+      "focus": false
+    },
+    {
+      "start": 2434.44,
+      "end": 2435.47,
+      "text": "Something wrong?",
+      "focus": false
+    },
+    {
+      "start": 2435.47,
+      "end": 2438.52,
+      "text": "May I ask why none of your guys are wearing a lift belt?",
+      "focus": false
+    }
+  ]
+}

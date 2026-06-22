@@ -1,0 +1,39 @@
+{
+  "loop_start": 324.1,
+  "loop_end": 338.09,
+  "focus_start": 326.76,
+  "focus_end": 328.3,
+  "phrase_text": "I'm sorry for keeping you.",
+  "lines": [
+    {
+      "start": 324.3,
+      "end": 325.13,
+      "text": "So, I can...",
+      "focus": false
+    },
+    {
+      "start": 325.13,
+      "end": 326.47,
+      "text": "Have a good night.",
+      "focus": false
+    },
+    {
+      "start": 326.76,
+      "end": 328.3,
+      "text": "I'm sorry for keeping you.",
+      "focus": true
+    },
+    {
+      "start": 332.6,
+      "end": 333.72,
+      "text": "Oh, hold on!",
+      "focus": false
+    },
+    {
+      "start": 336.64,
+      "end": 337.69,
+      "text": "Don't forget this.",
+      "focus": false
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "loop_start": 1572.48,
+  "loop_end": 1583.57,
+  "focus_start": 1576.21,
+  "focus_end": 1579.81,
+  "phrase_text": "I appreciate the offer, but I'm gonna -- I'm gonna politely decline, if that's okay.",
+  "lines": [
+    {
+      "start": 1570.94,
+      "end": 1572.68,
+      "text": "We won't mess up your suit or nothin'.",
+      "focus": false
+    },
+    {
+      "start": 1572.68,
+      "end": 1574.69,
+      "text": "We'll clean you up nice with a warm towel.",
+      "focus": false
+    },
+    {
+      "start": 1574.69,
+      "end": 1575.65,
+      "text": "A warm towel.",
+      "focus": false
+    },
+    {
+      "start": 1576.21,
+      "end": 1577.79,
+      "text": "I appreciate the offer, but I'm gonna -- I'm gonna politely decline, if that's okay.",
+      "focus": true
+    },
+    {
+      "start": 1577.79,
+      "end": 1579.81,
+      "text": "I appreciate the offer, but I'm gonna -- I'm gonna politely decline, if that's okay.",
+      "focus": true
+    },
+    {
+      "start": 1580.54,
+      "end": 1581.51,
+      "text": "Rain check.",
+      "focus": false
+    },
+    {
+      "start": 1581.51,
+      "end": 1583.17,
+      "text": "Well, we gotta get back to it anyway.",
+      "focus": false
+    },
+    {
+      "start": 1583.2,
+      "end": 1584.33,
+      "text": "Almost lunchtime.",
+      "focus": false
+    }
+  ]
+}

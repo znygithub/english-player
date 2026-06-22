@@ -1,0 +1,39 @@
+{
+  "loop_start": 367.49,
+  "loop_end": 384.41,
+  "focus_start": 372.15,
+  "focus_end": 375.56,
+  "phrase_text": "Just tell me what you want me to do.",
+  "lines": [
+    {
+      "start": 367.69,
+      "end": 368.41,
+      "text": "Okay.",
+      "focus": false
+    },
+    {
+      "start": 369.75,
+      "end": 370.5,
+      "text": "I get it.",
+      "focus": false
+    },
+    {
+      "start": 372.15,
+      "end": 375.56,
+      "text": "Just tell me what you want me to do.",
+      "focus": true
+    },
+    {
+      "start": 378.39,
+      "end": 380.45,
+      "text": "Lalo Salamanca.",
+      "focus": false
+    },
+    {
+      "start": 381.73,
+      "end": 384.01,
+      "text": "I need to know where he is going.",
+      "focus": false
+    }
+  ]
+}

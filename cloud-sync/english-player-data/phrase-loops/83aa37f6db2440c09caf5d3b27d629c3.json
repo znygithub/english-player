@@ -1,0 +1,45 @@
+{
+  "loop_start": 729.02,
+  "loop_end": 746.86,
+  "focus_start": 732.17,
+  "focus_end": 734.93,
+  "phrase_text": "There's no way to prove anything.",
+  "lines": [
+    {
+      "start": 727.88,
+      "end": 729.21,
+      "text": "Rich knows nothing.",
+      "focus": false
+    },
+    {
+      "start": 729.22,
+      "end": 731.08,
+      "text": "- Well, not yet, no. - ‭Not ever.",
+      "focus": false
+    },
+    {
+      "start": 731.12,
+      "end": 732.17,
+      "text": "He has nothing.",
+      "focus": false
+    },
+    {
+      "start": 732.17,
+      "end": 734.93,
+      "text": "There's no way to prove anything.",
+      "focus": true
+    },
+    {
+      "start": 739.66,
+      "end": 740.5,
+      "text": "You may be right.",
+      "focus": false
+    },
+    {
+      "start": 745.09,
+      "end": 746.46,
+      "text": "But it's just not worth it.",
+      "focus": false
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "loop_start": 3141.3,
+  "loop_end": 3157.16,
+  "focus_start": 3152.04,
+  "focus_end": 3153.41,
+  "phrase_text": "Are you sure that's what you want?",
+  "lines": [
+    {
+      "start": 3139.62,
+      "end": 3141.5,
+      "text": "The D.A. took that off the table.",
+      "focus": false
+    },
+    {
+      "start": 3141.5,
+      "end": 3144.17,
+      "text": "You mean if you -- even if you asked real nice?",
+      "focus": false
+    },
+    {
+      "start": 3149.29,
+      "end": 3151.02,
+      "text": "I could try.",
+      "focus": false
+    },
+    {
+      "start": 3152.04,
+      "end": 3153.41,
+      "text": "Are you sure that's what you want?",
+      "focus": true
+    },
+    {
+      "start": 3153.41,
+      "end": 3154.08,
+      "text": "Yeah. Yeah.",
+      "focus": false
+    },
+    {
+      "start": 3154.08,
+      "end": 3156.76,
+      "text": "Yeah, I-I thought about it, just like you said, and...",
+      "focus": false
+    }
+  ]
+}

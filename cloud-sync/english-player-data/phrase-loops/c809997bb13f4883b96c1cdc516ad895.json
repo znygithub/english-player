@@ -1,0 +1,51 @@
+{
+  "loop_start": 256.35,
+  "loop_end": 266.59,
+  "focus_start": 260.38,
+  "focus_end": 261.85,
+  "phrase_text": "What's that supposed to mean?",
+  "lines": [
+    {
+      "start": 254.45,
+      "end": 256.55,
+      "text": "I'm Saul Goodman, attorney at law.",
+      "focus": false
+    },
+    {
+      "start": 256.55,
+      "end": 257.69,
+      "text": "Glad to meet you.",
+      "focus": false
+    },
+    {
+      "start": 257.77,
+      "end": 260.03,
+      "text": "A better question might be, \"Where are we?\"",
+      "focus": false
+    },
+    {
+      "start": 260.38,
+      "end": 261.85,
+      "text": "What's that supposed to mean?",
+      "focus": true
+    },
+    {
+      "start": 262.29,
+      "end": 263.17,
+      "text": "Well, you know what?",
+      "focus": false
+    },
+    {
+      "start": 263.8,
+      "end": 266.19,
+      "text": "It's coming up on the hour, so word to the wise --",
+      "focus": false
+    },
+    {
+      "start": 266.19,
+      "end": 267.82,
+      "text": "if you let everyone go right now,",
+      "focus": false
+    }
+  ]
+}

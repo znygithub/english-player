@@ -1,0 +1,45 @@
+{
+  "loop_start": 2488.0600000000004,
+  "loop_end": 2500.92,
+  "focus_start": 2491.74,
+  "focus_end": 2493.58,
+  "phrase_text": "I need to talk to your manager.",
+  "lines": [
+    {
+      "start": 2488.26,
+      "end": 2489.38,
+      "text": "Thank you.",
+      "focus": false
+    },
+    {
+      "start": 2490.07,
+      "end": 2491.32,
+      "text": "Where did you find it?",
+      "focus": false
+    },
+    {
+      "start": 2491.74,
+      "end": 2493.58,
+      "text": "I need to talk to your manager.",
+      "focus": true
+    },
+    {
+      "start": 2495.16,
+      "end": 2498.26,
+      "text": "I waltz through security with someone else's I.D.",
+      "focus": false
+    },
+    {
+      "start": 2498.26,
+      "end": 2500.52,
+      "text": "Nobody gives me a second look.",
+      "focus": false
+    },
+    {
+      "start": 2500.8,
+      "end": 2502.67,
+      "text": "When the rightful owner shows up,",
+      "focus": false
+    }
+  ]
+}

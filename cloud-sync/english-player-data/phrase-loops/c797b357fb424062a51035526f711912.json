@@ -1,0 +1,45 @@
+{
+  "loop_start": 2242.9700000000003,
+  "loop_end": 2263.67,
+  "focus_start": 2251.69,
+  "focus_end": 2253.62,
+  "phrase_text": "- No. - Would you mind?",
+  "lines": [
+    {
+      "start": 2243.17,
+      "end": 2245.08,
+      "text": "Hey, hold on. Wait. Wait.",
+      "focus": false
+    },
+    {
+      "start": 2248.26,
+      "end": 2250.75,
+      "text": "Did you sign, uh, Tina's birthday card?",
+      "focus": false
+    },
+    {
+      "start": 2251.69,
+      "end": 2253.62,
+      "text": "- No. - Would you mind?",
+      "focus": true
+    },
+    {
+      "start": 2254.85,
+      "end": 2256.14,
+      "text": "Not at all.",
+      "focus": false
+    },
+    {
+      "start": 2261.63,
+      "end": 2263.27,
+      "text": "You're way out of line on this, I'm telling you.",
+      "focus": false
+    },
+    {
+      "start": 2263.27,
+      "end": 2266.95,
+      "text": "All I'm saying is, if Lee tried to sweep Ali's legs,",
+      "focus": false
+    }
+  ]
+}

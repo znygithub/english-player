@@ -1,0 +1,51 @@
+{
+  "loop_start": 1307.37,
+  "loop_end": 1321.56,
+  "focus_start": 1312.99,
+  "focus_end": 1316.34,
+  "phrase_text": "I just want to clarify a few things from your testimony, if that's okay.",
+  "lines": [
+    {
+      "start": 1307.57,
+      "end": 1309.0,
+      "text": "Your witness, Mr. Goodman.",
+      "focus": false
+    },
+    {
+      "start": 1311.19,
+      "end": 1312.99,
+      "text": "Thank you for coming in today, Mr. Harkness.",
+      "focus": false
+    },
+    {
+      "start": 1312.99,
+      "end": 1315.52,
+      "text": "I just want to clarify a few things from your testimony, if that's okay.",
+      "focus": true
+    },
+    {
+      "start": 1315.52,
+      "end": 1316.34,
+      "text": "I just want to clarify a few things from your testimony, if that's okay.",
+      "focus": true
+    },
+    {
+      "start": 1317.05,
+      "end": 1317.69,
+      "text": "'Kay.",
+      "focus": false
+    },
+    {
+      "start": 1317.69,
+      "end": 1321.16,
+      "text": "So, you were working at the Sandia Mart the night of the 30th.",
+      "focus": false
+    },
+    {
+      "start": 1321.16,
+      "end": 1321.97,
+      "text": "Is that correct?",
+      "focus": false
+    }
+  ]
+}

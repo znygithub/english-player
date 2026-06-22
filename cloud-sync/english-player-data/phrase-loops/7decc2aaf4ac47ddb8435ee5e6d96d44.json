@@ -1,0 +1,45 @@
+{
+  "loop_start": 1880.49,
+  "loop_end": 1892.01,
+  "focus_start": 1884.42,
+  "focus_end": 1886.4,
+  "phrase_text": "And not in a good way, if you know what I'm saying.",
+  "lines": [
+    {
+      "start": 1880.69,
+      "end": 1881.86,
+      "text": "We're not interested.",
+      "focus": false
+    },
+    {
+      "start": 1882.54,
+      "end": 1884.42,
+      "text": "I feel like my chain is being jerked.",
+      "focus": false
+    },
+    {
+      "start": 1884.42,
+      "end": 1886.4,
+      "text": "And not in a good way, if you know what I'm saying.",
+      "focus": true
+    },
+    {
+      "start": 1886.74,
+      "end": 1888.81,
+      "text": "There's no half mil. Never was.",
+      "focus": false
+    },
+    {
+      "start": 1888.81,
+      "end": 1891.61,
+      "text": "Yep. Bullshit. I called it, Gomey.",
+      "focus": false
+    },
+    {
+      "start": 1891.61,
+      "end": 1892.16,
+      "text": "- Remember? - You did.",
+      "focus": false
+    }
+  ]
+}

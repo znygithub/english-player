@@ -1,0 +1,39 @@
+{
+  "loop_start": 1993.75,
+  "loop_end": 2003.49,
+  "focus_start": 1998.81,
+  "focus_end": 1999.97,
+  "phrase_text": "Do you hear what I'm saying?",
+  "lines": [
+    {
+      "start": 1992.68,
+      "end": 1993.95,
+      "text": "Word gets out that he's a fink,",
+      "focus": false
+    },
+    {
+      "start": 1993.95,
+      "end": 1996.17,
+      "text": "he ends up bleeding out in front of his mother's house.",
+      "focus": false
+    },
+    {
+      "start": 1996.17,
+      "end": 1998.81,
+      "text": "- What? - No. It's not gonna happen, okay?",
+      "focus": false
+    },
+    {
+      "start": 1998.81,
+      "end": 1999.97,
+      "text": "Do you hear what I'm saying?",
+      "focus": true
+    },
+    {
+      "start": 2000.06,
+      "end": 2003.09,
+      "text": "My client is not leaving here with a target on his back.",
+      "focus": false
+    }
+  ]
+}

@@ -1,0 +1,326 @@
+{
+  "feed_id": "bcs-s05-2026-06-22-daily",
+  "feed_date": "2026-06-22",
+  "daily_goal": 30,
+  "generated_at": "2026-06-22T12:54:30.028224+00:00",
+  "clips": [
+    {
+      "episode_id": "bcs-s05-e03",
+      "episode_num": 3,
+      "episode_title": "The Guy for This",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E03.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E03.ass",
+      "start_sec": 547.57,
+      "end_sec": 657.58,
+      "duration_sec": 110.00999999999999,
+      "preview_text": "0000,0000,0000,,好 Sure. / 0000,0000,0000,,辛苦了  八千美元整吧 For your trouble, let's make it $8,000. / 0000,0000,0000,,那好吧 Well. Okay, then.",
+      "review_indices": [
+        103,
+        107,
+        109,
+        116
+      ],
+      "score": 11.932137504891287,
+      "is_extra": 0,
+      "anchor_sentence_idx": 103
+    },
+    {
+      "episode_id": "bcs-s05-e05",
+      "episode_num": 5,
+      "episode_title": "Dedicado a Max",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E05.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E05.ass",
+      "start_sec": 2605.22,
+      "end_sec": 2646.43,
+      "duration_sec": 41.210000000000036,
+      "preview_text": "0000,0000,0000,,但是我还是认为你得退出一阵子 Still, I think you're going to need to take a break. / 0000,0000,0000,,我不明白你这决定是从哪来的 I don't understand ‭where this is coming from. / 0000,0000,0000,,真不知道吗 Don't you?",
+      "review_indices": [
+        632,
+        635
+      ],
+      "score": 4.149133149249111,
+      "is_extra": 0,
+      "anchor_sentence_idx": 635
+    },
+    {
+      "episode_id": "bcs-s05-e06",
+      "episode_num": 6,
+      "episode_title": "Wexler v. Goodman",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E06.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E06.ass",
+      "start_sec": 792.91,
+      "end_sec": 799.36,
+      "duration_sec": 6.4500000000000455,
+      "preview_text": "0000,0000,0000,,好吧  记住别碰摄像机 Alright, ‭just don't touch the camera. / 0000,0000,0000,,他说那是他身体的一部分 He claims ‭it's an extension of his body. / 0000,0000,0000,,明白 Noted.",
+      "review_indices": [
+        257,
+        258
+      ],
+      "score": 3.7458507866070363,
+      "is_extra": 0,
+      "anchor_sentence_idx": 257
+    },
+    {
+      "episode_id": "bcs-s05-e05",
+      "episode_num": 5,
+      "episode_title": "Dedicado a Max",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E05.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E05.ass",
+      "start_sec": 1854.72,
+      "end_sec": 1896.96,
+      "duration_sec": 42.24000000000001,
+      "preview_text": "0000,0000,0000,,总有别的办法 There's always another play. / 0000,0000,0000,,但眼下理性的做法是达成协议 But the rational thing to do here is close the deal, / 0000,0000,0000,,给那个人一笔钱 get the guy a few bucks,",
+      "review_indices": [
+        444,
+        449,
+        450
+      ],
+      "score": 3.4806801215403294,
+      "is_extra": 0,
+      "anchor_sentence_idx": 450
+    },
+    {
+      "episode_id": "bcs-s05-e05",
+      "episode_num": 5,
+      "episode_title": "Dedicado a Max",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E05.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E05.ass",
+      "start_sec": 2511.16,
+      "end_sec": 2551.28,
+      "duration_sec": 40.120000000000346,
+      "preview_text": "0000,0000,0000,,我真不知说什么好 I don't know what to say. / 0000,0000,0000,,我要跟管理部门投诉那个蠢货 I'm gonna complain to management about that clown. / 0000,0000,0000,,我之前用的人很靠谱的 My usual guy is very reliable.",
+      "review_indices": [
+        603,
+        606
+      ],
+      "score": 2.981863516670579,
+      "is_extra": 0,
+      "anchor_sentence_idx": 606
+    },
+    {
+      "episode_id": "bcs-s05-e06",
+      "episode_num": 6,
+      "episode_title": "Wexler v. Goodman",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E06.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E06.ass",
+      "start_sec": 281.0,
+      "end_sec": 324.22,
+      "duration_sec": 43.22000000000003,
+      "preview_text": "0000,0000,0000,,尽快 Uh, as soon as possible. / 0000,0000,0000,,最好是明天 Tomorrow would be optimal. / 0000,0000,0000,,我跟你讲清楚  老板 Let me break it down for you, chief.",
+      "review_indices": [
+        61
+      ],
+      "score": 2.6017107911495416,
+      "is_extra": 0,
+      "anchor_sentence_idx": 61
+    },
+    {
+      "episode_id": "bcs-s05-e03",
+      "episode_num": 3,
+      "episode_title": "The Guy for This",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E03.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E03.ass",
+      "start_sec": 2274.27,
+      "end_sec": 2314.46,
+      "duration_sec": 40.190000000000055,
+      "preview_text": "0000,0000,0000,,带着自己的奴才 driving them black, shiny German cars. / 0000,0000,0000,,你觉得你可以把我当脑残 And you think you can talk to me like I'm brain damaged? / 0000,0000,0000,,没门 N. O! No!",
+      "review_indices": [
+        547,
+        553
+      ],
+      "score": 2.3858306061703463,
+      "is_extra": 0,
+      "anchor_sentence_idx": 547
+    },
+    {
+      "episode_id": "bcs-s05-e04",
+      "episode_num": 4,
+      "episode_title": "Namaste",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E04.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E04.ass",
+      "start_sec": 2168.16,
+      "end_sec": 2209.09,
+      "duration_sec": 40.93000000000029,
+      "preview_text": "0000,0000,0000,,好了 Alrighty. / 0000,0000,0000,,大伙儿都过来 Everybody, circle up! Circle up! / 0000,0000,0000,,快点  都聚到一起 Come on! Bring it in!",
+      "review_indices": [
+        561,
+        572
+      ],
+      "score": 2.191298402456326,
+      "is_extra": 0,
+      "anchor_sentence_idx": 572
+    },
+    {
+      "episode_id": "bcs-s05-e02",
+      "episode_num": 2,
+      "episode_title": "50% Off",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E02.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E02.ass",
+      "start_sec": 315.32,
+      "end_sec": 344.47,
+      "duration_sec": 29.150000000000034,
+      "preview_text": "0000,0000,0000,,拜托  别这样 Come on, man. Don't. / 0000,0000,0000,,里面有五个人 We got five people in there. / 0000,0000,0000,,太可惜了 Too bad.",
+      "review_indices": [
+        57
+      ],
+      "score": 1.4940197784551235,
+      "is_extra": 0,
+      "anchor_sentence_idx": 57
+    },
+    {
+      "episode_id": "bcs-s05-e04",
+      "episode_num": 4,
+      "episode_title": "Namaste",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E04.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E04.ass",
+      "start_sec": 1578.98,
+      "end_sec": 1620.28,
+      "duration_sec": 41.299999999999955,
+      "preview_text": "0000,0000,0000,,一切都好吗  弗林先生 Everything alright, Mr. Fring? / 0000,0000,0000,,你觉得这样可以吗 This is acceptable to you? / 0000,0000,0000,,我以为徳肖恩洗得挺干净的 I thought Deshawn did a good job.",
+      "review_indices": [
+        461
+      ],
+      "score": 1.1951699812833099,
+      "is_extra": 0,
+      "anchor_sentence_idx": 461
+    },
+    {
+      "episode_id": "bcs-s05-e04",
+      "episode_num": 4,
+      "episode_title": "Namaste",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E04.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E04.ass",
+      "start_sec": 2390.38,
+      "end_sec": 2416.48,
+      "duration_sec": 26.09999999999991,
+      "preview_text": "0000,0000,0000,,你是怎么说服他的 How the hell did you convince him? / 0000,0000,0000,,一点视觉辅助 Uh... uh, visual aids. / 0000,0000,0000,,网上什么东西都有 You'd be surprised what you can find on that Internet.",
+      "review_indices": [
+        619
+      ],
+      "score": 1.1951580110073405,
+      "is_extra": 0,
+      "anchor_sentence_idx": 619
+    },
+    {
+      "episode_id": "bcs-s05-e02",
+      "episode_num": 2,
+      "episode_title": "50% Off",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E02.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E02.ass",
+      "start_sec": 395.47,
+      "end_sec": 443.82,
+      "duration_sec": 48.349999999999966,
+      "preview_text": "0000,0000,0000,,好吗 Okay? / 0000,0000,0000,,他什么都不告诉我 He doesn't tell me shit. / 0000,0000,0000,,只是一直提到一个叫维纳·齐格勒的人 He just keeps talking about some guy named Werner Ziegler",
+      "review_indices": [
+        81,
+        83
+      ],
+      "score": 1.1659020290356883,
+      "is_extra": 0,
+      "anchor_sentence_idx": 81
+    },
+    {
+      "episode_id": "bcs-s05-e02",
+      "episode_num": 2,
+      "episode_title": "50% Off",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E02.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E02.ass",
+      "start_sec": 1432.74,
+      "end_sec": 1481.61,
+      "duration_sec": 48.86999999999989,
+      "preview_text": "0000,0000,0000,,今晚要十包 Gonna be a 10 tonight. / 0000,0000,0000,,十包 10? / 0000,0000,0000,,没错 Yeah.",
+      "review_indices": [
+        332,
+        334
+      ],
+      "score": 1.1659020290356883,
+      "is_extra": 0,
+      "anchor_sentence_idx": 332
+    },
+    {
+      "episode_id": "bcs-s05-e03",
+      "episode_num": 3,
+      "episode_title": "The Guy for This",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E03.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E03.ass",
+      "start_sec": 2812.95,
+      "end_sec": 2853.35,
+      "duration_sec": 40.40000000000009,
+      "preview_text": "0000,0000,0000,,我们可以重新开始吗 Can we start over? / 0000,0000,0000,,有话就说 Say what you came to say. / 0000,0000,0000,,我刚刚去了一家房地产公司 I went to a real estate office.",
+      "review_indices": [
+        668
+      ],
+      "score": 1.039755971113064,
+      "is_extra": 0,
+      "anchor_sentence_idx": 668
+    },
+    {
+      "episode_id": "bcs-s05-e04",
+      "episode_num": 4,
+      "episode_title": "Namaste",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E04.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E04.ass",
+      "start_sec": 2015.91,
+      "end_sec": 2021.75,
+      "duration_sec": 5.839999999999918,
+      "preview_text": "0000,0000,0000,,把手举起来 Show me your hands! / 0000,0000,0000,,妈的 Damn it.",
+      "review_indices": [
+        542
+      ],
+      "score": 1.0390763211206664,
+      "is_extra": 0,
+      "anchor_sentence_idx": 542
+    },
+    {
+      "episode_id": "bcs-s05-e04",
+      "episode_num": 4,
+      "episode_title": "Namaste",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E04.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E04.ass",
+      "start_sec": 2576.25,
+      "end_sec": 2588.45,
+      "duration_sec": 12.199999999999818,
+      "preview_text": "0000,0000,0000,,你们昨晚有什么收获 What'd y'all get into last night? / 0000,0000,0000,,屁都没有  G Absoluly nothing, G. / 0000,0000,0000,,G  把打火机给我 Yo, G, pass that lighter, G.",
+      "review_indices": [
+        625
+      ],
+      "score": 1.0390763211206664,
+      "is_extra": 0,
+      "anchor_sentence_idx": 625
+    },
+    {
+      "episode_id": "bcs-s05-e05",
+      "episode_num": 5,
+      "episode_title": "Dedicado a Max",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E05.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E05.ass",
+      "start_sec": 1640.81,
+      "end_sec": 1680.88,
+      "duration_sec": 40.070000000000164,
+      "preview_text": "0000,0000,0000,,我们应该周四就能继续建设了 We should be cleared to resume construction on Thursday. / 0000,0000,0000,,假设不出别的幺蛾子 Assuming nothing else comes up. / 0000,0000,0000,,金  给我交个底 Kim, bottom line me here.",
+      "review_indices": [
+        383
+      ],
+      "score": 1.0205193917754385,
+      "is_extra": 0,
+      "anchor_sentence_idx": 383
+    },
+    {
+      "episode_id": "bcs-s05-e02",
+      "episode_num": 2,
+      "episode_title": "50% Off",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E02.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E02.ass",
+      "start_sec": 1227.55,
+      "end_sec": 1269.63,
+      "duration_sec": 42.080000000000155,
+      "preview_text": "0000,0000,0000,,七的最讨厌了 Sevens are the worst. / 0000,0000,0000,,我敢打赌你已经会了 I bet you know more than you think you know. / 0000,0000,0000,,是吗 I do?",
+      "review_indices": [
+        278
+      ],
+      "score": 0.995909201318184,
+      "is_extra": 0,
+      "anchor_sentence_idx": 278
+    }
+  ]
+}

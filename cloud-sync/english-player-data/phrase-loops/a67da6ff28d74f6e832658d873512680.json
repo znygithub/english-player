@@ -1,0 +1,51 @@
+{
+  "loop_start": 502.4,
+  "loop_end": 514.18,
+  "focus_start": 507.26,
+  "focus_end": 508.95,
+  "phrase_text": "I need you to be relatable.",
+  "lines": [
+    {
+      "start": 500.18,
+      "end": 502.59,
+      "text": "Right? ‭And then stay right like that.",
+      "focus": false
+    },
+    {
+      "start": 502.6,
+      "end": 504.53,
+      "text": "Alright, show it to me. Boom.",
+      "focus": false
+    },
+    {
+      "start": 504.53,
+      "end": 507.26,
+      "text": "You're a cool guy, okay, but not too cool.",
+      "focus": false
+    },
+    {
+      "start": 507.26,
+      "end": 508.95,
+      "text": "I need you to be relatable.",
+      "focus": true
+    },
+    {
+      "start": 509.17,
+      "end": 511.53,
+      "text": "Give me that Fonz. Alright, good.",
+      "focus": false
+    },
+    {
+      "start": 511.93,
+      "end": 513.78,
+      "text": "Put it down. Nobody's buying it.",
+      "focus": false
+    },
+    {
+      "start": 513.91,
+      "end": 515.61,
+      "text": "Okay, the cane, I think, is a little too much.",
+      "focus": false
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "loop_start": 166.55,
+  "loop_end": 181.4,
+  "focus_start": 170.87,
+  "focus_end": 172.77,
+  "phrase_text": "Can I at least freshen that for you?",
+  "lines": [
+    {
+      "start": 166.55,
+      "end": 167.56,
+      "text": "I'm good.",
+      "focus": false
+    },
+    {
+      "start": 167.73,
+      "end": 168.46,
+      "text": "Really.",
+      "focus": false
+    },
+    {
+      "start": 170.87,
+      "end": 172.77,
+      "text": "Can I at least freshen that for you?",
+      "focus": true
+    },
+    {
+      "start": 177.41,
+      "end": 179.28,
+      "text": "Yeah. Um...",
+      "focus": false
+    },
+    {
+      "start": 180.36,
+      "end": 181.29,
+      "text": "Thanks.",
+      "focus": false
+    }
+  ]
+}

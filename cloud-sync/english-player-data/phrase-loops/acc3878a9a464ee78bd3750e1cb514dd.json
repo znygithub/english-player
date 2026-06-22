@@ -1,0 +1,33 @@
+{
+  "loop_start": 2219.98,
+  "loop_end": 2224.7,
+  "focus_start": 2222.63,
+  "focus_end": 2224.3,
+  "phrase_text": "Went down like it was supposed to.",
+  "lines": [
+    {
+      "start": 2219.18,
+      "end": 2220.1,
+      "text": "All clear.",
+      "focus": false
+    },
+    {
+      "start": 2220.18,
+      "end": 2221.17,
+      "text": "And the money?",
+      "focus": false
+    },
+    {
+      "start": 2221.81,
+      "end": 2222.63,
+      "text": "They got it.",
+      "focus": false
+    },
+    {
+      "start": 2222.63,
+      "end": 2224.3,
+      "text": "Went down like it was supposed to.",
+      "focus": true
+    }
+  ]
+}

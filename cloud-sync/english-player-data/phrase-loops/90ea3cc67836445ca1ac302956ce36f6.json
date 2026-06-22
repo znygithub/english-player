@@ -1,0 +1,33 @@
+{
+  "loop_start": 985.12,
+  "loop_end": 991.36,
+  "focus_start": 988.64,
+  "focus_end": 990.3,
+  "phrase_text": "Thanks. I'll make sure he drinks it.",
+  "lines": [
+    {
+      "start": 985.32,
+      "end": 987.4,
+      "text": "It's Very-Berry, his favorite.",
+      "focus": false
+    },
+    {
+      "start": 987.67,
+      "end": 988.49,
+      "text": "Right, Hector?",
+      "focus": false
+    },
+    {
+      "start": 988.64,
+      "end": 990.3,
+      "text": "Thanks. I'll make sure he drinks it.",
+      "focus": true
+    },
+    {
+      "start": 990.3,
+      "end": 990.96,
+      "text": "Thank you.",
+      "focus": false
+    }
+  ]
+}

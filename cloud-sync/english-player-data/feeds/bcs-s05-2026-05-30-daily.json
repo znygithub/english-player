@@ -1,0 +1,42 @@
+{
+  "feed_id": "bcs-s05-2026-05-30-daily",
+  "feed_date": "2026-05-30",
+  "daily_goal": 30,
+  "generated_at": "2026-05-30T07:55:23.641663+00:00",
+  "clips": [
+    {
+      "episode_id": "bcs-s05-e01",
+      "episode_num": 1,
+      "episode_title": "Magic Man",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E01.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E01.ass",
+      "start_sec": 3119.51,
+      "end_sec": 3162.62,
+      "duration_sec": 43.10999999999967,
+      "preview_text": "0000,0000,0000,,波比  我很抱歉 Bobby, I'm sorry. / 0000,0000,0000,,看来他们是想拿你杀一儆百 It looks like they want to make an example out of you. / 0000,0000,0000,,好了  得去告诉法官 Alright, well, ‭we better go tell the judge",
+      "review_indices": [
+        780
+      ],
+      "score": 0.1032032851893252,
+      "is_extra": 0,
+      "anchor_sentence_idx": 780
+    },
+    {
+      "episode_id": "bcs-s05-e01",
+      "episode_num": 1,
+      "episode_title": "Magic Man",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E01.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E01.ass",
+      "start_sec": 1581.33,
+      "end_sec": 1584.04,
+      "duration_sec": 2.7100000000000364,
+      "preview_text": "0000,0000,0000,,没事的 It's okay. / 0000,0000,0000,,你会明白的 You will.",
+      "review_indices": [
+        358
+      ],
+      "score": 0.008937639967013244,
+      "is_extra": 0,
+      "anchor_sentence_idx": 358
+    }
+  ]
+}

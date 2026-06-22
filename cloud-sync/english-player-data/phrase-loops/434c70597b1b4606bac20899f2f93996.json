@@ -1,0 +1,33 @@
+{
+  "loop_start": 2581.22,
+  "loop_end": 2591.68,
+  "focus_start": 2585.06,
+  "focus_end": 2586.72,
+  "phrase_text": "It's not about what you want.",
+  "lines": [
+    {
+      "start": 2581.42,
+      "end": 2583.01,
+      "text": "I mean, if there's gonna be blowback,",
+      "focus": false
+    },
+    {
+      "start": 2583.01,
+      "end": 2584.5,
+      "text": "I don't want to be in the middle of it.",
+      "focus": false
+    },
+    {
+      "start": 2585.06,
+      "end": 2586.72,
+      "text": "It's not about what you want.",
+      "focus": true
+    },
+    {
+      "start": 2587.57,
+      "end": 2591.28,
+      "text": "When you're in, you're in.",
+      "focus": false
+    }
+  ]
+}

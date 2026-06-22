@@ -1,0 +1,33 @@
+{
+  "loop_start": 162.51,
+  "loop_end": 168.8,
+  "focus_start": 166.55,
+  "focus_end": 167.56,
+  "phrase_text": "I'm good.",
+  "lines": [
+    {
+      "start": 162.51,
+      "end": 163.84,
+      "text": "I can get you something else.",
+      "focus": false
+    },
+    {
+      "start": 163.85,
+      "end": 165.23,
+      "text": "We're serving lunch now.",
+      "focus": false
+    },
+    {
+      "start": 166.55,
+      "end": 167.56,
+      "text": "I'm good.",
+      "focus": true
+    },
+    {
+      "start": 167.73,
+      "end": 168.46,
+      "text": "Really.",
+      "focus": false
+    }
+  ]
+}

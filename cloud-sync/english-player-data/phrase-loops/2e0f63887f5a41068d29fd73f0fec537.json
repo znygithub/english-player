@@ -1,0 +1,39 @@
+{
+  "loop_start": 181.46,
+  "loop_end": 190.4,
+  "focus_start": 185.03,
+  "focus_end": 186.79,
+  "phrase_text": "I'm so sorry. Would you mind?",
+  "lines": [
+    {
+      "start": 181.66,
+      "end": 182.7,
+      "text": "Mr. Takavic?",
+      "focus": false
+    },
+    {
+      "start": 183.28,
+      "end": 184.49,
+      "text": "Mr. Takavic, sir?",
+      "focus": false
+    },
+    {
+      "start": 185.03,
+      "end": 186.79,
+      "text": "I'm so sorry. Would you mind?",
+      "focus": true
+    },
+    {
+      "start": 186.99,
+      "end": 188.41,
+      "text": "I have a taxi coming.",
+      "focus": false
+    },
+    {
+      "start": 188.41,
+      "end": 190.0,
+      "text": "It'll just take a moment.",
+      "focus": false
+    }
+  ]
+}

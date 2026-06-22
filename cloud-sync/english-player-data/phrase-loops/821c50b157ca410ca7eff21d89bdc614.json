@@ -1,0 +1,51 @@
+{
+  "loop_start": 1431.52,
+  "loop_end": 1440.6,
+  "focus_start": 1434.91,
+  "focus_end": 1436.84,
+  "phrase_text": "It's not like you're in the middle of a murder trial.",
+  "lines": [
+    {
+      "start": 1429.51,
+      "end": 1431.55,
+      "text": "I promise you, Tucumcari's under control.",
+      "focus": false
+    },
+    {
+      "start": 1431.72,
+      "end": 1433.41,
+      "text": "The associates are more than capable.",
+      "focus": false
+    },
+    {
+      "start": 1433.59,
+      "end": 1434.74,
+      "text": "Help me understand.",
+      "focus": false
+    },
+    {
+      "start": 1434.91,
+      "end": 1436.84,
+      "text": "It's not like you're in the middle of a murder trial.",
+      "focus": true
+    },
+    {
+      "start": 1437.25,
+      "end": 1439.61,
+      "text": "Rich, this... this is just Kevin being Kevin.",
+      "focus": false
+    },
+    {
+      "start": 1439.61,
+      "end": 1440.2,
+      "text": "Now, don't get me wrong...",
+      "focus": false
+    },
+    {
+      "start": 1440.2,
+      "end": 1442.61,
+      "text": "I respect your devotion to your pro bono clients.",
+      "focus": false
+    }
+  ]
+}

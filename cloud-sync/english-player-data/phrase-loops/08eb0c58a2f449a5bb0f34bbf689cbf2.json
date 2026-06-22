@@ -1,0 +1,39 @@
+{
+  "loop_start": 185.41,
+  "loop_end": 193.4,
+  "focus_start": 189.88,
+  "focus_end": 191.06,
+  "phrase_text": "I'm sorry about that.",
+  "lines": [
+    {
+      "start": 185.41,
+      "end": 188.12,
+      "text": "Hi, Molly. It's, uh, me -- Gene.",
+      "focus": false
+    },
+    {
+      "start": 188.34,
+      "end": 189.88,
+      "text": "This your cell number?",
+      "focus": false
+    },
+    {
+      "start": 189.88,
+      "end": 191.06,
+      "text": "I'm sorry about that.",
+      "focus": true
+    },
+    {
+      "start": 192.23,
+      "end": 193.31,
+      "text": "Yeah, I -- I'm fine.",
+      "focus": false
+    },
+    {
+      "start": 193.31,
+      "end": 195.14,
+      "text": "It was a false alarm.",
+      "focus": false
+    }
+  ]
+}

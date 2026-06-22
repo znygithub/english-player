@@ -1,0 +1,45 @@
+{
+  "loop_start": 38.45,
+  "loop_end": 51.07,
+  "focus_start": 43.44,
+  "focus_end": 44.76,
+  "phrase_text": "I just want to know what's going on.",
+  "lines": [
+    {
+      "start": 35.08,
+      "end": 38.65,
+      "text": "Okay, what if I have the urge to not tell you something,",
+      "focus": false
+    },
+    {
+      "start": 38.65,
+      "end": 39.65,
+      "text": "but I tell you,",
+      "focus": false
+    },
+    {
+      "start": 40.14,
+      "end": 41.92,
+      "text": "and you don't like what you hear?",
+      "focus": false
+    },
+    {
+      "start": 43.44,
+      "end": 44.76,
+      "text": "I just want to know what's going on.",
+      "focus": true
+    },
+    {
+      "start": 46.96,
+      "end": 47.55,
+      "text": "Yeah, but --",
+      "focus": false
+    },
+    {
+      "start": 47.55,
+      "end": 50.67,
+      "text": "Jimmy, we'll cross that bridge when we come to it.",
+      "focus": false
+    }
+  ]
+}

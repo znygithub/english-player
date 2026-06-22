@@ -1,0 +1,214 @@
+{
+  "feed_id": "bcs-s05-2026-06-06-daily",
+  "feed_date": "2026-06-06",
+  "daily_goal": 30,
+  "generated_at": "2026-06-06T13:40:01.403725+00:00",
+  "clips": [
+    {
+      "episode_id": "bcs-s05-e03",
+      "episode_num": 3,
+      "episode_title": "The Guy for This",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E03.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E03.ass",
+      "start_sec": 440.04,
+      "end_sec": 657.58,
+      "duration_sec": 217.54000000000002,
+      "preview_text": "0000,0000,0000,,你去告诉他怎么说 you tell him how to do it, / 0000,0000,0000,,律师在场他们不能旁听 and they can't listen. / 0000,0000,0000,,律师委托人保密权 Attorney-client confidentiality.",
+      "review_indices": [
+        69,
+        70,
+        80,
+        98,
+        103,
+        107,
+        109,
+        116
+      ],
+      "score": 13.45171393557141,
+      "is_extra": 0,
+      "anchor_sentence_idx": 103
+    },
+    {
+      "episode_id": "bcs-s05-e03",
+      "episode_num": 3,
+      "episode_title": "The Guy for This",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E03.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E03.ass",
+      "start_sec": 1418.64,
+      "end_sec": 1500.75,
+      "duration_sec": 82.1099999999999,
+      "preview_text": "0000,0000,0000,,他要你立刻到那里亲自处理好这事 He wants you there right now to straighten this out, hands on. / 0000,0000,0000,,我受宠若惊  但我的委托人需要我 Well, I'm flattered, but my clients need me. / 0000,0000,0000,,我今天一整天都要在这出庭 I have a full day of appearances here.",
+      "review_indices": [
+        278,
+        289,
+        303
+      ],
+      "score": 8.161224711074071,
+      "is_extra": 0,
+      "anchor_sentence_idx": 278
+    },
+    {
+      "episode_id": "bcs-s05-e02",
+      "episode_num": 2,
+      "episode_title": "50% Off",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E02.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E02.ass",
+      "start_sec": 725.1,
+      "end_sec": 793.22,
+      "duration_sec": 68.12,
+      "preview_text": "0000,0000,0000,,这样吧 You know what? / 0000,0000,0000,,我们能不能出去的时候再登记 Um, could we do that on our way out? / 0000,0000,0000,,当然了 Sure. Yeah.",
+      "review_indices": [
+        159,
+        160,
+        174,
+        178,
+        179
+      ],
+      "score": 6.318716497923763,
+      "is_extra": 0,
+      "anchor_sentence_idx": 179
+    },
+    {
+      "episode_id": "bcs-s05-e03",
+      "episode_num": 3,
+      "episode_title": "The Guy for This",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E03.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E03.ass",
+      "start_sec": 960.32,
+      "end_sec": 1006.55,
+      "duration_sec": 46.229999999999905,
+      "preview_text": "0000,0000,0000,,你在干什么 What are you doing? / 0000,0000,0000,,我得把遥控器拆了  清理一下 I have to take it apart to clean it. / 0000,0000,0000,,别拆了 Hey. Leave this alone.",
+      "review_indices": [
+        173,
+        177
+      ],
+      "score": 6.120918533305552,
+      "is_extra": 0,
+      "anchor_sentence_idx": 173
+    },
+    {
+      "episode_id": "bcs-s05-e02",
+      "episode_num": 2,
+      "episode_title": "50% Off",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E02.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E02.ass",
+      "start_sec": 1324.27,
+      "end_sec": 1365.94,
+      "duration_sec": 41.67000000000007,
+      "preview_text": "0000,0000,0000,,我会跟你讲的 Well, we'll fix that. / 0000,0000,0000,,所以我爸爸后来决定当警察  像你一样 So, instead my dad decided to be a policeman, like you. / 0000,0000,0000,,是的 Yeah.",
+      "review_indices": [
+        312,
+        314,
+        315,
+        316
+      ],
+      "score": 5.925452313751067,
+      "is_extra": 0,
+      "anchor_sentence_idx": 312
+    },
+    {
+      "episode_id": "bcs-s05-e02",
+      "episode_num": 2,
+      "episode_title": "50% Off",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E02.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E02.ass",
+      "start_sec": 405.44,
+      "end_sec": 447.65,
+      "duration_sec": 42.20999999999998,
+      "preview_text": "0000,0000,0000,,就这些 That's it. / 0000,0000,0000,,取得他的信任 Gain his confidence. / 0000,0000,0000,,让他依赖你 Make him rely on you.",
+      "review_indices": [
+        85,
+        89
+      ],
+      "score": 3.959131392887585,
+      "is_extra": 0,
+      "anchor_sentence_idx": 89
+    },
+    {
+      "episode_id": "bcs-s05-e01",
+      "episode_num": 1,
+      "episode_title": "Magic Man",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E01.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E01.ass",
+      "start_sec": 3119.51,
+      "end_sec": 3162.62,
+      "duration_sec": 43.10999999999967,
+      "preview_text": "0000,0000,0000,,波比  我很抱歉 Bobby, I'm sorry. / 0000,0000,0000,,看来他们是想拿你杀一儆百 It looks like they want to make an example out of you. / 0000,0000,0000,,好了  得去告诉法官 Alright, well, ‭we better go tell the judge",
+      "review_indices": [
+        780
+      ],
+      "score": 3.2360379097412357,
+      "is_extra": 0,
+      "anchor_sentence_idx": 780
+    },
+    {
+      "episode_id": "bcs-s05-e02",
+      "episode_num": 2,
+      "episode_title": "50% Off",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E02.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E02.ass",
+      "start_sec": 1527.27,
+      "end_sec": 1531.96,
+      "duration_sec": 4.690000000000055,
+      "preview_text": "0000,0000,0000,,交易很多 Lots of traffic. / 0000,0000,0000,,我打牌的时候你闭嘴 Shut up while I'm in a hand.",
+      "review_indices": [
+        353
+      ],
+      "score": 2.64383585378516,
+      "is_extra": 0,
+      "anchor_sentence_idx": 353
+    },
+    {
+      "episode_id": "bcs-s05-e02",
+      "episode_num": 2,
+      "episode_title": "50% Off",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E02.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E02.ass",
+      "start_sec": 1698.42,
+      "end_sec": 1742.2,
+      "duration_sec": 43.77999999999997,
+      "preview_text": "0000,0000,0000,,有点堵了 Some kinda block. / 0000,0000,0000,,看来你修好了 Guess you fixed it. / 0000,0000,0000,,只有多明戈被抓到了 Only Domingo got picked up?",
+      "review_indices": [
+        397,
+        398
+      ],
+      "score": 1.966320920863482,
+      "is_extra": 0,
+      "anchor_sentence_idx": 397
+    },
+    {
+      "episode_id": "bcs-s05-e02",
+      "episode_num": 2,
+      "episode_title": "50% Off",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E02.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E02.ass",
+      "start_sec": 981.91,
+      "end_sec": 990.96,
+      "duration_sec": 9.050000000000068,
+      "preview_text": "0000,0000,0000,,气泡水 Fizzy K? / 0000,0000,0000,,这只是一种维生素饮料 It's just a vitamin solution. / 0000,0000,0000,,莓果味  他的最爱 It's Very-Berry, his favorite.",
+      "review_indices": [
+        222
+      ],
+      "score": 0.7865283683453929,
+      "is_extra": 0,
+      "anchor_sentence_idx": 222
+    },
+    {
+      "episode_id": "bcs-s05-e02",
+      "episode_num": 2,
+      "episode_title": "50% Off",
+      "video_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S05E02.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil_lixiang/English_player/video/绝命律师S05.Better.Call.Saul.2020.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S05E02.ass",
+      "start_sec": 2027.31,
+      "end_sec": 2069.09,
+      "duration_sec": 41.7800000000002,
+      "preview_text": "0000,0000,0000,,突然间里德就有证人了 Suddenly Leder has witnesses? / 0000,0000,0000,,我能说什么呢  总会有人站出来 Oh, what can I say? People step up. / 0000,0000,0000,,从下水道里站出来 From the sewer?",
+      "review_indices": [
+        472
+      ],
+      "score": 0.7865283683453929,
+      "is_extra": 0,
+      "anchor_sentence_idx": 472
+    }
+  ]
+}

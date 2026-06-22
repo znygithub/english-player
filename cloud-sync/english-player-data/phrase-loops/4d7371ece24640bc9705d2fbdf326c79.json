@@ -1,0 +1,45 @@
+{
+  "loop_start": 844.0,
+  "loop_end": 852.3,
+  "focus_start": 845.0,
+  "focus_end": 847.2,
+  "phrase_text": "Listen.",
+  "lines": [
+    {
+      "start": 844.64,
+      "end": 845.81,
+      "text": "Listen.",
+      "focus": true
+    },
+    {
+      "start": 845.81,
+      "end": 847.17,
+      "text": "Listen.",
+      "focus": true
+    },
+    {
+      "start": 847.23,
+      "end": 848.57,
+      "text": "I know this seems fast.",
+      "focus": false
+    },
+    {
+      "start": 848.57,
+      "end": 850.81,
+      "text": "It is fast, but I can see it.",
+      "focus": false
+    },
+    {
+      "start": 851.02,
+      "end": 852.18,
+      "text": "You're changing your name?",
+      "focus": false
+    },
+    {
+      "start": 852.18,
+      "end": 855.12,
+      "text": "No! I... Well, yes, but it's for my clients.",
+      "focus": false
+    }
+  ]
+}

@@ -1,0 +1,1235 @@
+{
+  "feed_id": "bcs-s04-2026-05-27-daily",
+  "feed_date": "2026-05-27",
+  "daily_goal": 30,
+  "generated_at": "2026-05-27T12:56:39.692807+00:00",
+  "clips": [
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 1658.11,
+      "end_sec": 1700.38,
+      "duration_sec": 42.27000000000021,
+      "preview_text": "Are you kidding me? / This is the best chicken I have ever had. / Well, ‭I'm delighted to hear that.",
+      "review_indices": [
+        422,
+        424,
+        426,
+        427,
+        438
+      ],
+      "score": 7.584891335752201,
+      "is_extra": 0,
+      "anchor_sentence_idx": 438
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 2631.7,
+      "end_sec": 2677.06,
+      "duration_sec": 45.36000000000013,
+      "preview_text": "Please, Jimmy, just take a breath / and start ‭from the beginning, please. / I was good, Kim.",
+      "review_indices": [
+        696,
+        714
+      ],
+      "score": 3.3435577272126773,
+      "is_extra": 0,
+      "anchor_sentence_idx": 696
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 1498.83,
+      "end_sec": 1539.81,
+      "duration_sec": 40.98000000000002,
+      "preview_text": "And I respectfully decline. / - You're gonna go this way, huh? ‭- There it is. / What's it gonna be?",
+      "review_indices": [
+        381,
+        391
+      ],
+      "score": 2.917771882358358,
+      "is_extra": 0,
+      "anchor_sentence_idx": 381
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 1881.68,
+      "end_sec": 1922.8,
+      "duration_sec": 41.11999999999989,
+      "preview_text": "You know, three years from now, / you're pulled over for a broken taillight, / and now you're not ‭just a guy who shoved a cop.",
+      "review_indices": [
+        509,
+        515
+      ],
+      "score": 2.917771882358358,
+      "is_extra": 0,
+      "anchor_sentence_idx": 515
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 1819.42,
+      "end_sec": 1847.82,
+      "duration_sec": 28.399999999999864,
+      "preview_text": "I am satisfied ‭with the current arrangement. / I'm just shitting you. / You would be crazy to go up against Eladio.",
+      "review_indices": [
+        482,
+        483
+      ],
+      "score": 2.7078450648907,
+      "is_extra": 0,
+      "anchor_sentence_idx": 482
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 2420.23,
+      "end_sec": 2451.65,
+      "duration_sec": 31.420000000000073,
+      "preview_text": "Uh, they got a new puppy, / and it's peeing everywhere. / The dog, the house.",
+      "review_indices": [
+        640,
+        650
+      ],
+      "score": 2.7078450648907,
+      "is_extra": 0,
+      "anchor_sentence_idx": 640
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 2122.91,
+      "end_sec": 2163.4,
+      "duration_sec": 40.49000000000024,
+      "preview_text": "Even if I wanted to, I didn't have the smarts / or the skills or the \"Stick-to-it\"-ivness. / But I happened to get a job with some attorneys,",
+      "review_indices": [
+        566
+      ],
+      "score": 1.989635194767327,
+      "is_extra": 0,
+      "anchor_sentence_idx": 566
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 2264.62,
+      "end_sec": 2305.33,
+      "duration_sec": 40.710000000000036,
+      "preview_text": "I'd rather talk to you in person. / Are you at home? / O-Okay.",
+      "review_indices": [
+        629
+      ],
+      "score": 1.8283321449284122,
+      "is_extra": 0,
+      "anchor_sentence_idx": 629
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 1494.11,
+      "end_sec": 1536.46,
+      "duration_sec": 42.350000000000136,
+      "preview_text": "no question of that. / Still, ‭I can't help but wonder -- / No, of course not.",
+      "review_indices": [
+        375
+      ],
+      "score": 1.7906716752905945,
+      "is_extra": 0,
+      "anchor_sentence_idx": 375
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 1095.66,
+      "end_sec": 1150.05,
+      "duration_sec": 54.38999999999987,
+      "preview_text": "Well, this all sounds quite positive. / But you know ‭the question that I will ask. / Is it him?",
+      "review_indices": [
+        292
+      ],
+      "score": 1.5901507398903871,
+      "is_extra": 0,
+      "anchor_sentence_idx": 292
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 1243.24,
+      "end_sec": 1274.23,
+      "duration_sec": 30.99000000000001,
+      "preview_text": "His recovery has been remarkable. / And my gratitude to you is beyond words. / Are you sure?",
+      "review_indices": [
+        325
+      ],
+      "score": 1.5901507398903871,
+      "is_extra": 0,
+      "anchor_sentence_idx": 325
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 2073.14,
+      "end_sec": 2115.24,
+      "duration_sec": 42.09999999999991,
+      "preview_text": "Okay. / And, um, tell me ‭if there's anything I can do. / Yep.",
+      "review_indices": [
+        563
+      ],
+      "score": 1.5901507398903871,
+      "is_extra": 0,
+      "anchor_sentence_idx": 563
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 64.26,
+      "end_sec": 105.2,
+      "duration_sec": 40.94,
+      "preview_text": "抱歉失陪 马上回来 / *And have a drink or two* / 要打电话 来找索尔",
+      "review_indices": [
+        8
+      ],
+      "score": 1.5488913328792993,
+      "is_extra": 0,
+      "anchor_sentence_idx": 8
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 844.27,
+      "end_sec": 884.45,
+      "duration_sec": 40.180000000000064,
+      "preview_text": "波特·斯图尔特 曾任美国最高法院大法官 / We'll know it when we see it. / We just drove 300 miles to scam Lubbock, Texas,",
+      "review_indices": [
+        292
+      ],
+      "score": 1.5473400370804,
+      "is_extra": 0,
+      "anchor_sentence_idx": 292
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 980.58,
+      "end_sec": 1020.79,
+      "duration_sec": 40.20999999999992,
+      "preview_text": "I'm in position. / We're almost ready here. Stand by. / Copy.",
+      "review_indices": [
+        304
+      ],
+      "score": 1.5473400370804,
+      "is_extra": 0,
+      "anchor_sentence_idx": 304
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 393.49,
+      "end_sec": 434.14,
+      "duration_sec": 40.64999999999998,
+      "preview_text": "Um, there's a shower in there, / when you're buried in discovery late at night. / This is for the partner. Corner office.",
+      "review_indices": [
+        100
+      ],
+      "score": 1.3916284249423294,
+      "is_extra": 0,
+      "anchor_sentence_idx": 100
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 1939.02,
+      "end_sec": 1979.46,
+      "duration_sec": 40.440000000000055,
+      "preview_text": "the Pre-Prosecution Diversion Program? / That's right, three and a half weeks ago. / Actually, I believe,",
+      "review_indices": [
+        501
+      ],
+      "score": 1.35392253244535,
+      "is_extra": 0,
+      "anchor_sentence_idx": 501
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 2991.79,
+      "end_sec": 3005.4,
+      "duration_sec": 13.610000000000127,
+      "preview_text": "You still want to be a lawyer? / Yeah. / Well, we can start with that.",
+      "review_indices": [
+        784
+      ],
+      "score": 1.35392253244535,
+      "is_extra": 0,
+      "anchor_sentence_idx": 784
+    },
+    {
+      "episode_id": "bcs-s04-e01",
+      "episode_num": 1,
+      "episode_title": "Smoke",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E01.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E01.Smoke.ass",
+      "start_sec": 1106.59,
+      "end_sec": 1133.48,
+      "duration_sec": 26.8900000000001,
+      "preview_text": "- Hey, baby. - Thank you. / Is that the soaker hose you two made? / Oh, yeah.",
+      "review_indices": [
+        172
+      ],
+      "score": 1.3359239157596339,
+      "is_extra": 0,
+      "anchor_sentence_idx": 172
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 1230.28,
+      "end_sec": 1270.51,
+      "duration_sec": 40.23000000000002,
+      "preview_text": "We'll be able to care for so many patients / who would have been tossed aside. / I've kept you from your work long enough.",
+      "review_indices": [
+        321,
+        328
+      ],
+      "score": 6.422659912197158,
+      "is_extra": 1,
+      "anchor_sentence_idx": 328
+    },
+    {
+      "episode_id": "bcs-s04-e02",
+      "episode_num": 2,
+      "episode_title": "Breathe",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E02.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E02.Breathe.ass",
+      "start_sec": 2036.58,
+      "end_sec": 2079.04,
+      "duration_sec": 42.460000000000036,
+      "preview_text": "I know it's been difficult. / It's hard on all of us. / Well, ‭I don't want to keep you.",
+      "review_indices": [
+        511,
+        517
+      ],
+      "score": 6.164871385938365,
+      "is_extra": 1,
+      "anchor_sentence_idx": 511
+    },
+    {
+      "episode_id": "bcs-s04-e06",
+      "episode_num": 6,
+      "episode_title": "Piñata",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E06.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E06.Piñata.ass",
+      "start_sec": 899.1,
+      "end_sec": 940.64,
+      "duration_sec": 41.539999999999964,
+      "preview_text": "- I can't think of anyone around here. - ‭Yeah. / Well, who makes those huge signs that the casinos have? / You know what? Never mind. Thank you very much.",
+      "review_indices": [
+        269,
+        283
+      ],
+      "score": 5.898382631772868,
+      "is_extra": 1,
+      "anchor_sentence_idx": 269
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 1746.39,
+      "end_sec": 1787.23,
+      "duration_sec": 40.83999999999992,
+      "preview_text": "You know, seeing a man like that, / can't speak, can barely move, / I wanted to weep.",
+      "review_indices": [
+        460,
+        461
+      ],
+      "score": 4.695232535266451,
+      "is_extra": 1,
+      "anchor_sentence_idx": 460
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 1388.32,
+      "end_sec": 1470.04,
+      "duration_sec": 81.72000000000003,
+      "preview_text": "Yo, Saul. Three. / Coming right up. / There you go.",
+      "review_indices": [
+        351,
+        355,
+        366
+      ],
+      "score": 4.451309025341546,
+      "is_extra": 1,
+      "anchor_sentence_idx": 355
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 45.84,
+      "end_sec": 90.34,
+      "duration_sec": 44.5,
+      "preview_text": "*I know I stand in line until you think* / *You have the time to spend an evening with me* / That chair.",
+      "review_indices": [
+        0,
+        1,
+        4
+      ],
+      "score": 3.9918151200589467,
+      "is_extra": 1,
+      "anchor_sentence_idx": 0
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 1592.03,
+      "end_sec": 1606.87,
+      "duration_sec": 14.839999999999918,
+      "preview_text": "Do ya a favor? / I was asking you for a favor. / Fair enough.",
+      "review_indices": [
+        426,
+        428
+      ],
+      "score": 2.9093910408216046,
+      "is_extra": 1,
+      "anchor_sentence_idx": 426
+    },
+    {
+      "episode_id": "bcs-s04-e01",
+      "episode_num": 1,
+      "episode_title": "Smoke",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E01.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E01.Smoke.ass",
+      "start_sec": 2807.78,
+      "end_sec": 2820.85,
+      "duration_sec": 13.069999999999709,
+      "preview_text": "I think he did what he did because of me. / Well, Howard, I guess that's your cross to bear.",
+      "review_indices": [
+        484
+      ],
+      "score": 2.6480631214179082,
+      "is_extra": 1,
+      "anchor_sentence_idx": 484
+    },
+    {
+      "episode_id": "bcs-s04-e10",
+      "episode_num": 10,
+      "episode_title": "Winner",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E10.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E10.Winner.ass",
+      "start_sec": 2014.8,
+      "end_sec": 2057.05,
+      "duration_sec": 42.25000000000023,
+      "preview_text": "Uh, my friend was here earlier, / um, bald fellow, about so tall. / Yeah. Did, uh, they find his brother-in-law?",
+      "review_indices": [
+        616
+      ],
+      "score": 1.6731532330999537,
+      "is_extra": 1,
+      "anchor_sentence_idx": 616
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 1541.68,
+      "end_sec": 1583.91,
+      "duration_sec": 42.23000000000002,
+      "preview_text": "You wanna see your wife? / More than anything. / Then finish the job.",
+      "review_indices": [
+        388
+      ],
+      "score": 1.4783866277652546,
+      "is_extra": 1,
+      "anchor_sentence_idx": 388
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 565.89,
+      "end_sec": 606.07,
+      "duration_sec": 40.180000000000064,
+      "preview_text": "这是巴黎吗 / Anyone in particular you want me to talk to? / Or not talk to?",
+      "review_indices": [
+        147
+      ],
+      "score": 1.4546955204108023,
+      "is_extra": 1,
+      "anchor_sentence_idx": 147
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 1091.28,
+      "end_sec": 1135.32,
+      "duration_sec": 44.039999999999964,
+      "preview_text": "Loss of body movement. Yes. / Well, this all sounds quite positive. / But you know ‭the question that I will ask.",
+      "review_indices": [
+        291
+      ],
+      "score": 1.4546955204108023,
+      "is_extra": 1,
+      "anchor_sentence_idx": 291
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 1843.9,
+      "end_sec": 1885.75,
+      "duration_sec": 41.84999999999991,
+      "preview_text": "2 1/2 years. / Yeah, they always go for the max. / Come on, now. They'll come down.",
+      "review_indices": [
+        493
+      ],
+      "score": 1.4546955204108023,
+      "is_extra": 1,
+      "anchor_sentence_idx": 493
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 2044.74,
+      "end_sec": 2089.85,
+      "duration_sec": 45.1099999999999,
+      "preview_text": "Great. ‭Uh, what's our first move? / I'm not tearing down a cop. / That's okay. You tell me.",
+      "review_indices": [
+        553
+      ],
+      "score": 1.4546955204108023,
+      "is_extra": 1,
+      "anchor_sentence_idx": 553
+    },
+    {
+      "episode_id": "bcs-s04-e10",
+      "episode_num": 10,
+      "episode_title": "Winner",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E10.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E10.Winner.ass",
+      "start_sec": 783.13,
+      "end_sec": 824.15,
+      "duration_sec": 41.01999999999998,
+      "preview_text": "Even if he was here, / it's not company policy to give out customer information. / Even if he just walked in?",
+      "review_indices": [
+        283
+      ],
+      "score": 1.3587670033723707,
+      "is_extra": 1,
+      "anchor_sentence_idx": 283
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 996.78,
+      "end_sec": 1049.69,
+      "duration_sec": 52.91000000000008,
+      "preview_text": "*The farmers' trees are full of fruit* / *The barns are full of hay* / *I want to go where there ain't no snow*",
+      "review_indices": [
+        272
+      ],
+      "score": 1.2763920006331164,
+      "is_extra": 1,
+      "anchor_sentence_idx": 272
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 2155.05,
+      "end_sec": 2227.28,
+      "duration_sec": 72.23000000000002,
+      "preview_text": "Of bitch time. ‭I know what you're asking for. / It's excessive. / He has a prior.",
+      "review_indices": [
+        588,
+        593,
+        617,
+        618
+      ],
+      "score": 5.112667984521492,
+      "is_extra": 1,
+      "anchor_sentence_idx": 588
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 723.99,
+      "end_sec": 805.24,
+      "duration_sec": 81.25,
+      "preview_text": "Sorry, pal. Employees only. / Oh, darn it. / I'm thinking of splurging a little this year.",
+      "review_indices": [
+        190,
+        208,
+        220
+      ],
+      "score": 3.834500988391119,
+      "is_extra": 1,
+      "anchor_sentence_idx": 190
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 91.87,
+      "end_sec": 136.54,
+      "duration_sec": 44.66999999999999,
+      "preview_text": "*And though it's just a line to you* / *For me it's true and never seemed so right before* / 金·韦克斯勒",
+      "review_indices": [
+        18,
+        22
+      ],
+      "score": 2.556333992260746,
+      "is_extra": 1,
+      "anchor_sentence_idx": 18
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 1482.1,
+      "end_sec": 1522.66,
+      "duration_sec": 40.56000000000017,
+      "preview_text": "I don't know. / I think my customer base is right here. / Get some new customers.",
+      "review_indices": [
+        373,
+        380
+      ],
+      "score": 2.556333992260746,
+      "is_extra": 1,
+      "anchor_sentence_idx": 373
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 1528.54,
+      "end_sec": 1569.0,
+      "duration_sec": 40.460000000000036,
+      "preview_text": "Just a quick trip. / I could leave detailed instructions. / The work would not be interrupted.",
+      "review_indices": [
+        385,
+        387
+      ],
+      "score": 2.5388651570372356,
+      "is_extra": 1,
+      "anchor_sentence_idx": 385
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 3063.94,
+      "end_sec": 3105.39,
+      "duration_sec": 41.44999999999982,
+      "preview_text": "Oh, yeah. Dead pixels. / Wasn't there yesterday. / Had a voltage spike earlier.",
+      "review_indices": [
+        800,
+        802
+      ],
+      "score": 2.5388651570372356,
+      "is_extra": 1,
+      "anchor_sentence_idx": 800
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 165.85,
+      "end_sec": 180.18,
+      "duration_sec": 14.330000000000013,
+      "preview_text": "*And then I go and spoil it all* / *By saying something stupid like \"I love you\"* / 欢迎光临 独立日优惠",
+      "review_indices": [
+        36
+      ],
+      "score": 1.278166996130373,
+      "is_extra": 1,
+      "anchor_sentence_idx": 36
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 381.49,
+      "end_sec": 422.96,
+      "duration_sec": 41.46999999999997,
+      "preview_text": "So, how convenient is that? / Now, there's a bathroom, and it's -- it's cute. / We're gonna get that cleaned out.",
+      "review_indices": [
+        97
+      ],
+      "score": 1.278166996130373,
+      "is_extra": 1,
+      "anchor_sentence_idx": 97
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 625.7,
+      "end_sec": 632.0,
+      "duration_sec": 6.2999999999999545,
+      "preview_text": "‭One for Viola. And you know what? / Two for Lewis ‭'cause he skipped lunch to work!",
+      "review_indices": [
+        170
+      ],
+      "score": 1.278166996130373,
+      "is_extra": 1,
+      "anchor_sentence_idx": 170
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 1116.86,
+      "end_sec": 1158.79,
+      "duration_sec": 41.930000000000064,
+      "preview_text": "What I can tell you ‭is that he's more responsive. / He's making incremental improvements almost every day. / I think if you see the evidence, you'll be very encouraged.",
+      "review_indices": [
+        297
+      ],
+      "score": 1.278166996130373,
+      "is_extra": 1,
+      "anchor_sentence_idx": 297
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 1570.13,
+      "end_sec": 1606.87,
+      "duration_sec": 36.73999999999978,
+      "preview_text": "Three years, that's a long time. / I mean, how can you be sure it's the same guy? / Seriously?",
+      "review_indices": [
+        415
+      ],
+      "score": 1.278166996130373,
+      "is_extra": 1,
+      "anchor_sentence_idx": 415
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 1748.35,
+      "end_sec": 1791.35,
+      "duration_sec": 43.0,
+      "preview_text": "You don't worry about Mr. Fring. / He just wants to see it done right. / Let me ask you a question.",
+      "review_indices": [
+        466
+      ],
+      "score": 1.278166996130373,
+      "is_extra": 1,
+      "anchor_sentence_idx": 466
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 1819.91,
+      "end_sec": 1861.57,
+      "duration_sec": 41.659999999999854,
+      "preview_text": "R and R. / Rest and relaxation. / Precisely.",
+      "review_indices": [
+        487
+      ],
+      "score": 1.278166996130373,
+      "is_extra": 1,
+      "anchor_sentence_idx": 487
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 1885.75,
+      "end_sec": 1926.62,
+      "duration_sec": 40.86999999999989,
+      "preview_text": "and now you're not ‭just a guy who shoved a cop. / You're a guy ‭who shoved a cop and ran. / Well, I just won't drive with a broken taillight.",
+      "review_indices": [
+        511
+      ],
+      "score": 1.278166996130373,
+      "is_extra": 1,
+      "anchor_sentence_idx": 511
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 1961.85,
+      "end_sec": 2003.02,
+      "duration_sec": 41.17000000000007,
+      "preview_text": "from my manager, Mr. Robert Finn. / Uh, it's also in ‭the supplemental materials. / Says here you were part of something",
+      "review_indices": [
+        512
+      ],
+      "score": 1.2694325785186178,
+      "is_extra": 1,
+      "anchor_sentence_idx": 512
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 2435.12,
+      "end_sec": 2451.65,
+      "duration_sec": 16.5300000000002,
+      "preview_text": "You want me to, uh, give a 10-minute warning? / No. / Let him go on as long as he wants.",
+      "review_indices": [
+        647
+      ],
+      "score": 8.561531191138512,
+      "is_extra": 1,
+      "anchor_sentence_idx": 647
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 2106.93,
+      "end_sec": 2262.8,
+      "duration_sec": 155.87000000000035,
+      "preview_text": "Uh, yeah. Okay. / Listen, growing up, / becoming a lawyer was, uh, the last thing on my mind.",
+      "review_indices": [
+        563,
+        564,
+        576,
+        581,
+        594,
+        602
+      ],
+      "score": 8.121602800566556,
+      "is_extra": 1,
+      "anchor_sentence_idx": 563
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 733.23,
+      "end_sec": 777.26,
+      "duration_sec": 44.02999999999997,
+      "preview_text": "You know, word gets out you're a cheapskate. / Sure, sure. That's hard to shake off. / I've -- I've heard Ten Thousand Waves ‭is supposed to be amazing.",
+      "review_indices": [
+        194,
+        198
+      ],
+      "score": 5.601320832553926,
+      "is_extra": 1,
+      "anchor_sentence_idx": 194
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 2629.56,
+      "end_sec": 2670.5,
+      "duration_sec": 40.940000000000055,
+      "preview_text": "- Jimmy -- Jimmy -- ‭- How do you ‭disprove \"Insincere\"?! / Please, Jimmy, just take a breath / and start ‭from the beginning, please.",
+      "review_indices": [
+        695,
+        710,
+        711
+      ],
+      "score": 4.060801400283278,
+      "is_extra": 1,
+      "anchor_sentence_idx": 695
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 1486.36,
+      "end_sec": 1527.44,
+      "duration_sec": 41.080000000000155,
+      "preview_text": "Get some new customers. / I don't feel the need to. / See, I got a permit, and I'm collecting sales tax,",
+      "review_indices": [
+        375
+      ],
+      "score": 2.701483774286294,
+      "is_extra": 1,
+      "anchor_sentence_idx": 375
+    },
+    {
+      "episode_id": "bcs-s04-e10",
+      "episode_num": 10,
+      "episode_title": "Winner",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E10.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E10.Winner.ass",
+      "start_sec": 1889.33,
+      "end_sec": 1921.37,
+      "duration_sec": 32.039999999999964,
+      "preview_text": "You make them suffer. / You don't matter all that much to them. / So what?",
+      "review_indices": [
+        598,
+        603
+      ],
+      "score": 2.6668944409762045,
+      "is_extra": 1,
+      "anchor_sentence_idx": 598
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 1163.3,
+      "end_sec": 1228.16,
+      "duration_sec": 64.86000000000013,
+      "preview_text": "Also, I've been tracking his progress using the SIS, / with particular focus on hand mobility / since that's his mode of communication.",
+      "review_indices": [
+        307,
+        318
+      ],
+      "score": 2.463450788837049,
+      "is_extra": 1,
+      "anchor_sentence_idx": 307
+    },
+    {
+      "episode_id": "bcs-s04-e10",
+      "episode_num": 10,
+      "episode_title": "Winner",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E10.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E10.Winner.ass",
+      "start_sec": 470.07,
+      "end_sec": 501.0,
+      "duration_sec": 30.930000000000007,
+      "preview_text": "He's got a three-and-a-half-hour jump on us, / but he started out on foot, / which gives us a fighting chance.",
+      "review_indices": [
+        192
+      ],
+      "score": 1.4759670015514919,
+      "is_extra": 1,
+      "anchor_sentence_idx": 192
+    },
+    {
+      "episode_id": "bcs-s04-e10",
+      "episode_num": 10,
+      "episode_title": "Winner",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E10.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E10.Winner.ass",
+      "start_sec": 794.41,
+      "end_sec": 837.65,
+      "duration_sec": 43.24000000000001,
+      "preview_text": "He has early stage dementia, / and on top of that, he's a diabetic. / He doesn't have his medicine,",
+      "review_indices": [
+        290
+      ],
+      "score": 1.4286463827177014,
+      "is_extra": 1,
+      "anchor_sentence_idx": 290
+    },
+    {
+      "episode_id": "bcs-s04-e10",
+      "episode_num": 10,
+      "episode_title": "Winner",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E10.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E10.Winner.ass",
+      "start_sec": 621.9,
+      "end_sec": 640.46,
+      "duration_sec": 18.56000000000006,
+      "preview_text": "I can't believe it's been a year. / It still doesn't make any sense. / Well...",
+      "review_indices": [
+        244
+      ],
+      "score": 1.359130241331122,
+      "is_extra": 1,
+      "anchor_sentence_idx": 244
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 884.45,
+      "end_sec": 888.05,
+      "duration_sec": 3.599999999999909,
+      "preview_text": "I-I like it. / It's a plan I can get behind.",
+      "review_indices": [
+        301
+      ],
+      "score": 1.3536004667610928,
+      "is_extra": 1,
+      "anchor_sentence_idx": 301
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 1654.5,
+      "end_sec": 1696.06,
+      "duration_sec": 41.559999999999945,
+      "preview_text": "And you should know because... / Is everything to your liking? / Are you kidding me?",
+      "review_indices": [
+        420
+      ],
+      "score": 1.3536004667610928,
+      "is_extra": 1,
+      "anchor_sentence_idx": 420
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 1718.72,
+      "end_sec": 1760.06,
+      "duration_sec": 41.33999999999992,
+      "preview_text": "And you're Gustavo Fring. / I have been an admirer of yours for many years. / You have how many of these restaurants?",
+      "review_indices": [
+        447
+      ],
+      "score": 1.3536004667610928,
+      "is_extra": 1,
+      "anchor_sentence_idx": 447
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 1815.14,
+      "end_sec": 1847.82,
+      "duration_sec": 32.679999999999836,
+      "preview_text": "I'm sure Eladio ‭wouldn't like that, would he? / I am satisfied ‭with the current arrangement. / I'm just shitting you.",
+      "review_indices": [
+        481
+      ],
+      "score": 1.3536004667610928,
+      "is_extra": 1,
+      "anchor_sentence_idx": 481
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 2358.19,
+      "end_sec": 2379.26,
+      "duration_sec": 21.070000000000164,
+      "preview_text": "I did everything right. / It was a question of sincerity. / A w-what?",
+      "review_indices": [
+        627
+      ],
+      "score": 1.3536004667610928,
+      "is_extra": 1,
+      "anchor_sentence_idx": 627
+    },
+    {
+      "episode_id": "bcs-s04-e09",
+      "episode_num": 9,
+      "episode_title": "Wiedersehen",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E09.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E09.Wiedersehen.ass",
+      "start_sec": 2781.01,
+      "end_sec": 2821.75,
+      "duration_sec": 40.73999999999978,
+      "preview_text": "You have a bar hearing, I represent you. / Over and over again, if you need me, I'm there. / But somehow in your mind the only measure",
+      "review_indices": [
+        765
+      ],
+      "score": 1.3536004667610928,
+      "is_extra": 1,
+      "anchor_sentence_idx": 765
+    },
+    {
+      "episode_id": "bcs-s04-e08",
+      "episode_num": 8,
+      "episode_title": "Coushatta",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E08.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E08.Coushatta.ass",
+      "start_sec": 28.79,
+      "end_sec": 63.19,
+      "duration_sec": 34.4,
+      "preview_text": "Kim, I want you to know, um, / I don't take this for granted. / It means a lot.",
+      "review_indices": [
+        6
+      ],
+      "score": 1.3311966075647077,
+      "is_extra": 1,
+      "anchor_sentence_idx": 6
+    },
+    {
+      "episode_id": "bcs-s04-e10",
+      "episode_num": 10,
+      "episode_title": "Winner",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E10.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E10.Winner.ass",
+      "start_sec": 397.78,
+      "end_sec": 439.0,
+      "duration_sec": 41.22000000000003,
+      "preview_text": "*The loser has to fall* / *Besi--* / *Beside the victory*",
+      "review_indices": [
+        179
+      ],
+      "score": 1.2778216676835459,
+      "is_extra": 1,
+      "anchor_sentence_idx": 179
+    },
+    {
+      "episode_id": "bcs-s04-e10",
+      "episode_num": 10,
+      "episode_title": "Winner",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E10.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E10.Winner.ass",
+      "start_sec": 1294.75,
+      "end_sec": 1335.34,
+      "duration_sec": 40.58999999999992,
+      "preview_text": "Suddenly, she smells something, something burning. / She crosses to her door. / It's warm to the touch.",
+      "review_indices": [
+        444
+      ],
+      "score": 1.2382480582585031,
+      "is_extra": 1,
+      "anchor_sentence_idx": 444
+    },
+    {
+      "episode_id": "bcs-s04-e07",
+      "episode_num": 7,
+      "episode_title": "Something Stupid",
+      "video_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/风骚律师S04视频/风骚律师S04E07.2160P.mp4",
+      "ass_path": "/Users/neil_lixiang/English_player/video/风骚律师S04/Better.Call.Saul.S04.2160p.NF.WEBRip.DDP5.1.x264-NTb/Better.Call.Saul.S04E07.Something.Stupid.ass",
+      "start_sec": 401.11,
+      "end_sec": 445.61,
+      "duration_sec": 44.5,
+      "preview_text": "Lots of natural light, / and that's great for your circadian rhythms. / Cherry blossoms. That's nice.",
+      "review_indices": [
+        103
+      ],
+      "score": 1.2140727893821266,
+      "is_extra": 1,
+      "anchor_sentence_idx": 103
+    }
+  ]
+}

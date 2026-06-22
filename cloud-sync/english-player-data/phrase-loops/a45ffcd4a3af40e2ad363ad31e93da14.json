@@ -1,0 +1,39 @@
+{
+  "loop_start": 1766.02,
+  "loop_end": 1779.11,
+  "focus_start": 1772.33,
+  "focus_end": 1775.48,
+  "phrase_text": "you're gonna figure out a way to get them off my property.",
+  "lines": [
+    {
+      "start": 1764.88,
+      "end": 1766.22,
+      "text": "He's got one lawyer.",
+      "focus": false
+    },
+    {
+      "start": 1766.22,
+      "end": 1768.44,
+      "text": "I got a room fulla the best there is.",
+      "focus": false
+    },
+    {
+      "start": 1770.41,
+      "end": 1771.8,
+      "text": "Here's what we're gonna do --",
+      "focus": false
+    },
+    {
+      "start": 1772.33,
+      "end": 1775.48,
+      "text": "you're gonna figure out a way to get them off my property.",
+      "focus": true
+    },
+    {
+      "start": 1775.55,
+      "end": 1778.71,
+      "text": "That call center's not movin' one goddamn inch!",
+      "focus": false
+    }
+  ]
+}

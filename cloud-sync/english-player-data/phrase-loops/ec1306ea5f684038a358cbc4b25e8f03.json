@@ -1,0 +1,33 @@
+{
+  "loop_start": 2419.7200000000003,
+  "loop_end": 2429.4100000000003,
+  "focus_start": 2423.86,
+  "focus_end": 2429.01,
+  "phrase_text": "I think you're really gonna like this, so call me.",
+  "lines": [
+    {
+      "start": 2418.65,
+      "end": 2419.92,
+      "text": "Hey. It's me.",
+      "focus": false
+    },
+    {
+      "start": 2419.92,
+      "end": 2421.65,
+      "text": "Listen, I got something for you.",
+      "focus": false
+    },
+    {
+      "start": 2421.96,
+      "end": 2423.35,
+      "text": "It's a job.",
+      "focus": false
+    },
+    {
+      "start": 2423.86,
+      "end": 2429.01,
+      "text": "I think you're really gonna like this, so call me.",
+      "focus": true
+    }
+  ]
+}

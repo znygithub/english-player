@@ -1,0 +1,39 @@
+{
+  "loop_start": 2091.55,
+  "loop_end": 2103.34,
+  "focus_start": 2097.28,
+  "focus_end": 2099.09,
+  "phrase_text": "Listen, could you let Mr. Eglin know",
+  "lines": [
+    {
+      "start": 2091.75,
+      "end": 2092.9,
+      "text": "Hi, Denise.",
+      "focus": false
+    },
+    {
+      "start": 2094.48,
+      "end": 2095.77,
+      "text": "Yeah. It's Barry.",
+      "focus": false
+    },
+    {
+      "start": 2097.28,
+      "end": 2099.09,
+      "text": "Listen, could you let Mr. Eglin know",
+      "focus": true
+    },
+    {
+      "start": 2099.09,
+      "end": 2100.37,
+      "text": "I'm gonna be late this morning?",
+      "focus": false
+    },
+    {
+      "start": 2101.43,
+      "end": 2102.94,
+      "text": "I might miss the staff meeting.",
+      "focus": false
+    }
+  ]
+}

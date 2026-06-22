@@ -1,0 +1,39 @@
+{
+  "loop_start": 371.95,
+  "loop_end": 388.89,
+  "focus_start": 381.73,
+  "focus_end": 384.01,
+  "phrase_text": "I need to know where he is going.",
+  "lines": [
+    {
+      "start": 372.15,
+      "end": 375.56,
+      "text": "Just tell me what you want me to do.",
+      "focus": false
+    },
+    {
+      "start": 378.39,
+      "end": 380.45,
+      "text": "Lalo Salamanca.",
+      "focus": false
+    },
+    {
+      "start": 381.73,
+      "end": 384.01,
+      "text": "I need to know where he is going.",
+      "focus": true
+    },
+    {
+      "start": 384.68,
+      "end": 385.85,
+      "text": "What he is thinking.",
+      "focus": false
+    },
+    {
+      "start": 387.02,
+      "end": 388.49,
+      "text": "What he is planning.",
+      "focus": false
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "loop_start": 1280.6,
+  "loop_end": 1296.0,
+  "focus_start": 1288.97,
+  "focus_end": 1290.8,
+  "phrase_text": "I'm so sorry to bother you with this.",
+  "lines": [
+    {
+      "start": 1279.01,
+      "end": 1280.8,
+      "text": "It's Howard.",
+      "focus": false
+    },
+    {
+      "start": 1280.8,
+      "end": 1282.49,
+      "text": "I think you should talk to him.",
+      "focus": false
+    },
+    {
+      "start": 1286.63,
+      "end": 1288.55,
+      "text": "- Howard. - Jimmy.",
+      "focus": false
+    },
+    {
+      "start": 1288.97,
+      "end": 1290.8,
+      "text": "I'm so sorry to bother you with this.",
+      "focus": true
+    },
+    {
+      "start": 1291.1,
+      "end": 1292.23,
+      "text": "The thing is, we wanted",
+      "focus": false
+    },
+    {
+      "start": 1292.23,
+      "end": 1295.6,
+      "text": "to get Chuck's obituary into the paper before the service,",
+      "focus": false
+    },
+    {
+      "start": 1295.6,
+      "end": 1297.39,
+      "text": "but I'd really like to run it by you,",
+      "focus": false
+    }
+  ]
+}

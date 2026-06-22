@@ -1,0 +1,51 @@
+{
+  "loop_start": 1005.71,
+  "loop_end": 1017.16,
+  "focus_start": 1010.03,
+  "focus_end": 1013.66,
+  "phrase_text": "Uh...you know, the more I wanted to go, the more he wanted me to stay.",
+  "lines": [
+    {
+      "start": 1003.71,
+      "end": 1005.91,
+      "text": "Well, I'm still on the case.",
+      "focus": false
+    },
+    {
+      "start": 1005.91,
+      "end": 1006.55,
+      "text": "No shit.",
+      "focus": false
+    },
+    {
+      "start": 1006.55,
+      "end": 1008.7,
+      "text": "That's great! What happened?",
+      "focus": false
+    },
+    {
+      "start": 1010.03,
+      "end": 1012.25,
+      "text": "Uh...you know, the more I wanted to go, the more he wanted me to stay.",
+      "focus": true
+    },
+    {
+      "start": 1012.25,
+      "end": 1013.66,
+      "text": "Uh...you know, the more I wanted to go, the more he wanted me to stay.",
+      "focus": true
+    },
+    {
+      "start": 1013.75,
+      "end": 1015.64,
+      "text": "Yeah, but he was pissed, right?",
+      "focus": false
+    },
+    {
+      "start": 1016.0,
+      "end": 1016.76,
+      "text": "A little bit.",
+      "focus": false
+    }
+  ]
+}

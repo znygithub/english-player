@@ -1,0 +1,39 @@
+{
+  "loop_start": 384.48,
+  "loop_end": 396.59,
+  "focus_start": 389.42,
+  "focus_end": 392.77,
+  "phrase_text": "I need to know what he's going to do before he does it.",
+  "lines": [
+    {
+      "start": 384.68,
+      "end": 385.85,
+      "text": "What he is thinking.",
+      "focus": false
+    },
+    {
+      "start": 387.02,
+      "end": 388.49,
+      "text": "What he is planning.",
+      "focus": false
+    },
+    {
+      "start": 389.42,
+      "end": 392.77,
+      "text": "I need to know what he's going to do before he does it.",
+      "focus": true
+    },
+    {
+      "start": 393.25,
+      "end": 394.19,
+      "text": "I've been trying.",
+      "focus": false
+    },
+    {
+      "start": 395.47,
+      "end": 396.19,
+      "text": "Okay?",
+      "focus": false
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "loop_start": 2168.95,
+  "loop_end": 2183.96,
+  "focus_start": 2176.21,
+  "focus_end": 2179.44,
+  "phrase_text": "I just want to thank y'all for a successful operation.",
+  "lines": [
+    {
+      "start": 2168.16,
+      "end": 2169.15,
+      "text": "Alrighty.",
+      "focus": false
+    },
+    {
+      "start": 2169.15,
+      "end": 2171.57,
+      "text": "Everybody, circle up! Circle up!",
+      "focus": false
+    },
+    {
+      "start": 2172.91,
+      "end": 2173.96,
+      "text": "Come on! Bring it in!",
+      "focus": false
+    },
+    {
+      "start": 2176.21,
+      "end": 2179.44,
+      "text": "I just want to thank y'all for a successful operation.",
+      "focus": true
+    },
+    {
+      "start": 2179.75,
+      "end": 2181.34,
+      "text": "Great work across the board.",
+      "focus": false
+    },
+    {
+      "start": 2181.34,
+      "end": 2183.56,
+      "text": "APD -- hey, you guys are first-rate.",
+      "focus": false
+    }
+  ]
+}

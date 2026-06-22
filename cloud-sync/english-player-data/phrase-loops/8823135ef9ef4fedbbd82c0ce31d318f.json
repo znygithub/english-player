@@ -1,0 +1,51 @@
+{
+  "loop_start": 153.29000000000002,
+  "loop_end": 165.0,
+  "focus_start": 158.01,
+  "focus_end": 160.09,
+  "phrase_text": "Well, it's good news. You were right.",
+  "lines": [
+    {
+      "start": 152.19,
+      "end": 153.49,
+      "text": "*We three*",
+      "focus": false
+    },
+    {
+      "start": 153.49,
+      "end": 155.4,
+      "text": "Mr. Takavic, how you feeling?",
+      "focus": false
+    },
+    {
+      "start": 156.59,
+      "end": 158.01,
+      "text": "...Good. Yes.",
+      "focus": false
+    },
+    {
+      "start": 158.01,
+      "end": 160.09,
+      "text": "Well, it's good news. You were right.",
+      "focus": true
+    },
+    {
+      "start": 160.09,
+      "end": 161.18,
+      "text": "It's not a heart attack.",
+      "focus": false
+    },
+    {
+      "start": 161.34,
+      "end": 164.6,
+      "text": "In fact, everything I can see here looks good.",
+      "focus": false
+    },
+    {
+      "start": 164.97,
+      "end": 166.06,
+      "text": "Your blood pressure's a little high,",
+      "focus": false
+    }
+  ]
+}

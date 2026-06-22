@@ -1,0 +1,57 @@
+{
+  "loop_start": 894.0,
+  "loop_end": 910.8,
+  "focus_start": 897.0,
+  "focus_end": 899.2,
+  "phrase_text": "Then we can talk about it, okay?",
+  "lines": [
+    {
+      "start": 893.18,
+      "end": 894.68,
+      "text": "This is right.",
+      "focus": false
+    },
+    {
+      "start": 894.79,
+      "end": 897.34,
+      "text": "Then we can talk about it, okay?",
+      "focus": true
+    },
+    {
+      "start": 897.35,
+      "end": 899.04,
+      "text": "Then we can talk about it, okay?",
+      "focus": true
+    },
+    {
+      "start": 901.07,
+      "end": 901.84,
+      "text": "‭I mean...",
+      "focus": false
+    },
+    {
+      "start": 903.41,
+      "end": 904.34,
+      "text": "Uh... Unless there's...",
+      "focus": false
+    },
+    {
+      "start": 904.34,
+      "end": 906.69,
+      "text": "Is there some angle that I'm not seeing here?",
+      "focus": false
+    },
+    {
+      "start": 906.87,
+      "end": 908.55,
+      "text": "Uh... if you want me to slow my roll,",
+      "focus": false
+    },
+    {
+      "start": 908.55,
+      "end": 910.83,
+      "text": "I-I can come back ‭and do this another day.",
+      "focus": false
+    }
+  ]
+}

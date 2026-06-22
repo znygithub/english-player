@@ -1,0 +1,57 @@
+{
+  "loop_start": 676.0,
+  "loop_end": 698.5,
+  "focus_start": 686.0,
+  "focus_end": 687.4,
+  "phrase_text": "How expensive?",
+  "lines": [
+    {
+      "start": 676.18,
+      "end": 681.6,
+      "text": "That will be ‭a very difficult part to obtain.",
+      "focus": false
+    },
+    {
+      "start": 682.58,
+      "end": 683.55,
+      "text": "And I want to warn you",
+      "focus": false
+    },
+    {
+      "start": 683.55,
+      "end": 686.21,
+      "text": "How expensive?",
+      "focus": true
+    },
+    {
+      "start": 686.51,
+      "end": 687.87,
+      "text": "How expensive?",
+      "focus": true
+    },
+    {
+      "start": 688.61,
+      "end": 689.68,
+      "text": "Double the price.",
+      "focus": false
+    },
+    {
+      "start": 690.53,
+      "end": 693.68,
+      "text": "And we are still in a cash-on-delivery situation.",
+      "focus": false
+    },
+    {
+      "start": 693.69,
+      "end": 696.39,
+      "text": "Uh... will that be a problem?",
+      "focus": false
+    },
+    {
+      "start": 696.73,
+      "end": 698.92,
+      "text": "No. No. It's fine.",
+      "focus": false
+    }
+  ]
+}
