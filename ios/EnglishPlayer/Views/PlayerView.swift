@@ -494,12 +494,9 @@ struct PlayerView: View {
             }
             .frame(width: w, height: h)
 
-            // Bottom Overlay:
-            // - While PLAYING: ONLY 3 minimal icon buttons at bottom-right (Subtitle / Lock / Mark).
-            // - While PAUSED: Secondary controls + episode scrubber smoothly fade in.
-            VStack(spacing: 12) {
+            // Fixed-Position Right-Side 3-Button Column (Subtitle / Lock / Mark) — NEVER shifts on pause/play!
+            VStack {
                 Spacer()
-
                 HStack {
                     Spacer()
                     VStack(spacing: 16) {
@@ -509,8 +506,13 @@ struct PlayerView: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.bottom, showPausedControls ? 10 : 44)
+                .padding(.bottom, 196)
+            }
+            .frame(width: w, height: h)
 
+            // Bottom Paused Controls Overlay (secondary dock + episode scrubber; fades in ONLY when paused)
+            VStack {
+                Spacer()
                 if showPausedControls {
                     VStack(spacing: 12) {
                         HStack(spacing: 8) {
@@ -741,7 +743,7 @@ struct PlayerView: View {
                 Spacer()
             }
 
-            // Always-accessible minimal 3-button cluster at bottom-right (Subtitle / Lock / Mark)
+            // Always-accessible fixed-position 3-button cluster at right edge (Subtitle / Lock / Mark)
             VStack {
                 Spacer()
                 HStack {
@@ -753,7 +755,7 @@ struct PlayerView: View {
                     }
                 }
                 .padding(.trailing, 22)
-                .padding(.bottom, showControls ? 72 : 20)
+                Spacer()
             }
 
             // Fixed-slot Netflix-style floating subtitles at bottom of frame

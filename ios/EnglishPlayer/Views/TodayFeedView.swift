@@ -810,12 +810,9 @@ struct TodayFeedView: View {
             }
             .frame(width: w, height: h)
 
-            // Bottom Overlay:
-            // - While PLAYING: ONLY 3 minimal icon buttons at bottom-right (Subtitle / Lock / Mark).
-            // - While PAUSED: Secondary controls + slim clip progress bar smoothly fade in.
-            VStack(spacing: 12) {
+            // Fixed-Position Right-Side 3-Button Column (Subtitle / Lock / Mark) — NEVER shifts on pause/play!
+            VStack {
                 Spacer()
-
                 HStack {
                     Spacer()
                     VStack(spacing: 16) {
@@ -825,8 +822,13 @@ struct TodayFeedView: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.bottom, (isActive && !feedPlayer.isPlaying) ? 10 : 44)
+                .padding(.bottom, 196)
+            }
+            .frame(width: w, height: h)
 
+            // Bottom Paused Controls Overlay (secondary dock + slim clip progress bar; fades in ONLY when paused)
+            VStack {
+                Spacer()
                 if isActive && !feedPlayer.isPlaying {
                     VStack(spacing: 12) {
                         HStack(spacing: 8) {
