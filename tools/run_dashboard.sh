@@ -5,6 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LOG_DIR="${ENGLISH_PLAYER_LOG_DIR:-$HOME/.english-player/logs}"
 PORT="${ENGLISH_PLAYER_DASHBOARD_PORT:-8765}"
+HOST="${ENGLISH_PLAYER_DASHBOARD_HOST:-127.0.0.1}"
 POOL="${ENGLISH_PLAYER_DASHBOARD_POOL:-bcs-s04}"
 LABEL="com.english-player.dashboard"
 PLIST="$HOME/Library/LaunchAgents/${LABEL}.plist"
@@ -59,7 +60,7 @@ cmd_start() {
     return 0
   fi
   cd "$ROOT"
-  exec "$(dashboard_python)" tools/dashboard.py --pool "$POOL" --port "$PORT" --no-open
+  exec "$(dashboard_python)" tools/dashboard.py --pool "$POOL" --host "$HOST" --port "$PORT" --no-open
 }
 
 cmd_stop() {

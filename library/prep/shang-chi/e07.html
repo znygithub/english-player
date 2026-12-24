@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>E07 听前预习 · 逃离基地与穿越竹林迷宫</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --card: #151a24;
+    --card-2: #1d2432;
+    --border: rgba(255,255,255,0.08);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --blue: #3b82f6;
+    --green: #22c55e;
+    --gold: #f59e0b;
+    --purple: #a855f7;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    line-height: 1.6;
+    padding: 0 16px 48px;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; padding-top: 16px; }
+  .hero {
+    background: linear-gradient(145deg, #18233a 0%, var(--card) 100%);
+    border: 1px solid rgba(59,130,246,0.32);
+    border-radius: 18px;
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .badge {
+    font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+    background: rgba(59,130,246,0.18); color: #93c5fd;
+  }
+  .badge.lvl { background: rgba(34,197,94,0.18); color: #86efac; }
+  .badge.blind { background: rgba(245,158,11,0.18); color: #fcd34d; }
+  h1 { margin: 0 0 4px; font-size: 22px; line-height: 1.3; }
+  .en-sub { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+  .scene-box {
+    background: rgba(0,0,0,0.22); border-radius: 12px; padding: 12px 14px;
+    font-size: 14px; color: #dbe5f1; border: 1px solid var(--border);
+  }
+  .accent-line { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .accent-line strong { color: #fde68a; font-weight: 600; }
+
+  .sec-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 22px 0 12px;
+  }
+  .sec-title { font-size: 16px; font-weight: 700; margin: 0; }
+  .toggle-all {
+    border: 1px solid var(--border); background: var(--card-2); color: #cbd5e1;
+    border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer;
+  }
+  .v-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+  .v-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 13px 14px; cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .v-card.open { border-color: rgba(59,130,246,0.45); background: #182030; }
+  .v-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .v-word { font-size: 16px; font-weight: 700; color: #f8fafc; display: inline-block; margin-right: 6px; }
+  .v-ipa { font-size: 12px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, monospace; }
+  .v-tag {
+    font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+  }
+  .tag-b2 { background: rgba(59,130,246,0.18); color: #93c5fd; }
+  .tag-c1 { background: rgba(168,85,247,0.22); color: #d8b4fe; }
+  .tag-slang { background: rgba(245,158,11,0.20); color: #fcd34d; }
+  .v-reveal { display: none; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border); }
+  .v-card.open .v-reveal { display: block; }
+  .v-card.open .v-hint { display: none; }
+  .v-hint { margin-top: 6px; font-size: 12px; color: #64748b; }
+  .v-zh { font-size: 14px; font-weight: 600; color: #ffe49c; margin-bottom: 3px; }
+  .v-note { font-size: 12.5px; color: #cbd5e1; }
+
+  .trap-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .trap-item {
+    background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 12px 14px;
+  }
+  .trap-phrase { font-size: 14.5px; font-weight: 700; color: #93c5fd; margin-bottom: 3px; }
+  .trap-tip { font-size: 13px; color: #cbd5e1; }
+
+  .q-list { display: grid; gap: 10px; }
+  details.q-item {
+    background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 12px 14px;
+  }
+  details.q-item summary {
+    cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text); list-style: none;
+  }
+  details.q-item summary::-webkit-details-marker { display: none; }
+  .q-num {
+    display: inline-block; font-size: 11px; font-weight: 700; color: #86efac;
+    background: rgba(34,197,94,0.16); padding: 2px 7px; border-radius: 999px; margin-right: 6px;
+  }
+  .q-ans {
+    margin: 10px 0 0; padding-top: 9px; border-top: 1px solid var(--border);
+    font-size: 13.5px; color: #fde68a;
+  }
+  .footer-tip {
+    margin-top: 22px; text-align: center; font-size: 12.5px; color: var(--muted);
+    padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.03);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="hero">
+    <div class="badges">
+      <span class="badge">E07 · 5m50s · 76 句</span>
+      <span class="badge lvl">CEFR B2 预习</span>
+      <span class="badge blind">无台词剧透 · 保护盲听</span>
+    </div>
+    <h1>逃离基地与穿越竹林迷宫</h1>
+    <p class="en-sub">Escape Through the Bamboo Forest</p>
+    <div class="scene-box">刷掌纹冲出车库后，四人驱车来到会自行移动的神奇竹林入口。等待时机时特雷弗一本正经分享自己当年因为看了《人猿星球》以为真猴子会骑马才立志当演员的离奇往事。随后莫里斯发出指令，凯蒂驾驶宝马在瞬息万变的竹林缝隙中生死冲刺，穿过瀑布终于抵达大罗村！</div>
+    <div class="accent-line"><strong>口音与语速雷达：</strong>英式幽默独白（特雷弗）+ 紧张高速飙车指令对话</div>
+  </section>
+
+  <div class="sec-head">
+    <h2 class="sec-title">核心生词与地道表达（10 个）</h2>
+    <button class="toggle-all" id="toggle-all-btn" type="button" onclick="toggleAll()">全部展开</button>
+  </div>
+  <div class="v-grid">
+    
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">artistry</span>
+              <span class="v-ipa">/ˈɑːrtɪstri/</span>
+            </div>
+            <span class="v-tag tag-c1">C1</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">精湛艺术造诣</div>
+            <div class="v-note">特雷弗用极其崇高的词形容《人猿星球》。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">unfold before one&#x27;s very eyes</span>
+              <span class="v-ipa">/ʌnˈfəʊld/</span>
+            </div>
+            <span class="v-tag tag-b2">B2+</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">在眼前徐徐展开</div>
+            <div class="v-note">书面与演讲极常用，表达亲眼见证奇迹。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">pet</span>
+              <span class="v-ipa">/pet/</span>
+            </div>
+            <span class="v-tag tag-slang">英式俚语</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">宝贝、乖孩子</div>
+            <div class="v-note">英国北部（利物浦/纽卡斯尔）长辈对小孩的亲昵称呼，不是宠物！</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">can&#x27;t get my head round it</span>
+              <span class="v-ipa">英式短语</span>
+            </div>
+            <span class="v-tag tag-b2">B2+</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">至今想不明白、理解不了</div>
+            <div class="v-note">美式常说 wrap my head around it，英式说 get my head round it。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">cripple</span>
+              <span class="v-ipa">/ˈkrɪpl/</span>
+            </div>
+            <span class="v-tag tag-c1">C1</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">重创、使陷入瘫痪</div>
+            <div class="v-note">凯蒂吐槽他用演技把美国政府吓瘫痪了。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">transitory vessel</span>
+              <span class="v-ipa">/ˈtrænzətəri ˈvesl/</span>
+            </div>
+            <span class="v-tag tag-c1">C1+</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">暂时的媒介/传声筒</div>
+            <div class="v-note">特雷弗故意拽文，说自己只是莫里斯无限智慧的传话筒。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">infinite wisdom</span>
+              <span class="v-ipa">/ˈɪnfɪnət/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">无穷的智慧</div>
+            <div class="v-note">前面吹得天花乱坠，下一秒突然一句 Oh, you can go 反差拉满。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">stay in the pocket</span>
+              <span class="v-ipa">/ˈpɒkɪt/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">保持在安全空隙/通道里</div>
+            <div class="v-note">pocket 原指口袋，这里指竹林移动时瞬间打开的安全通道。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">five metres / in feet</span>
+              <span class="v-ipa">生活</span>
+            </div>
+            <span class="v-tag tag-b2">B1+</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">5 米 / 换算成英尺是多少</div>
+            <div class="v-note">英美度量衡经典笑点：美国人凯蒂不懂米，尚气答“近得要命！”。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">bloody hell / old mates</span>
+              <span class="v-ipa">英式俚语</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">见鬼/天哪 / 老伙计</div>
+            <div class="v-note">特雷弗看到浑身着火的凤凰鸟脱口而出的纯正英式感叹。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+  </div>
+
+  <div class="sec-head">
+    <h2 class="sec-title">连读与快语速陷阱预警</h2>
+  </div>
+  <ul class="trap-list">
+    
+        <li class="trap-item">
+          <div class="trap-phrase">What do you think I&#x27;m doing?</div>
+          <div class="trap-tip">快速反问连读 /wʌdəjə θɪŋk aɪm ˈduːɪŋ/</div>
+        </li>
+        <li class="trap-item">
+          <div class="trap-phrase">You might wanna hurry up</div>
+          <div class="trap-tip">want to → wanna，英音略带礼貌的催促</div>
+        </li>
+        <li class="trap-item">
+          <div class="trap-phrase">Really fricking close</div>
+          <div class="trap-tip">fricking = freaking（委婉版 f-word，表示“非常、极其”）</div>
+        </li>
+  </ul>
+
+  <div class="sec-head">
+    <h2 class="sec-title">盲听前 3 个抓大意问题（听完再点开核对）</h2>
+  </div>
+  <div class="q-list">
+    
+        <details class="q-item">
+          <summary><span class="q-num">Q1</span> 特雷弗当年是因为哪部电影、什么搞笑误会决定当演员的？</summary>
+          <p class="q-ans">1968 年看《人猿星球》时以为是真猴子学会了骑马演戏，妈妈告诉他“那是演出来的”，他大受震撼决定当演员。</p>
+        </details>
+        <details class="q-item">
+          <summary><span class="q-num">Q2</span> 穿越移动竹林时，特雷弗反复叮嘱凯蒂的四个字是什么？如果没做到会怎样？</summary>
+          <p class="q-ans">“Stay in the pocket（待在安全空隙里）”，否则“森林会把我们吞掉”。</p>
+        </details>
+        <details class="q-item">
+          <summary><span class="q-num">Q3</span> 穿过瀑布后特雷弗看到了什么神奇景象？</summary>
+          <p class="q-ans">浑身着火的鸟（凤凰），莫里斯说那是他的老伙计，在这儿很正常。</p>
+        </details>
+  </div>
+
+  <div class="footer-tip">
+    听前扫一遍生词与连读陷阱即可开刷，不用背诵；遇到没听清的句子，盲听 3 遍后第 4 遍自动出英文、第 5 遍出中文。
+  </div>
+</div>
+<script>
+  let allOpen = false;
+  function toggleCard(el) {
+    el.classList.toggle('open');
+  }
+  function toggleAll() {
+    allOpen = !allOpen;
+    document.querySelectorAll('.v-card').forEach(c => c.classList.toggle('open', allOpen));
+    document.getElementById('toggle-all-btn').textContent = allOpen ? '全部收起自测' : '全部展开';
+  }
+</script>
+</body>
+</html>

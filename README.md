@@ -55,7 +55,17 @@ python3 tools/play.py --pool my-show --episode 1
 
 首次使用右 Shift 标记时，可能需要在「系统设置 → 辅助功能」中授权 Python。
 
-### 3. 打开看板
+### 3. 打开桌面应用（推荐）或 Web 看板
+
+可以直接在 **应用程序（`/Applications/English Player.app`）** 或 Spotlight 搜索 `English Player` 双击打开原生 macOS 应用（自动管理本地服务，无需手动开终端或浏览器）。
+
+如需重新编译打包桌面应用：
+
+```bash
+bash desktop/build_app.sh
+```
+
+也可以命令行启动纯 Web 看板：
 
 ```bash
 python3 tools/dashboard.py

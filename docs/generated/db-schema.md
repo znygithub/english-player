@@ -124,6 +124,18 @@
 | feed_replay_count | INTEGER | Feed 内重听 |
 | consecutive_clean_passes | INTEGER | 连续顺利通过次数 |
 
+## training_attempts
+
+训练答题历史，用于将易错句提前到后续训练队列。
+
+| 列 | 类型 | 说明 |
+|----|------|------|
+| id | INTEGER | 自增主键 |
+| pool_id, episode_id, sentence_idx | | 训练句定位 |
+| question_type | TEXT | `listen` / `cloze` / `order` |
+| is_correct | INTEGER | 1 正确，0 错误 |
+| created_at | TEXT | 答题时间 |
+
 ## 文件系统（非 SQLite）
 
 | 路径 | 说明 |
@@ -131,4 +143,5 @@
 | `~/.english-player/sessions/<session_id>.jsonl` | 原始播放事件 |
 | `~/.english-player/sessions/<session_id>.ipc.sock` | mpv IPC（Darwin） |
 | `~/.english-player/feeds/*.json` | 推荐生成快照 |
+| `~/.english-player/training-clips/*.mp4` | 训练题按需生成的无字幕 H.264/AAC 原片缓存 |
 | `<ass_path>.segments.json` | ASS 句轴缓存 |

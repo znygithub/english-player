@@ -1,0 +1,69 @@
+{
+  "id": "shang-chi",
+  "title": "Shang-Chi (Pure English)",
+  "title_zh": "尚气与十环传奇（全片纯英精听）",
+  "video_dir": "/Users/neil/english-player/video/shang-chi",
+  "ass_dir": "/Users/neil/english-player/video/shang-chi/subs",
+  "episodes": [
+    {
+      "num": 1,
+      "title": "San Francisco Life & Breakfast",
+      "video": "E01_SF_Life_and_Breakfast.mp4",
+      "ass": "E01_SF_Life_and_Breakfast.ass"
+    },
+    {
+      "num": 2,
+      "title": "Bus Ambush & Packing for Macau",
+      "video": "E02_Bus_Ambush_and_Macau_Prep.mp4",
+      "ass": "E02_Bus_Ambush_and_Macau_Prep.ass"
+    },
+    {
+      "num": 3,
+      "title": "Plane to Macau & Golden Daggers Club",
+      "video": "E03_Plane_and_Golden_Daggers.mp4",
+      "ass": "E03_Plane_and_Golden_Daggers.ass"
+    },
+    {
+      "num": 4,
+      "title": "Xialing & Scaffolding Escape",
+      "video": "E04_Xialing_and_Scaffolding.mp4",
+      "ass": "E04_Xialing_and_Scaffolding.ass"
+    },
+    {
+      "num": 5,
+      "title": "Ten Rings Compound & Wenwu Speech",
+      "video": "E05_Ten_Rings_and_Wenwu_Speech.mp4",
+      "ass": "E05_Ten_Rings_and_Wenwu_Speech.ass"
+    },
+    {
+      "num": 6,
+      "title": "Dungeon & Trevor Slattery",
+      "video": "E06_Dungeon_and_Trevor.mp4",
+      "ass": "E06_Dungeon_and_Trevor.ass"
+    },
+    {
+      "num": 7,
+      "title": "Escape Through the Bamboo Forest",
+      "video": "E07_Bamboo_Forest_Escape.mp4",
+      "ass": "E07_Bamboo_Forest_Escape.ass"
+    },
+    {
+      "num": 8,
+      "title": "Arriving in Ta Lo & Training",
+      "video": "E08_Ta_Lo_and_Training.mp4",
+      "ass": "E08_Ta_Lo_and_Training.ass"
+    },
+    {
+      "num": 9,
+      "title": "Night Confession & Battle for Ta Lo",
+      "video": "E09_Confession_and_Battle.mp4",
+      "ass": "E09_Confession_and_Battle.ass"
+    },
+    {
+      "num": 10,
+      "title": "Memorial, Epilogue & Avengers Credits",
+      "video": "E10_Epilogue_and_Credits.mp4",
+      "ass": "E10_Epilogue_and_Credits.ass"
+    }
+  ]
+}

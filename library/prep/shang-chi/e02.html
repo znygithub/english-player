@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>E02 听前预习 · 巴士激战与准备去澳门</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --card: #151a24;
+    --card-2: #1d2432;
+    --border: rgba(255,255,255,0.08);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --blue: #3b82f6;
+    --green: #22c55e;
+    --gold: #f59e0b;
+    --purple: #a855f7;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    line-height: 1.6;
+    padding: 0 16px 48px;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; padding-top: 16px; }
+  .hero {
+    background: linear-gradient(145deg, #18233a 0%, var(--card) 100%);
+    border: 1px solid rgba(59,130,246,0.32);
+    border-radius: 18px;
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .badge {
+    font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+    background: rgba(59,130,246,0.18); color: #93c5fd;
+  }
+  .badge.lvl { background: rgba(34,197,94,0.18); color: #86efac; }
+  .badge.blind { background: rgba(245,158,11,0.18); color: #fcd34d; }
+  h1 { margin: 0 0 4px; font-size: 22px; line-height: 1.3; }
+  .en-sub { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+  .scene-box {
+    background: rgba(0,0,0,0.22); border-radius: 12px; padding: 12px 14px;
+    font-size: 14px; color: #dbe5f1; border: 1px solid var(--border);
+  }
+  .accent-line { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .accent-line strong { color: #fde68a; font-weight: 600; }
+
+  .sec-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 22px 0 12px;
+  }
+  .sec-title { font-size: 16px; font-weight: 700; margin: 0; }
+  .toggle-all {
+    border: 1px solid var(--border); background: var(--card-2); color: #cbd5e1;
+    border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer;
+  }
+  .v-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+  .v-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 13px 14px; cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .v-card.open { border-color: rgba(59,130,246,0.45); background: #182030; }
+  .v-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .v-word { font-size: 16px; font-weight: 700; color: #f8fafc; display: inline-block; margin-right: 6px; }
+  .v-ipa { font-size: 12px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, monospace; }
+  .v-tag {
+    font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+  }
+  .tag-b2 { background: rgba(59,130,246,0.18); color: #93c5fd; }
+  .tag-c1 { background: rgba(168,85,247,0.22); color: #d8b4fe; }
+  .tag-slang { background: rgba(245,158,11,0.20); color: #fcd34d; }
+  .v-reveal { display: none; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border); }
+  .v-card.open .v-reveal { display: block; }
+  .v-card.open .v-hint { display: none; }
+  .v-hint { margin-top: 6px; font-size: 12px; color: #64748b; }
+  .v-zh { font-size: 14px; font-weight: 600; color: #ffe49c; margin-bottom: 3px; }
+  .v-note { font-size: 12.5px; color: #cbd5e1; }
+
+  .trap-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .trap-item {
+    background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 12px 14px;
+  }
+  .trap-phrase { font-size: 14.5px; font-weight: 700; color: #93c5fd; margin-bottom: 3px; }
+  .trap-tip { font-size: 13px; color: #cbd5e1; }
+
+  .q-list { display: grid; gap: 10px; }
+  details.q-item {
+    background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 12px 14px;
+  }
+  details.q-item summary {
+    cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text); list-style: none;
+  }
+  details.q-item summary::-webkit-details-marker { display: none; }
+  .q-num {
+    display: inline-block; font-size: 11px; font-weight: 700; color: #86efac;
+    background: rgba(34,197,94,0.16); padding: 2px 7px; border-radius: 999px; margin-right: 6px;
+  }
+  .q-ans {
+    margin: 10px 0 0; padding-top: 9px; border-top: 1px solid var(--border);
+    font-size: 13.5px; color: #fde68a;
+  }
+  .footer-tip {
+    margin-top: 22px; text-align: center; font-size: 12.5px; color: var(--muted);
+    padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.03);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="hero">
+    <div class="badges">
+      <span class="badge">E02 · 7m12s · 72 句</span>
+      <span class="badge lvl">CEFR B1+ → B2 预习</span>
+      <span class="badge blind">无台词剧透 · 保护盲听</span>
+    </div>
+    <h1>巴士激战与准备去澳门</h1>
+    <p class="en-sub">Bus Ambush &amp; Packing for Macau</p>
+    <div class="scene-box">早高峰公交车上，十环帮杀手突然袭击尚恩并索要绿色吊坠。尚恩被迫展现惊人功夫，旁边网红 Klev 全程直播；失控巴士冲下旧金山斜坡，凯蒂紧急接手方向盘。脱险后凯蒂冲到尚恩家逼问真相，并决定陪他飞去澳门找妹妹。</div>
+    <div class="accent-line"><strong>口音与语速雷达：</strong>美式街头口语 + 网红直播腔（Klev 语速快、俚语多）+ 情绪爆发对话</div>
+  </section>
+
+  <div class="sec-head">
+    <h2 class="sec-title">核心生词与地道表达（11 个）</h2>
+    <button class="toggle-all" id="toggle-all-btn" type="button" onclick="toggleAll()">全部展开</button>
+  </div>
+  <div class="v-grid">
+    
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">pendant</span>
+              <span class="v-ipa">/ˈpendənt/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">项链吊坠</div>
+            <div class="v-note">全片关键线索：母亲留给兄妹俩的绿色玉坠。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">as a youth</span>
+              <span class="v-ipa">/juːθ/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">年少时、年轻那会儿</div>
+            <div class="v-note">网红 Klev 装模作样吹牛说自己小时候练过武术。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">grade this fight</span>
+              <span class="v-ipa">/ɡreɪd/</span>
+            </div>
+            <span class="v-tag tag-b2">B1+</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">给这场打斗打分点评</div>
+            <div class="v-note">grade 作动词表示“评分、评级”。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">my bad</span>
+              <span class="v-ipa">口语</span>
+            </div>
+            <span class="v-tag tag-b2">B1</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">我的错、不好意思</div>
+            <div class="v-note">美式极高频道歉口语，比 I&#x27;m sorry 更随意。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">bus driver is down</span>
+              <span class="v-ipa">口语</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">司机倒下了/失去意识</div>
+            <div class="v-note">动作片高频用法：man down / driver is down。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">make a hard right</span>
+              <span class="v-ipa">短语</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">猛打方向盘右转</div>
+            <div class="v-note">hard right / hard left 指打死方向盘急转。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">deserve what&#x27;s coming</span>
+              <span class="v-ipa">/dɪˈzɜːrv/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">活该遭到报应</div>
+            <div class="v-note">反派放狠话常用句式：you deserve what&#x27;s coming (to you)。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">go after</span>
+              <span class="v-ipa">短语</span>
+            </div>
+            <span class="v-tag tag-b2">B1+</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">追击、盯上某人</div>
+            <div class="v-note">尚恩说杀手下一个目标就是妹妹（going after my sister）。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">machete</span>
+              <span class="v-ipa">/məˈʃeti/</span>
+            </div>
+            <span class="v-tag tag-c1">C1</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">大砍刀</div>
+            <div class="v-note">注意重音在第二音节，凯蒂形容断臂刀客手臂上装了把大砍刀。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">chop in half</span>
+              <span class="v-ipa">/tʃɒp/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">劈成两半</div>
+            <div class="v-note">chop our bus in half（把公交车劈成两截）。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">never wanted to push</span>
+              <span class="v-ipa">/pʊʃ/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">一直不想逼问你</div>
+            <div class="v-note">push 在人际关系中常表示“催促、逼问隐私”。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+  </div>
+
+  <div class="sec-head">
+    <h2 class="sec-title">连读与快语速陷阱预警</h2>
+  </div>
+  <ul class="trap-list">
+    
+        <li class="trap-item">
+          <div class="trap-phrase">Yo, what up, y&#x27;all? Comin&#x27; at you live</div>
+          <div class="trap-tip">街头直播开场白，what&#x27;s up 缩成 what up，-ing 丢 g</div>
+        </li>
+        <li class="trap-item">
+          <div class="trap-phrase">What the hell&#x27;s going on?</div>
+          <div class="trap-tip">hell is 缩读，情绪激动时连成一片</div>
+        </li>
+        <li class="trap-item">
+          <div class="trap-phrase">You really wanna talk about this now?</div>
+          <div class="trap-tip">want to → wanna，句尾降调带反问吐槽</div>
+        </li>
+        <li class="trap-item">
+          <div class="trap-phrase">I&#x27;m not gonna handle this</div>
+          <div class="trap-tip">going to → gonna</div>
+        </li>
+  </ul>
+
+  <div class="sec-head">
+    <h2 class="sec-title">盲听前 3 个抓大意问题（听完再点开核对）</h2>
+  </div>
+  <div class="q-list">
+    
+        <details class="q-item">
+          <summary><span class="q-num">Q1</span> 公交车上的网红 Klev 为什么敢凑这么近拍视频？</summary>
+          <p class="q-ans">他说自己年少时练过武术，想现场直播给这场打斗打分。</p>
+        </details>
+        <details class="q-item">
+          <summary><span class="q-num">Q2</span> 尚恩为什么必须立刻飞去澳门？</summary>
+          <p class="q-ans">因为吊坠被抢了，他怀疑父亲派的杀手下一个会去找在澳门的妹妹。</p>
+        </details>
+        <details class="q-item">
+          <summary><span class="q-num">Q3</span> 凯蒂为什么坚持要跟着一起去澳门？</summary>
+          <p class="q-ans">她和尚恩认识半辈子，刚经历大砍刀劈公交车，绝不接受他一句“回来再解释”就独自消失。</p>
+        </details>
+  </div>
+
+  <div class="footer-tip">
+    听前扫一遍生词与连读陷阱即可开刷，不用背诵；遇到没听清的句子，盲听 3 遍后第 4 遍自动出英文、第 5 遍出中文。
+  </div>
+</div>
+<script>
+  let allOpen = false;
+  function toggleCard(el) {
+    el.classList.toggle('open');
+  }
+  function toggleAll() {
+    allOpen = !allOpen;
+    document.querySelectorAll('.v-card').forEach(c => c.classList.toggle('open', allOpen));
+    document.getElementById('toggle-all-btn').textContent = allOpen ? '全部收起自测' : '全部展开';
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>E09 听前预习 · 深夜坦白与大罗保卫战</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --card: #151a24;
+    --card-2: #1d2432;
+    --border: rgba(255,255,255,0.08);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --blue: #3b82f6;
+    --green: #22c55e;
+    --gold: #f59e0b;
+    --purple: #a855f7;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    line-height: 1.6;
+    padding: 0 16px 48px;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; padding-top: 16px; }
+  .hero {
+    background: linear-gradient(145deg, #18233a 0%, var(--card) 100%);
+    border: 1px solid rgba(59,130,246,0.32);
+    border-radius: 18px;
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .badge {
+    font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+    background: rgba(59,130,246,0.18); color: #93c5fd;
+  }
+  .badge.lvl { background: rgba(34,197,94,0.18); color: #86efac; }
+  .badge.blind { background: rgba(245,158,11,0.18); color: #fcd34d; }
+  h1 { margin: 0 0 4px; font-size: 22px; line-height: 1.3; }
+  .en-sub { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+  .scene-box {
+    background: rgba(0,0,0,0.22); border-radius: 12px; padding: 12px 14px;
+    font-size: 14px; color: #dbe5f1; border: 1px solid var(--border);
+  }
+  .accent-line { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .accent-line strong { color: #fde68a; font-weight: 600; }
+
+  .sec-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 22px 0 12px;
+  }
+  .sec-title { font-size: 16px; font-weight: 700; margin: 0; }
+  .toggle-all {
+    border: 1px solid var(--border); background: var(--card-2); color: #cbd5e1;
+    border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer;
+  }
+  .v-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+  .v-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 13px 14px; cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .v-card.open { border-color: rgba(59,130,246,0.45); background: #182030; }
+  .v-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .v-word { font-size: 16px; font-weight: 700; color: #f8fafc; display: inline-block; margin-right: 6px; }
+  .v-ipa { font-size: 12px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, monospace; }
+  .v-tag {
+    font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+  }
+  .tag-b2 { background: rgba(59,130,246,0.18); color: #93c5fd; }
+  .tag-c1 { background: rgba(168,85,247,0.22); color: #d8b4fe; }
+  .tag-slang { background: rgba(245,158,11,0.20); color: #fcd34d; }
+  .v-reveal { display: none; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border); }
+  .v-card.open .v-reveal { display: block; }
+  .v-card.open .v-hint { display: none; }
+  .v-hint { margin-top: 6px; font-size: 12px; color: #64748b; }
+  .v-zh { font-size: 14px; font-weight: 600; color: #ffe49c; margin-bottom: 3px; }
+  .v-note { font-size: 12.5px; color: #cbd5e1; }
+
+  .trap-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .trap-item {
+    background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 12px 14px;
+  }
+  .trap-phrase { font-size: 14.5px; font-weight: 700; color: #93c5fd; margin-bottom: 3px; }
+  .trap-tip { font-size: 13px; color: #cbd5e1; }
+
+  .q-list { display: grid; gap: 10px; }
+  details.q-item {
+    background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 12px 14px;
+  }
+  details.q-item summary {
+    cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text); list-style: none;
+  }
+  details.q-item summary::-webkit-details-marker { display: none; }
+  .q-num {
+    display: inline-block; font-size: 11px; font-weight: 700; color: #86efac;
+    background: rgba(34,197,94,0.16); padding: 2px 7px; border-radius: 999px; margin-right: 6px;
+  }
+  .q-ans {
+    margin: 10px 0 0; padding-top: 9px; border-top: 1px solid var(--border);
+    font-size: 13.5px; color: #fde68a;
+  }
+  .footer-tip {
+    margin-top: 22px; text-align: center; font-size: 12.5px; color: var(--muted);
+    padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.03);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="hero">
+    <div class="badges">
+      <span class="badge">E09 · 4m35s · 45 句</span>
+      <span class="badge lvl">CEFR B2 预习</span>
+      <span class="badge blind">无台词剧透 · 保护盲听</span>
+    </div>
+    <h1>深夜坦白与大罗保卫战</h1>
+    <p class="en-sub">Night Confession &amp; Battle for Ta Lo</p>
+    <div class="scene-box">大战前夜，尚气在台阶上向凯蒂坦白了藏在心底多年的秘密：14 岁那年他撒了谎，其实他真的杀了那个害死母亲的头目，并立誓明天要亲手杀了父亲。次日大战爆发，尚气在战场上怒斥父亲；而黑暗之门被破、噬魂怪倾巢而出，夏灵说服断臂刀客与十环帮放下恩怨联手御敌。</div>
+    <div class="accent-line"><strong>口音与语速雷达：</strong>低沉真挚的情感独白 + 战场高能呐喊（背景音效较强，极佳抗噪精听训练！）</div>
+  </section>
+
+  <div class="sec-head">
+    <h2 class="sec-title">核心生词与地道表达（10 个）</h2>
+    <button class="toggle-all" id="toggle-all-btn" type="button" onclick="toggleAll()">全部展开</button>
+  </div>
+  <div class="v-grid">
+    
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">responsible for</span>
+              <span class="v-ipa">/rɪˈspɒnsəbl/</span>
+            </div>
+            <span class="v-tag tag-b2">B1+</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">对……负责、是……的罪魁祸首</div>
+            <div class="v-note">the man responsible for killing your mother。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">go through with it</span>
+              <span class="v-ipa">短语</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">最终狠下心执行了</div>
+            <div class="v-note">呼应 E03 飞机上的问题，尚气承认当年撒谎说没下手。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">assassin</span>
+              <span class="v-ipa">/əˈsæsɪn/</span>
+            </div>
+            <span class="v-tag tag-b2">B2+</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">刺客、杀手</div>
+            <div class="v-note">注意重音在第二音节 /ə-SAS-in/。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">send someone on a hit</span>
+              <span class="v-ipa">/hɪt/</span>
+            </div>
+            <span class="v-tag tag-slang">俚语</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">派某人去执行暗杀</div>
+            <div class="v-note">黑帮电影高频词：a hit = 一次买凶/定点暗杀。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">messed up</span>
+              <span class="v-ipa">短语</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">糟糕透顶、扭曲荒谬的</div>
+            <div class="v-note">凯蒂心疼尚气：14 岁派儿子去杀人，你知道这有多荒谬吗？</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">choose X over Y</span>
+              <span class="v-ipa">短语</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">选择 X 而抛弃 Y</div>
+            <div class="v-note">You chose those damn rings over us（你选了那破十环而不是我们）。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">want anything to do with</span>
+              <span class="v-ipa">短语</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">想和……扯上任何关系</div>
+            <div class="v-note">极其地道的否定/反问句型：你凭什么觉得她还愿意见你？</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">breach the gate</span>
+              <span class="v-ipa">/briːtʃ/</span>
+            </div>
+            <span class="v-tag tag-c1">C1</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">攻破、冲破大门</div>
+            <div class="v-note">军事/动作片高频词：He breached the gate!</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">fall for that</span>
+              <span class="v-ipa">短语</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">上当、信以为真</div>
+            <div class="v-note">断臂刀客最初怀疑夏灵要合作是圈套：You think I&#x27;m going to fall for that?</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">mighty</span>
+              <span class="v-ipa">/ˈmaɪti/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">强大的、威武的</div>
+            <div class="v-note">反派刚吹完 We are the mighty Ten Rings，下一秒就被噬魂怪打脸改口合作。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+  </div>
+
+  <div class="sec-head">
+    <h2 class="sec-title">连读与快语速陷阱预警</h2>
+  </div>
+  <ul class="trap-list">
+    
+        <li class="trap-item">
+          <div class="trap-phrase">Been looking everywhere for ya</div>
+          <div class="trap-tip">省略 I&#x27;ve，you 弱读为 ya /jə/</div>
+        </li>
+        <li class="trap-item">
+          <div class="trap-phrase">I&#x27;m gonna do what he trained me to do</div>
+          <div class="trap-tip">连读流畅，情绪压抑低沉</div>
+        </li>
+        <li class="trap-item">
+          <div class="trap-phrase">Those things are gonna kill us all</div>
+          <div class="trap-tip">战场背景音大，专注抓主干 kill us all + work together</div>
+        </li>
+  </ul>
+
+  <div class="sec-head">
+    <h2 class="sec-title">盲听前 3 个抓大意问题（听完再点开核对）</h2>
+  </div>
+  <div class="q-list">
+    
+        <details class="q-item">
+          <summary><span class="q-num">Q1</span> 尚气在台阶上向凯蒂坦白了哪件之前撒过谎的事？</summary>
+          <p class="q-ans">他承认 14 岁那年其实真的完成了暗杀任务，所以一直愧疚觉得妈妈会讨厌现在的自己。</p>
+        </details>
+        <details class="q-item">
+          <summary><span class="q-num">Q2</span> 凯蒂是怎么安慰尚气的？</summary>
+          <p class="q-ans">她点破“7 岁当杀手训练、14 岁派去杀人”完全是父亲的错，这太荒谬扭曲了。</p>
+        </details>
+        <details class="q-item">
+          <summary><span class="q-num">Q3</span> 战场上的十环帮副手（断臂刀客）为什么突然改变主意下令放人合作？</summary>
+          <p class="q-ans">他刚夸完十环帮无所不能，立刻看到普通武器打不死噬魂怪、差点自己送命，只好改口合作。</p>
+        </details>
+  </div>
+
+  <div class="footer-tip">
+    听前扫一遍生词与连读陷阱即可开刷，不用背诵；遇到没听清的句子，盲听 3 遍后第 4 遍自动出英文、第 5 遍出中文。
+  </div>
+</div>
+<script>
+  let allOpen = false;
+  function toggleCard(el) {
+    el.classList.toggle('open');
+  }
+  function toggleAll() {
+    allOpen = !allOpen;
+    document.querySelectorAll('.v-card').forEach(c => c.classList.toggle('open', allOpen));
+    document.getElementById('toggle-all-btn').textContent = allOpen ? '全部收起自测' : '全部展开';
+  }
+</script>
+</body>
+</html>

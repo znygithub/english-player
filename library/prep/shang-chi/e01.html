@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>E01 听前预习 · 旧金山生活与家庭早餐</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --card: #151a24;
+    --card-2: #1d2432;
+    --border: rgba(255,255,255,0.08);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --blue: #3b82f6;
+    --green: #22c55e;
+    --gold: #f59e0b;
+    --purple: #a855f7;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    line-height: 1.6;
+    padding: 0 16px 48px;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; padding-top: 16px; }
+  .hero {
+    background: linear-gradient(145deg, #18233a 0%, var(--card) 100%);
+    border: 1px solid rgba(59,130,246,0.32);
+    border-radius: 18px;
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .badge {
+    font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+    background: rgba(59,130,246,0.18); color: #93c5fd;
+  }
+  .badge.lvl { background: rgba(34,197,94,0.18); color: #86efac; }
+  .badge.blind { background: rgba(245,158,11,0.18); color: #fcd34d; }
+  h1 { margin: 0 0 4px; font-size: 22px; line-height: 1.3; }
+  .en-sub { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+  .scene-box {
+    background: rgba(0,0,0,0.22); border-radius: 12px; padding: 12px 14px;
+    font-size: 14px; color: #dbe5f1; border: 1px solid var(--border);
+  }
+  .accent-line { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .accent-line strong { color: #fde68a; font-weight: 600; }
+
+  .sec-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 22px 0 12px;
+  }
+  .sec-title { font-size: 16px; font-weight: 700; margin: 0; }
+  .toggle-all {
+    border: 1px solid var(--border); background: var(--card-2); color: #cbd5e1;
+    border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer;
+  }
+  .v-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+  .v-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 13px 14px; cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .v-card.open { border-color: rgba(59,130,246,0.45); background: #182030; }
+  .v-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .v-word { font-size: 16px; font-weight: 700; color: #f8fafc; display: inline-block; margin-right: 6px; }
+  .v-ipa { font-size: 12px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, monospace; }
+  .v-tag {
+    font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+  }
+  .tag-b2 { background: rgba(59,130,246,0.18); color: #93c5fd; }
+  .tag-c1 { background: rgba(168,85,247,0.22); color: #d8b4fe; }
+  .tag-slang { background: rgba(245,158,11,0.20); color: #fcd34d; }
+  .v-reveal { display: none; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border); }
+  .v-card.open .v-reveal { display: block; }
+  .v-card.open .v-hint { display: none; }
+  .v-hint { margin-top: 6px; font-size: 12px; color: #64748b; }
+  .v-zh { font-size: 14px; font-weight: 600; color: #ffe49c; margin-bottom: 3px; }
+  .v-note { font-size: 12.5px; color: #cbd5e1; }
+
+  .trap-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .trap-item {
+    background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 12px 14px;
+  }
+  .trap-phrase { font-size: 14.5px; font-weight: 700; color: #93c5fd; margin-bottom: 3px; }
+  .trap-tip { font-size: 13px; color: #cbd5e1; }
+
+  .q-list { display: grid; gap: 10px; }
+  details.q-item {
+    background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 12px 14px;
+  }
+  details.q-item summary {
+    cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text); list-style: none;
+  }
+  details.q-item summary::-webkit-details-marker { display: none; }
+  .q-num {
+    display: inline-block; font-size: 11px; font-weight: 700; color: #86efac;
+    background: rgba(34,197,94,0.16); padding: 2px 7px; border-radius: 999px; margin-right: 6px;
+  }
+  .q-ans {
+    margin: 10px 0 0; padding-top: 9px; border-top: 1px solid var(--border);
+    font-size: 13.5px; color: #fde68a;
+  }
+  .footer-tip {
+    margin-top: 22px; text-align: center; font-size: 12.5px; color: var(--muted);
+    padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.03);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="hero">
+    <div class="badges">
+      <span class="badge">E01 · 4m08s · 93 句</span>
+      <span class="badge lvl">CEFR B1+ → B2 预习</span>
+      <span class="badge blind">无台词剧透 · 保护盲听</span>
+    </div>
+    <h1>旧金山生活与家庭早餐</h1>
+    <p class="en-sub">San Francisco Life &amp; Breakfast</p>
+    <div class="scene-box">尚恩（Shaun）和死党凯蒂（Katy）在旧金山费尔蒙特酒店当泊车员。凯蒂一时兴起抢开客人的豪车兜风；晚上和老同学聚餐被催“正经工作”，次日早上在凯蒂家吃早饭又被妈妈催着换工作。</div>
+    <div class="accent-line"><strong>口音与语速雷达：</strong>标准北美英语 + 加州年轻人快语速吐槽（Awkwafina 语速较快、连读密集）</div>
+  </section>
+
+  <div class="sec-head">
+    <h2 class="sec-title">核心生词与地道表达（14 个）</h2>
+    <button class="toggle-all" id="toggle-all-btn" type="button" onclick="toggleAll()">全部展开</button>
+  </div>
+  <div class="v-grid">
+    
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">valet (driver)</span>
+              <span class="v-ipa">/ˈvæleɪ/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">酒店泊车员</div>
+            <div class="v-note">注意法语外来词，结尾 t 不发音，读作 &#x27;va-lay&#x27;。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">in debt</span>
+              <span class="v-ipa">/ɪn det/</span>
+            </div>
+            <span class="v-tag tag-b2">B1</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">负债、欠债</div>
+            <div class="v-note">b 不发音；片中搭配 for the rest of our lives（这辈子都还不清）。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">NASCAR / Jeff Gordon</span>
+              <span class="v-ipa">/ˈnæskɑːr/</span>
+            </div>
+            <span class="v-tag tag-slang">文化梗</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">美国纳斯卡赛车 / 传奇冠军</div>
+            <div class="v-note">凯蒂自称 Asian Jeff Gordon，用来吹嘘自己车技一流。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">get picked on</span>
+              <span class="v-ipa">/pɪkt ɒn/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">被欺负、被针对</div>
+            <div class="v-note">比 bullied 更口语化的校园高频短语。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">get all up in one&#x27;s face</span>
+              <span class="v-ipa">口语</span>
+            </div>
+            <span class="v-tag tag-slang">俚语</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">气势汹汹贴脸挑衅</div>
+            <div class="v-note">形容恶霸凑到脸前准备动手。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">swipe</span>
+              <span class="v-ipa">/swaɪp/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">顺手牵羊、偷走</div>
+            <div class="v-note">片中指凯蒂顺走了恶霸野马跑车（Mustang）的钥匙。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">joyride</span>
+              <span class="v-ipa">/ˈdʒɔɪraɪd/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">偷车/开快车兜风</div>
+            <div class="v-note">常见搭配 go on a joyride。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">live up to one&#x27;s potential</span>
+              <span class="v-ipa">/pəˈtenʃl/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">发挥自己的潜能、不辜负天赋</div>
+            <div class="v-note">老同学 Soo 劝两人别浪费名校学历的经典表达。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">honours degree</span>
+              <span class="v-ipa">/ˈɒnəz dɪˈɡriː/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">荣誉学位</div>
+            <div class="v-note">指凯蒂从 UC Berkeley 拿到的高含金量学位。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">parallel park</span>
+              <span class="v-ipa">/ˈpærəlel pɑːrk/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">侧方位停车</div>
+            <div class="v-note">凯蒂反击老同学时吐槽她连侧方停车都不会。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">early shift</span>
+              <span class="v-ipa">/ˈɜːrli ʃɪft/</span>
+            </div>
+            <span class="v-tag tag-b2">B1+</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">早班</div>
+            <div class="v-note">轮班工作常用：early shift / night shift。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">crampy</span>
+              <span class="v-ipa">/ˈkræmpi/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">抽筋的、发酸的</div>
+            <div class="v-note">来自 cramp（抽筋），凯蒂弟弟找借口偷懒说空腹干活腿会抽筋。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">move on</span>
+              <span class="v-ipa">/muːv ɒn/</span>
+            </div>
+            <span class="v-tag tag-b2">B1</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">向前看、走出过去</div>
+            <div class="v-note">片中母女围绕“走出亲人离世的悲伤”展开东西方观念碰撞。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">on that note</span>
+              <span class="v-ipa">短语</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">说到这儿 / 趁这个话头</div>
+            <div class="v-note">极其地道的转移话题或顺势告辞开场白。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+  </div>
+
+  <div class="sec-head">
+    <h2 class="sec-title">连读与快语速陷阱预警</h2>
+  </div>
+  <ul class="trap-list">
+    
+        <li class="trap-item">
+          <div class="trap-phrase">we&#x27;re gonna be jobless</div>
+          <div class="trap-tip">going to 弱读成 gonna，连读极快</div>
+        </li>
+        <li class="trap-item">
+          <div class="trap-phrase">what&#x27;s that supposed to mean?</div>
+          <div class="trap-tip">supposed to 连读作 /səˈpoʊstə/，t 音吞掉</div>
+        </li>
+        <li class="trap-item">
+          <div class="trap-phrase">would&#x27;ve wanted you to</div>
+          <div class="trap-tip">would have 缩读成 /ˈwʊdəv/，听起来像 would of</div>
+        </li>
+        <li class="trap-item">
+          <div class="trap-phrase">on an empty stomach</div>
+          <div class="trap-tip">连读作 /ɒnən ˈempti/，容易漏听冠词 an</div>
+        </li>
+  </ul>
+
+  <div class="sec-head">
+    <h2 class="sec-title">盲听前 3 个抓大意问题（听完再点开核对）</h2>
+  </div>
+  <div class="q-list">
+    
+        <details class="q-item">
+          <summary><span class="q-num">Q1</span> 高中时凯蒂是怎么帮尚恩解围、顺便两人成为好朋友的？</summary>
+          <p class="q-ans">她冲到恶霸中间大喊《加州旅馆》歌词制造混乱，还顺走了对方的野马车钥匙去兜风。</p>
+        </details>
+        <details class="q-item">
+          <summary><span class="q-num">Q2</span> 聚餐时老同学 Soo 为什么替凯蒂和尚恩着急？</summary>
+          <p class="q-ans">她觉得凯蒂有伯克利荣誉学位、尚恩会四种语言，当泊车员太浪费潜能了。</p>
+        </details>
+        <details class="q-item">
+          <summary><span class="q-num">Q3</span> 早饭时凯蒂的妈妈怎么评价 “moving on（向前看）”？</summary>
+          <p class="q-ans">她说那是美国人的观念，并强调外公远渡重洋不是为了让凯蒂一辈子给人泊车。</p>
+        </details>
+  </div>
+
+  <div class="footer-tip">
+    听前扫一遍生词与连读陷阱即可开刷，不用背诵；遇到没听清的句子，盲听 3 遍后第 4 遍自动出英文、第 5 遍出中文。
+  </div>
+</div>
+<script>
+  let allOpen = false;
+  function toggleCard(el) {
+    el.classList.toggle('open');
+  }
+  function toggleAll() {
+    allOpen = !allOpen;
+    document.querySelectorAll('.v-card').forEach(c => c.classList.toggle('open', allOpen));
+    document.getElementById('toggle-all-btn').textContent = allOpen ? '全部收起自测' : '全部展开';
+  }
+</script>
+</body>
+</html>

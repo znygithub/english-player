@@ -14,9 +14,16 @@ import webbrowser
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from db import connect, episode_stats, init_db, set_daily_goal, summary_stats
+from mobile_api import (
+    apply_mobile_sync,
+    build_mobile_pool_manifest,
+    build_mobile_pools_payload,
+    resolve_mobile_video_path,
+    resolve_prep_guide_path,
+)
 from feed import Clip, Feed, feed_unplayed_items
 from library import format_time, list_pools, load_pool, status_label
 from paths import LOGS_DIR, PROJECT_ROOT
@@ -34,6 +41,8 @@ from learning_progress import load_simple_stats
 from phrase_loops import phrase_loop_by_slug, phrase_loops_for_pool
 from subtitle_display import load_subtitle_mode, normalize_subtitle_mode, save_subtitle_mode
 from today_progress import compute_pool_stats, compute_today_progress
+from training import load_sentence_chinese, load_training_items, record_training_attempt
+from training_media import ensure_training_clip
 
 FEED_SIZE = 30
 
@@ -1164,12 +1173,662 @@ def render_subtitle_mode_control(subtitle_mode: str) -> str:
     """
 
 
-def render_board_section(stats, summary, *, subtitle_mode: str) -> str:
+def render_training_section(pool_id: str, items: list[dict], *, feed=None) -> str:
+    if len(items) < 3:
+        feed_count = len(getattr(feed, "clips", []) or [])
+        if feed is not None and feed_count == 0:
+            title = "今日推荐暂时没有可训练的内容"
+            description = "训练会直接使用今日推荐队列。今天尚未生成可播放的推荐片段，所以暂时没有题目。"
+        else:
+            title = "再听一点，就能开始训练"
+            description = "训练题只使用今日推荐或你已经标记、回听、复习过的台词。先去看一会儿内容，留下至少 3 句学习记录。"
+        return """
+        <div class="training-empty">
+          <div class="training-empty-icon">◌</div>
+          <h2>__TITLE__</h2>
+          <p>__DESCRIPTION__</p>
+          <a href="/?tab=board">去看新内容</a>
+        </div>
+        """.replace("__TITLE__", html.escape(title)).replace("__DESCRIPTION__", html.escape(description))
+
+    payload = json.dumps(items, ensure_ascii=False).replace("</", "<\\/")
+    pool_payload = json.dumps(pool_id, ensure_ascii=False)
+    template = r"""
+    <div class="training-shell">
+      <header class="training-topbar">
+        <div class="training-progress-track" aria-label="关卡进度">
+          <div class="training-progress-fill" id="training-progress-fill"></div>
+        </div>
+        <div class="training-stat hearts" title="本局红心"><span>♥</span><strong id="training-hearts">3</strong></div>
+        <div class="training-stat streak" title="连续训练"><span>🔥</span><strong id="training-streak">0</strong></div>
+        <div class="training-stat xp" title="累计经验"><span>✦</span><strong id="training-xp">0</strong></div>
+      </header>
+
+      <main class="training-stage" id="training-stage">
+        <section class="training-welcome" id="training-welcome">
+          <div class="training-orbit"><span>▶</span></div>
+          <p class="training-eyebrow">基于你听过的内容</p>
+          <h2>把“好像听懂了”<br>练成“我真的会了”</h2>
+          <p class="training-intro">每组 10 道小题 · 约 6 分钟<br>听辨原句、补全原句、重组表达</p>
+          <div class="training-preview-stats">
+            <div><strong>__COUNT__</strong><span>句可训练</span></div>
+            <div><strong>3</strong><span>种题型</span></div>
+            <div><strong>+10</strong><span>每题 XP</span></div>
+          </div>
+          <button class="training-primary" id="training-start" type="button">开始今天的训练</button>
+          <p class="training-footnote">严格按照复习列表优先级，全部来自当前季的真实台词</p>
+        </section>
+
+        <section class="training-question" id="training-question" hidden>
+          <div class="training-media-wrap">
+            <video id="training-media" playsinline preload="auto" aria-label="无字幕原片"></video>
+            <button class="training-media-loading" id="training-media-loading" type="button">正在载入原片…</button>
+            <div class="training-media-badge">原片 · 无字幕</div>
+            <button class="training-media-speed" id="training-media-speed" type="button" title="切换语速 (S)">1.0x</button>
+            <button class="training-media-context" id="training-media-context" type="button" title="切换上下文 (C)">听更多上下文</button>
+            <button class="training-media-replay" id="training-media-replay" type="button" title="重播原片 (R)">↻ 重播</button>
+          </div>
+          <div class="training-unlock-bar" id="training-unlock-bar">
+            <span class="training-unlock-status" id="training-unlock-status">60秒内盲听 3 遍后，第 4 遍自动显示英字（当前 0/3）</span>
+            <div class="training-unlock-actions">
+              <button class="training-unlock-btn" id="training-unlock-slow" type="button">0.75x 慢速听</button>
+              <button class="training-unlock-btn en" id="training-unlock-en" type="button" hidden>隐藏英文字幕</button>
+              <button class="training-unlock-btn zh" id="training-unlock-zh" type="button" hidden>隐藏中文字幕</button>
+            </div>
+          </div>
+          <div class="training-hint-box" id="training-hint-box" hidden>
+            <div class="training-hint-en" id="training-hint-en" hidden></div>
+            <div class="training-hint-zh" id="training-hint-zh" hidden></div>
+          </div>
+          <div class="training-source-row">
+            <span class="training-question-count" id="training-question-count"></span>
+            <span class="training-source" id="training-source"></span>
+          </div>
+          <p class="training-prompt" id="training-prompt"></p>
+          <div class="training-quote" id="training-quote"></div>
+          <div class="training-answer-area" id="training-answer-area"></div>
+        </section>
+
+        <section class="training-complete" id="training-complete" hidden>
+          <div class="training-complete-badge">✓</div>
+          <p class="training-eyebrow">今日训练完成</p>
+          <h2>你把听过的内容<br>又变扎实了一点</h2>
+          <div class="training-result-grid">
+            <div><strong id="training-score">0/10</strong><span>答对</span></div>
+            <div><strong id="training-earned">+0</strong><span>获得 XP</span></div>
+            <div><strong id="training-final-streak">0 天</strong><span>连续训练</span></div>
+          </div>
+          <button class="training-primary" id="training-restart" type="button">再练一组</button>
+          <a class="training-secondary-link" href="/?tab=feed">回到今日推荐</a>
+        </section>
+      </main>
+
+      <aside class="training-feedback" id="training-feedback" hidden>
+        <div class="training-feedback-copy">
+          <div class="training-feedback-icon" id="training-feedback-icon"></div>
+          <div>
+            <strong id="training-feedback-title"></strong>
+            <p id="training-feedback-detail"></p>
+          </div>
+        </div>
+        <button class="training-next" id="training-next" type="button">继续</button>
+      </aside>
+    </div>
+
+    <script>
+    (() => {
+      const items = __ITEMS__;
+      const poolId = __POOL__;
+      const groupSize = 10;
+      let total = groupSize;
+      const types = ["listen", "cloze", "order", "listen", "cloze"];
+      const $ = (id) => document.getElementById(id);
+      const shuffle = (values) => {
+        const result = [...values];
+        for (let i = result.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [result[i], result[j]] = [result[j], result[i]];
+        }
+        return result;
+      };
+      const storageKey = `english-player-training:${poolId}`;
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(storageKey) || "{}"); } catch (_) {}
+      let session = [];
+      let index = 0;
+      let correct = 0;
+      let hearts = 3;
+      let locked = false;
+      let current = null;
+      let currentType = "listen";
+      let currentMediaMode = "core";
+      const speeds = [1, 0.85, 0.75];
+      let playbackRate = speeds.includes(Number(saved.speed)) ? Number(saved.speed) : 1;
+      const prefetchedUrls = new Set();
+      let unlockState = null;
+      let orderAnswer = [];
+      const legacyCompleted = Math.ceil((saved.xp || 0) / (groupSize * 10)) * groupSize;
+      let groupOffset = Number.isFinite(saved.nextOffset) ? saved.nextOffset : legacyCompleted;
+      const sessionErrors = {};
+
+      const wordTokens = (text) => text.match(/[A-Za-z]+(?:['’][A-Za-z]+)?|[0-9]+/g) || [];
+      const comparable = (value) => value.toLowerCase().replace(/[’]/g, "'");
+      const dayKey = (date) => {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, "0");
+        const d = String(date.getDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+      };
+      const yesterdayKey = () => {
+        const d = new Date(); d.setDate(d.getDate() - 1); return dayKey(d);
+      };
+      const mediaUrlFor = (item, useContext) => {
+        const query = new URLSearchParams({
+          episode: item.episode,
+          start: useContext ? item.context_start : item.start,
+          end: useContext ? item.context_end : item.end,
+          pool: poolId
+        });
+        return `/training/media?${query.toString()}`;
+      };
+      const prefetchNextClip = () => {
+        const nextItem = session[index + 1];
+        if (!nextItem) return;
+        const url = mediaUrlFor(nextItem, false);
+        if (prefetchedUrls.has(url)) return;
+        prefetchedUrls.add(url);
+        fetch(url, { headers: { Range: "bytes=0-1023" } }).catch(() => {});
+      };
+      const applySpeed = () => {
+        const video = $("training-media");
+        if (video) video.playbackRate = playbackRate;
+        const btn = $("training-media-speed");
+        if (btn) btn.textContent = `${playbackRate.toFixed(playbackRate === 1 ? 1 : 2)}x`;
+      };
+      const UNLOCK_WINDOW_MS = 60000;
+      const resetUnlockState = () => {
+        unlockState = {
+          listenTimes: [],
+          enUnlocked: false,
+          enShown: false,
+          enShownAt: 0,
+          zhUnlocked: false,
+          zhShown: false,
+          zhText: null,
+          countedThisPass: false,
+        };
+        renderUnlockBar();
+      };
+      const pruneRecentListens = (now) => {
+        if (!unlockState) return 0;
+        unlockState.listenTimes = unlockState.listenTimes.filter(ts => (now - ts) <= UNLOCK_WINDOW_MS);
+        return unlockState.listenTimes.length;
+      };
+      const renderUnlockBar = () => {
+        if (!unlockState) return;
+        const statusEl = $("training-unlock-status");
+        const slowBtn = $("training-unlock-slow");
+        const enBtn = $("training-unlock-en");
+        const zhBtn = $("training-unlock-zh");
+        const hintBox = $("training-hint-box");
+        const hintEn = $("training-hint-en");
+        const hintZh = $("training-hint-zh");
+
+        slowBtn.hidden = unlockState.enUnlocked;
+        enBtn.hidden = !unlockState.enUnlocked;
+        zhBtn.hidden = !unlockState.zhUnlocked;
+
+        const recent = pruneRecentListens(Date.now());
+        if (!unlockState.enUnlocked) {
+          statusEl.textContent = `60秒内盲听 3 遍后，第 4 遍自动显示英字（当前 ${Math.min(recent, 3)}/3）`;
+        } else if (!unlockState.zhUnlocked) {
+          enBtn.textContent = unlockState.enShown ? "隐藏英文字幕" : "显示英文字幕";
+          statusEl.textContent = "已自动显示英文字幕 · 带着英字再重播 1 遍自动出中文";
+        } else {
+          enBtn.textContent = unlockState.enShown ? "隐藏英文字幕" : "显示英文字幕";
+          zhBtn.textContent = unlockState.zhShown ? "隐藏中文字幕" : "显示中文字幕";
+          statusEl.textContent = "已自动显示中英字幕";
+        }
+
+        hintEn.hidden = !unlockState.enShown;
+        if (unlockState.enShown && current) hintEn.textContent = current.english;
+        hintZh.hidden = !unlockState.zhShown;
+        if (unlockState.zhShown) hintZh.textContent = unlockState.zhText || "加载中…";
+        hintBox.hidden = !(unlockState.enShown || unlockState.zhShown);
+      };
+      const loadAndShowZh = async () => {
+        if (!unlockState || !current) return;
+        unlockState.enShown = true;
+        unlockState.zhShown = true;
+        renderUnlockBar();
+        if (unlockState.zhText === null) {
+          try {
+            const q = new URLSearchParams({
+              pool: poolId,
+              episode_id: current.episode_id,
+              sentence_idx: current.sentence_idx,
+            });
+            const res = await fetch(`/training/hint?${q.toString()}`);
+            const data = await res.json();
+            unlockState.zhText = data.chinese || "该句暂无中文字幕";
+          } catch (_) {
+            unlockState.zhText = "中文字幕加载失败";
+          }
+          renderUnlockBar();
+        }
+      };
+      const recordClipListenPass = (fromReplay = false) => {
+        if (!unlockState || unlockState.countedThisPass) return;
+        const now = Date.now();
+        if (fromReplay && unlockState.lastRecordAt && (now - unlockState.lastRecordAt) < 150) return;
+        unlockState.countedThisPass = true;
+        unlockState.lastRecordAt = now;
+        pruneRecentListens(now);
+        unlockState.listenTimes.push(now);
+        const recent = unlockState.listenTimes.length;
+        if (!unlockState.enUnlocked && recent >= 4) {
+          unlockState.enUnlocked = true;
+          unlockState.enShown = true;
+          unlockState.enShownAt = now;
+        } else if (unlockState.enUnlocked && unlockState.enShown && !unlockState.zhUnlocked && (fromReplay || (now - unlockState.enShownAt) >= 400)) {
+          unlockState.zhUnlocked = true;
+          loadAndShowZh();
+          return;
+        }
+        renderUnlockBar();
+      };
+      const toggleEnHint = () => {
+        if (!unlockState || !unlockState.enUnlocked) return;
+        unlockState.enShown = !unlockState.enShown;
+        if (!unlockState.enShown) unlockState.zhShown = false;
+        renderUnlockBar();
+      };
+      const toggleZhHint = async () => {
+        if (!unlockState || !unlockState.zhUnlocked || !current) return;
+        if (unlockState.zhShown) {
+          unlockState.zhShown = false;
+          renderUnlockBar();
+          return;
+        }
+        await loadAndShowZh();
+      };
+      const refreshStats = () => {
+        $("training-hearts").textContent = hearts;
+        $("training-xp").textContent = saved.xp || 0;
+        $("training-streak").textContent = saved.streak || 0;
+      };
+      refreshStats();
+
+      function begin() {
+        if (!session.length) prepareSession();
+        index = 0; correct = 0; hearts = 3; locked = false;
+        $("training-welcome").hidden = true;
+        $("training-complete").hidden = true;
+        $("training-question").hidden = false;
+        $("training-feedback").hidden = true;
+        refreshStats();
+        renderQuestion();
+      }
+
+      function renderQuestion() {
+        locked = false;
+        current = session[index];
+        const type = types[index % types.length];
+        currentType = type;
+        $("training-progress-fill").style.width = `${(index / total) * 100}%`;
+        $("training-question-count").textContent = `第 ${index + 1} 题 / ${total}`;
+        $("training-source").textContent = `复习优先级 ${current.priority_rank} · ${current.source}`;
+        $("training-feedback").hidden = true;
+        $("training-next").hidden = false;
+        $("training-answer-area").innerHTML = "";
+        currentMediaMode = "core";
+        $("training-media-context").textContent = "听更多上下文";
+        resetUnlockState();
+        playCurrentClip(false);
+        prefetchNextClip();
+        if (type === "listen") renderListening();
+        if (type === "cloze") renderCloze();
+        if (type === "order") renderOrder();
+      }
+
+      function playCurrentClip(useContext) {
+        const video = $("training-media");
+        const loading = $("training-media-loading");
+        currentMediaMode = useContext ? "context" : "core";
+        $("training-media-context").textContent = useContext ? "听核心句" : "听更多上下文";
+        video.autoplay = true;
+        loading.textContent = "正在载入原片…";
+        loading.hidden = false;
+        const mediaUrl = mediaUrlFor(current, useContext);
+        if (video.getAttribute("src") !== mediaUrl) {
+          video.pause();
+          video.src = mediaUrl;
+          video.load();
+        }
+        applySpeed();
+        const play = video.play();
+        if (play) play.catch(() => { loading.textContent = "点击画面开始播放"; });
+      }
+
+      function prepareSession() {
+        if (groupOffset >= items.length) {
+          items.sort((a, b) =>
+            (sessionErrors[b.id] || 0) - (sessionErrors[a.id] || 0)
+            || a.priority_rank - b.priority_rank
+          );
+          groupOffset = 0;
+          saved.nextOffset = 0;
+          localStorage.setItem(storageKey, JSON.stringify(saved));
+        }
+        session = items.slice(groupOffset, groupOffset + groupSize);
+        total = session.length;
+        current = session[0];
+        const query = new URLSearchParams({
+          episode: current.episode, start: current.start, end: current.end, pool: poolId
+        });
+        const video = $("training-media");
+        video.src = `/training/media?${query.toString()}`;
+        video.load();
+      }
+
+      function answerButton(label, onClick) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "training-option";
+        button.textContent = label;
+        button.addEventListener("click", () => onClick(button));
+        return button;
+      }
+
+      function renderListening() {
+        $("training-prompt").textContent = "哪一句是你刚刚听到的？";
+        $("training-quote").innerHTML = '<span class="training-listening-cue">只看画面和听声音，然后选择原句</span>';
+        const distractors = shuffle(items.filter(x => x.id !== current.id)).slice(0, 2);
+        const choices = shuffle([current, ...distractors]);
+        const grid = document.createElement("div"); grid.className = "training-options";
+        choices.forEach(choice => grid.appendChild(answerButton(choice.english, button => grade(
+          choice.id === current.id, button, current.english
+        ))));
+        $("training-answer-area").appendChild(grid);
+      }
+
+      function clozeWord(item) {
+        const words = item.english.match(/[A-Za-z]+(?:['’][A-Za-z]+)?/g) || [];
+        return [...words].sort((a, b) => b.length - a.length).find(w => w.length >= 4) || words[words.length - 1];
+      }
+
+      function renderCloze() {
+        const missing = clozeWord(current);
+        const escaped = missing.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        $("training-prompt").textContent = "补全你听过的原句";
+        $("training-quote").innerHTML = current.english.replace(new RegExp(escaped, "i"), '<span class="training-blank">&nbsp;</span>');
+        const seenWords = new Set([comparable(missing)]);
+        const others = [];
+        for (const w of items.map(clozeWord).filter(Boolean)) {
+          const key = comparable(w);
+          if (!seenWords.has(key)) {
+            seenWords.add(key);
+            others.push(w);
+          }
+        }
+        const choices = shuffle([missing, ...shuffle(others).slice(0, 3)]);
+        const grid = document.createElement("div"); grid.className = "training-options compact";
+        choices.forEach(choice => grid.appendChild(answerButton(choice, button => grade(
+          comparable(choice) === comparable(missing), button, current.english
+        ))));
+        $("training-answer-area").appendChild(grid);
+      }
+
+      function renderOrder() {
+        $("training-prompt").textContent = "按原来的顺序拼出这句台词";
+        $("training-quote").innerHTML = '<span class="training-listening-cue">只根据刚才听到的内容排序</span>';
+        const tokens = wordTokens(current.english);
+        orderAnswer = [];
+        const answerZone = document.createElement("div"); answerZone.className = "training-order-answer";
+        answerZone.setAttribute("aria-label", "你的答案");
+        const bank = document.createElement("div"); bank.className = "training-word-bank";
+        const renderTokens = () => {
+          answerZone.innerHTML = ""; bank.innerHTML = "";
+          orderAnswer.forEach((entry, answerIndex) => {
+            const button = answerButton(entry.token, () => { orderAnswer.splice(answerIndex, 1); renderTokens(); });
+            button.className = "training-word selected"; answerZone.appendChild(button);
+          });
+          shuffled.forEach((entry) => {
+            if (orderAnswer.includes(entry)) return;
+            const button = answerButton(entry.token, () => { orderAnswer.push(entry); renderTokens(); });
+            button.className = "training-word"; bank.appendChild(button);
+          });
+        };
+        const shuffled = shuffle(tokens.map((token, tokenIndex) => ({ token, tokenIndex })));
+        const check = document.createElement("button"); check.type = "button"; check.className = "training-check"; check.textContent = "检查答案";
+        check.addEventListener("click", () => {
+          if (orderAnswer.length !== tokens.length || locked) return;
+          const submitted = orderAnswer.map(entry => comparable(entry.token));
+          const expected = tokens.map(token => comparable(token));
+          grade(submitted.every((token, i) => token === expected[i]), check, current.english);
+        });
+        renderTokens();
+        $("training-answer-area").append(answerZone, bank, check);
+      }
+
+      function grade(isCorrect, selected, english) {
+        if (locked) return;
+        locked = true;
+        if (isCorrect) {
+          correct += 1;
+          saved.xp = (saved.xp || 0) + 10;
+          selected.classList.add("correct");
+          $("training-feedback").className = "training-feedback correct";
+          $("training-feedback-icon").textContent = "✓";
+          $("training-feedback-title").textContent = index > 0 && correct === index + 1 ? "连击！" : "答对了";
+          $("training-next").hidden = true;
+        } else {
+          hearts = Math.max(0, hearts - 1);
+          sessionErrors[current.id] = (sessionErrors[current.id] || 0) + 1;
+          selected.classList.add("wrong");
+          $("training-feedback").className = "training-feedback wrong";
+          $("training-feedback-icon").textContent = "×";
+          $("training-feedback-title").textContent = "差一点，记住这句";
+        }
+        localStorage.setItem(storageKey, JSON.stringify(saved));
+        const gradeBody = new URLSearchParams({
+          pool: poolId,
+          episode_id: current.episode_id,
+          sentence_idx: current.sentence_idx,
+          question_type: currentType,
+          is_correct: isCorrect ? "1" : "0"
+        });
+        fetch("/training/grade", { method: "POST", body: gradeBody }).catch(() => {});
+        refreshStats();
+        $("training-feedback-detail").textContent = english;
+        $("training-feedback").hidden = false;
+        $("training-feedback").scrollIntoView({ behavior: "smooth", block: "nearest" });
+        if (isCorrect) window.setTimeout(advanceQuestion, 700);
+      }
+
+      function advanceQuestion() {
+        index += 1;
+        index >= total ? finish() : renderQuestion();
+      }
+
+      function finish() {
+        const today = dayKey(new Date());
+        if (saved.lastDay !== today) {
+          saved.streak = saved.lastDay === yesterdayKey() ? (saved.streak || 0) + 1 : 1;
+          saved.lastDay = today;
+        }
+        saved.nextOffset = groupOffset + total;
+        localStorage.setItem(storageKey, JSON.stringify(saved));
+        $("training-progress-fill").style.width = "100%";
+        $("training-question").hidden = true;
+        $("training-feedback").hidden = true;
+        $("training-complete").hidden = false;
+        $("training-score").textContent = `${correct}/${total}`;
+        $("training-earned").textContent = `+${correct * 10}`;
+        $("training-final-streak").textContent = `${saved.streak} 天`;
+        refreshStats();
+      }
+
+      $("training-start").addEventListener("click", begin);
+      $("training-restart").addEventListener("click", () => {
+        groupOffset = Number.isFinite(saved.nextOffset) ? saved.nextOffset : groupOffset + total;
+        session = [];
+        begin();
+      });
+      $("training-next").addEventListener("click", advanceQuestion);
+      $("training-media").addEventListener("playing", () => $("training-media-loading").hidden = true);
+      $("training-media").addEventListener("waiting", () => {
+        if ($("training-media").ended) return;
+        $("training-media-loading").textContent = "正在载入原片…";
+        $("training-media-loading").hidden = false;
+      });
+      $("training-media").addEventListener("ended", () => {
+        $("training-media-loading").hidden = true;
+        recordClipListenPass();
+        if (unlockState) unlockState.countedThisPass = false;
+      });
+      $("training-media").addEventListener("play", () => {
+        const video = $("training-media");
+        if (unlockState && video.currentTime < 0.25) {
+          const now = Date.now();
+          if (!unlockState.lastRecordAt || (now - unlockState.lastRecordAt) >= 350) {
+            unlockState.countedThisPass = false;
+            if (unlockState.enUnlocked && unlockState.enShown && !unlockState.zhUnlocked) {
+              recordClipListenPass(true);
+            }
+          }
+        }
+      });
+      $("training-media").addEventListener("error", () => {
+        $("training-media-loading").textContent = "片段加载失败，可以继续答题";
+        $("training-media-loading").hidden = false;
+      });
+      $("training-media-loading").addEventListener("click", () => $("training-media").play());
+      $("training-media-speed").addEventListener("click", () => {
+        const nextIdx = (speeds.indexOf(playbackRate) + 1) % speeds.length;
+        playbackRate = speeds[nextIdx];
+        saved.speed = playbackRate;
+        localStorage.setItem(storageKey, JSON.stringify(saved));
+        applySpeed();
+      });
+      $("training-media-context").addEventListener("click", () => {
+        playCurrentClip(currentMediaMode !== "context");
+      });
+      $("training-media-replay").addEventListener("click", () => {
+        const video = $("training-media");
+        if (unlockState) unlockState.countedThisPass = false;
+        recordClipListenPass(true);
+        video.currentTime = 0;
+        applySpeed();
+        video.play();
+      });
+      $("training-unlock-slow").addEventListener("click", () => {
+        const video = $("training-media");
+        playbackRate = 0.75;
+        saved.speed = playbackRate;
+        localStorage.setItem(storageKey, JSON.stringify(saved));
+        if (unlockState) unlockState.countedThisPass = false;
+        recordClipListenPass(true);
+        video.currentTime = 0;
+        applySpeed();
+        video.play();
+      });
+      $("training-unlock-en").addEventListener("click", toggleEnHint);
+      $("training-unlock-zh").addEventListener("click", toggleZhHint);
+      document.addEventListener("keydown", (event) => {
+        if ($("training-question").hidden) return;
+        if (event.metaKey || event.ctrlKey || event.altKey) return;
+        const tag = (event.target && event.target.tagName) || "";
+        if (tag === "INPUT" || tag === "TEXTAREA") return;
+        const key = event.key.toLowerCase();
+        if (key === "r") {
+          event.preventDefault();
+          $("training-media-replay").click();
+        } else if (key === "f") {
+          event.preventDefault();
+          toggleEnHint();
+        } else if (key === "g") {
+          event.preventDefault();
+          toggleZhHint();
+        } else if (event.code === "Space") {
+          event.preventDefault();
+          const video = $("training-media");
+          if (video.paused) { applySpeed(); video.play(); } else { video.pause(); }
+        } else if (key === "c") {
+          event.preventDefault();
+          $("training-media-context").click();
+        } else if (key === "s") {
+          event.preventDefault();
+          $("training-media-speed").click();
+        } else if (event.key === "Enter") {
+          if (!$("training-feedback").hidden && !$("training-next").hidden) {
+            event.preventDefault();
+            $("training-next").click();
+          } else {
+            const checkBtn = document.querySelector("#training-answer-area .training-check");
+            if (checkBtn) { event.preventDefault(); checkBtn.click(); }
+          }
+        } else if (!locked && ["1", "2", "3", "4"].includes(event.key)) {
+          const opts = document.querySelectorAll("#training-answer-area .training-option");
+          const target = opts[Number(event.key) - 1];
+          if (target) { event.preventDefault(); target.click(); }
+        }
+      });
+      applySpeed();
+      prepareSession();
+    })();
+    </script>
+    """
+    return (
+        template.replace("__ITEMS__", payload)
+        .replace("__POOL__", pool_payload)
+        .replace("__COUNT__", str(len(items)))
+    )
+
+
+def render_board_section(stats, summary, *, subtitle_mode: str, pool_id: str = "") -> str:
+    resume_item = None
+    watched_candidates = [
+        item for item in stats
+        if item.last_watched_at or (item.last_position_sec and item.last_position_sec > 1)
+    ]
+    if watched_candidates:
+        resume_item = max(
+            watched_candidates,
+            key=lambda it: (it.last_watched_at or "", it.last_position_sec or 0.0),
+        )
+    elif stats:
+        resume_item = stats[0]
+
+    resume_html = ""
+    if resume_item is not None:
+        r_last = format_time(resume_item.last_position_sec) if resume_item.last_position_sec else "00:00"
+        r_dur = format_time(resume_item.duration_sec) if resume_item.duration_sec else "?"
+        r_label = "继续上次播放" if watched_candidates else "开始精听"
+        resume_html = f"""
+      <section class="board-settings" style="display:flex;align-items:center;justify-content:space-between;gap:14px;border:1px solid rgba(56,139,253,0.45);background:linear-gradient(90deg,rgba(56,139,253,0.16),rgba(22,27,34,0.92));padding:14px 16px;border-radius:14px;">
+        <div style="min-width:0;">
+          <div style="font-size:12px;color:#93c5fd;font-weight:600;margin-bottom:4px;">{r_label} · E{resume_item.episode_num:02d}</div>
+          <div style="font-size:16px;font-weight:700;color:#f0f6fc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{html.escape(resume_item.title)}</div>
+          <div style="font-size:12px;color:#8b949e;margin-top:3px;">上次 {r_last} / {r_dur} · {resume_item.progress_pct:.1f}%</div>
+        </div>
+        <form method="post" action="/play" style="margin:0;flex-shrink:0;">
+          <input type="hidden" name="episode" value="{resume_item.episode_num}">
+          <button type="submit" style="white-space:nowrap;padding:10px 18px;font-weight:600;">▶ {r_label}</button>
+        </form>
+      </section>"""
+
     cards = []
     for item in stats:
         progress_width = min(100, max(0, item.progress_pct))
         last = format_time(item.last_position_sec) if item.last_position_sec else "--:--"
         duration = format_time(item.duration_sec) if item.duration_sec else "?"
+        has_prep = resolve_prep_guide_path(pool_id, item.episode_num) is not None
+        prep_btn = (
+            f'<a class="prep-btn" href="/prep/{html.escape(pool_id)}/{item.episode_num}">听前预习</a>'
+            if has_prep
+            else ""
+        )
         cards.append(
             f"""
             <article class="card {item.status}">
@@ -1193,15 +1852,19 @@ def render_board_section(stats, summary, *, subtitle_mode: str) -> str:
                 <div><strong>{item.manual_mark_count}</strong><span>手动标记</span></div>
                 <div><strong>{item.sentence_count}</strong><span>总句数</span></div>
               </div>
-              <form method="post" action="/play">
-                <input type="hidden" name="episode" value="{item.episode_num}">
-                <button type="submit">播放本集</button>
-              </form>
+              <div class="card-actions">
+                {prep_btn}
+                <form method="post" action="/play">
+                  <input type="hidden" name="episode" value="{item.episode_num}">
+                  <button type="submit">播放本集</button>
+                </form>
+              </div>
             </article>
             """
         )
     return f"""
     <div class="tab-panel-inner">
+      {resume_html}
       <section class="board-settings">
         {render_subtitle_mode_control(subtitle_mode)}
       </section>
@@ -1237,18 +1900,21 @@ def render_dashboard(
         marks_view = load_marks_dashboard(conn, pool_id)
         pool_data = load_recommendation_pool(conn, pool_id)
         simple_stats = load_simple_stats(conn, pool_id)
+        training_items = load_training_items(conn, pool_id, feed=feed)
     summary = summary_stats(stats)
     feed_playing = feed_playback_running()
     subtitle_mode = load_subtitle_mode()
 
-    if active_tab not in {"feed", "phrase", "board", "marks", "progress"}:
+    if active_tab not in {"feed", "training", "phrase", "board", "marks", "progress"}:
         active_tab = "feed"
     feed_active = "active" if active_tab == "feed" else ""
+    training_active = "active" if active_tab == "training" else ""
     phrase_active = "active" if active_tab == "phrase" else ""
     board_active = "active" if active_tab == "board" else ""
     marks_active = "active" if active_tab == "marks" else ""
     progress_active = "active" if active_tab == "progress" else ""
     feed_hidden = "" if active_tab == "feed" else " hidden"
+    training_hidden = "" if active_tab == "training" else " hidden"
     phrase_hidden = "" if active_tab == "phrase" else " hidden"
     board_hidden = "" if active_tab == "board" else " hidden"
     marks_hidden = "" if active_tab == "marks" else " hidden"
@@ -1266,6 +1932,8 @@ def render_dashboard(
         refresh_href = marks_refresh
     elif active_tab == "progress":
         refresh_href = "/?tab=progress"
+    elif active_tab == "training":
+        refresh_href = "/?tab=training"
     elif active_tab == "phrase":
         refresh_href = "/?tab=phrase"
     else:
@@ -1472,6 +2140,31 @@ def render_dashboard(
       cursor: pointer;
     }}
     button:hover {{ filter: brightness(1.05); }}
+    .card-actions {{
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }}
+    .card-actions form {{ flex: 1; margin: 0; }}
+    .prep-btn {{
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(59, 130, 246, 0.14);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      color: #93c5fd;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s;
+    }}
+    .prep-btn:hover {{
+      background: rgba(59, 130, 246, 0.24);
+      border-color: rgba(96, 165, 250, 0.55);
+    }}
     .toolbar {{
       display: flex;
       justify-content: space-between;
@@ -2250,6 +2943,384 @@ def render_dashboard(
     .phrase-play {{
       margin-top: auto;
     }}
+    .training-panel {{
+      padding: 0;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(74, 222, 128, 0.10), transparent 34%),
+        #10141a;
+      border-color: #2b3538;
+    }}
+    .training-welcome[hidden], .training-question[hidden],
+    .training-complete[hidden], .training-feedback[hidden],
+    .training-media-loading[hidden] {{ display: none; }}
+    .training-shell {{ min-height: 650px; display: flex; flex-direction: column; }}
+    .training-topbar {{
+      display: grid;
+      grid-template-columns: minmax(160px, 1fr) auto auto auto;
+      align-items: center;
+      gap: 20px;
+      padding: 18px 28px;
+      border-bottom: 1px solid rgba(255,255,255,.07);
+    }}
+    .training-progress-track {{ height: 12px; background: #252c31; border-radius: 999px; overflow: hidden; }}
+    .training-progress-fill {{
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #57d978, #92ee72);
+      box-shadow: 0 0 16px rgba(87,217,120,.28);
+      transition: width .35s ease;
+    }}
+    .training-stat {{ display: flex; align-items: center; gap: 6px; font-size: 17px; }}
+    .training-stat strong {{ font-size: 14px; }}
+    .training-stat.hearts span {{ color: #ff667d; }}
+    .training-stat.streak span {{ filter: saturate(.8); }}
+    .training-stat.xp span {{ color: #77c9ff; }}
+    .training-stage {{
+      flex: 1;
+      width: min(720px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 54px 0 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }}
+    .training-welcome, .training-complete {{ width: 100%; text-align: center; }}
+    .training-orbit {{
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 92px;
+      height: 92px;
+      margin: 0 auto 26px;
+      color: #101811;
+      background: linear-gradient(145deg, #9bf07b, #50d677);
+      border: 10px solid rgba(100,222,119,.13);
+      outline: 1px solid rgba(106,229,127,.30);
+      border-radius: 50%;
+      font-size: 24px;
+      box-shadow: 0 18px 48px rgba(54,196,94,.18);
+    }}
+    .training-orbit span {{ transform: translateX(2px); }}
+    .training-eyebrow {{
+      margin: 0 0 12px;
+      color: #68df82;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }}
+    .training-welcome h2, .training-complete h2 {{
+      margin: 0;
+      font-size: clamp(30px, 5vw, 46px);
+      line-height: 1.14;
+      letter-spacing: -.035em;
+    }}
+    .training-intro {{ margin: 18px 0 26px; color: #9aa7ad; font-size: 15px; line-height: 1.7; }}
+    .training-preview-stats, .training-result-grid {{
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: min(500px, 100%);
+      margin: 0 auto 28px;
+    }}
+    .training-preview-stats div, .training-result-grid div {{
+      padding: 15px 10px;
+      background: rgba(255,255,255,.035);
+      border: 1px solid rgba(255,255,255,.07);
+      border-radius: 14px;
+    }}
+    .training-preview-stats strong, .training-result-grid strong {{ display: block; font-size: 20px; color: #f4f8f5; }}
+    .training-preview-stats span, .training-result-grid span {{ display: block; margin-top: 3px; color: #859198; font-size: 11px; }}
+    .training-primary {{
+      width: min(360px, 100%);
+      padding: 15px 24px;
+      color: #0e1b12;
+      background: linear-gradient(180deg, #86eb74, #5ad56f);
+      border: 0;
+      border-bottom: 4px solid #35a954;
+      border-radius: 14px;
+      font-size: 15px;
+      font-weight: 850;
+      letter-spacing: .02em;
+      box-shadow: 0 12px 28px rgba(57,186,88,.16);
+    }}
+    .training-primary:hover {{ background: linear-gradient(180deg, #96f486, #69df7c); }}
+    .training-primary:active {{ transform: translateY(2px); border-bottom-width: 2px; }}
+    .training-footnote {{ margin: 14px 0 0; color: #6f7a80; font-size: 11px; }}
+    .training-question {{ width: 100%; align-self: stretch; }}
+    .training-media-wrap {{
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      margin: -26px 0 24px;
+      overflow: hidden;
+      background: #050708;
+      border: 1px solid #30393d;
+      border-radius: 16px;
+      box-shadow: 0 22px 55px rgba(0,0,0,.25);
+    }}
+    .training-media-wrap video {{ width: 100%; height: 100%; display: block; object-fit: contain; background: #050708; }}
+    .training-media-loading {{
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      color: #aab5b0;
+      background: radial-gradient(circle, #161d1a, #070a09 70%);
+      border: 0;
+      font-size: 13px;
+      cursor: pointer;
+      z-index: 3;
+    }}
+    .training-media-badge {{
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      padding: 6px 9px;
+      color: #d8e4dc;
+      background: rgba(5,8,7,.75);
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .06em;
+      pointer-events: none;
+      z-index: 2;
+    }}
+    .training-media-speed {{
+      position: absolute;
+      right: 12px;
+      top: 12px;
+      width: auto;
+      padding: 6px 11px;
+      color: #eef7f0;
+      background: rgba(5,8,7,.78);
+      border: 1px solid rgba(255,255,255,.20);
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      font-size: 11px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      z-index: 4;
+    }}
+    .training-media-replay {{
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      width: auto;
+      padding: 8px 12px;
+      color: #eef7f0;
+      background: rgba(5,8,7,.78);
+      border: 1px solid rgba(255,255,255,.20);
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      font-size: 12px;
+      font-weight: 800;
+      z-index: 4;
+    }}
+    .training-media-context {{
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      width: auto;
+      padding: 8px 12px;
+      color: #eef7f0;
+      background: rgba(5,8,7,.78);
+      border: 1px solid rgba(255,255,255,.20);
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      font-size: 12px;
+      font-weight: 800;
+      z-index: 4;
+    }}
+    .training-unlock-bar {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 0 0 14px;
+      padding: 10px 14px;
+      background: rgba(255,255,255,.035);
+      border: 1px solid rgba(255,255,255,.09);
+      border-radius: 12px;
+      font-size: 12px;
+    }}
+    .training-unlock-status {{
+      color: #9bb0a2;
+      font-weight: 700;
+    }}
+    .training-unlock-actions {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }}
+    .training-unlock-btn {{
+      width: auto;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.18);
+      background: rgba(255,255,255,.07);
+      color: #eef7f0;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }}
+    .training-unlock-btn.en {{
+      border-color: rgba(89,216,116,.55);
+      background: rgba(89,216,116,.18);
+      color: #b7f7c4;
+    }}
+    .training-unlock-btn.zh {{
+      border-color: rgba(245,184,76,.60);
+      background: rgba(245,184,76,.18);
+      color: #ffe3a8;
+    }}
+    .training-hint-box {{
+      margin: 0 0 14px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: rgba(16,24,20,.9);
+      border: 1px solid rgba(89,216,116,.28);
+    }}
+    .training-hint-en {{
+      color: #f3faf5;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.5;
+    }}
+    .training-hint-zh {{
+      margin-top: 6px;
+      color: #ffe09e;
+      font-size: 14px;
+      line-height: 1.5;
+    }}
+    .training-source-row {{ display: flex; align-items: center; justify-content: space-between; gap: 16px; }}
+    .training-question-count {{ color: #68df82; font-size: 12px; font-weight: 800; letter-spacing: .08em; }}
+    .training-source {{
+      max-width: 65%;
+      overflow: hidden;
+      color: #87939a;
+      font-size: 12px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }}
+    .training-prompt {{ margin: 28px 0 12px; color: #f2f6f3; font-size: 24px; font-weight: 800; }}
+    .training-quote {{
+      min-height: 112px;
+      display: flex;
+      align-items: center;
+      margin: 0 0 28px;
+      padding: 24px 26px;
+      color: #edf5ef;
+      background: rgba(255,255,255,.035);
+      border: 1px solid rgba(255,255,255,.08);
+      border-left: 4px solid #59d874;
+      border-radius: 4px 16px 16px 4px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(22px, 4vw, 30px);
+      line-height: 1.4;
+    }}
+    .training-listening-cue {{ color: #93a19a; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 15px; }}
+    .training-blank {{ display: inline-block; width: 96px; margin: 0 4px -3px; border-bottom: 3px solid #69df80; }}
+    .training-options {{ display: grid; grid-template-columns: 1fr; gap: 11px; }}
+    .training-options.compact {{ grid-template-columns: repeat(2, 1fr); }}
+    .training-option, .training-word {{
+      color: #dfe8e2;
+      background: #191f24;
+      border: 1px solid #384249;
+      border-bottom: 3px solid #303a40;
+      border-radius: 12px;
+      text-align: left;
+      transition: background .12s, border-color .12s, transform .12s;
+    }}
+    .training-option {{ padding: 14px 16px; font-size: 14px; }}
+    .training-option:hover, .training-word:hover {{ background: #20282d; border-color: #58666d; }}
+    .training-option.correct, .training-check.correct {{ background: rgba(74,222,128,.15); border-color: #59d876; color: #8ff09f; }}
+    .training-option.wrong, .training-check.wrong {{ background: rgba(255,89,109,.14); border-color: #ff687a; color: #ff94a2; }}
+    .training-order-answer {{
+      min-height: 70px;
+      display: flex;
+      flex-wrap: wrap;
+      align-content: flex-start;
+      gap: 8px;
+      margin-bottom: 18px;
+      padding: 10px 0 16px;
+      border-bottom: 2px solid #293238;
+    }}
+    .training-word-bank {{ display: flex; flex-wrap: wrap; gap: 8px; min-height: 54px; }}
+    .training-word {{ padding: 9px 12px; font-size: 15px; }}
+    .training-word.selected {{ color: #9be9a7; border-color: #4ea961; }}
+    .training-check {{
+      width: 100%;
+      margin-top: 22px;
+      padding: 13px;
+      color: #dfe8e2;
+      background: #20282d;
+      border: 1px solid #445057;
+      border-radius: 12px;
+      font-weight: 800;
+    }}
+    .training-feedback {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 22px max(28px, calc((100% - 720px) / 2));
+      border-top: 1px solid;
+    }}
+    .training-feedback.correct {{ background: #142a1c; border-color: #2d6d3d; }}
+    .training-feedback.wrong {{ background: #30191e; border-color: #71303b; }}
+    .training-feedback-copy {{ display: flex; align-items: flex-start; gap: 14px; min-width: 0; }}
+    .training-feedback-icon {{
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      border: 2px solid currentColor;
+      border-radius: 50%;
+      font-size: 22px;
+      font-weight: 900;
+    }}
+    .training-feedback.correct .training-feedback-icon, .training-feedback.correct .training-feedback-copy strong {{ color: #79e591; }}
+    .training-feedback.wrong .training-feedback-icon, .training-feedback.wrong .training-feedback-copy strong {{ color: #ff8291; }}
+    .training-feedback-copy strong {{ font-size: 17px; }}
+    .training-feedback-copy p {{ margin: 5px 0 8px; color: #b5c0ba; font-size: 13px; line-height: 1.45; }}
+    .training-next {{
+      flex: 0 0 auto;
+      width: 150px;
+      padding: 12px 18px;
+      color: #102015;
+      background: #71df85;
+      border: 0;
+      border-bottom: 3px solid #3fa855;
+      border-radius: 11px;
+      font-weight: 850;
+    }}
+    .training-complete-badge {{
+      display: grid;
+      place-items: center;
+      width: 78px;
+      height: 78px;
+      margin: 0 auto 24px;
+      color: #102015;
+      background: #71df85;
+      border-radius: 50%;
+      font-size: 38px;
+      font-weight: 900;
+      box-shadow: 0 0 0 12px rgba(113,223,133,.10);
+    }}
+    .training-complete .training-result-grid {{ margin-top: 30px; }}
+    .training-secondary-link {{ display: block; margin-top: 17px; color: #89959b; font-size: 13px; text-decoration: none; }}
+    .training-empty {{ max-width: 520px; margin: 0 auto; padding: 100px 24px; text-align: center; }}
+    .training-empty-icon {{ color: #65dc7d; font-size: 70px; line-height: 1; }}
+    .training-empty h2 {{ margin: 18px 0 10px; font-size: 28px; }}
+    .training-empty p {{ margin: 0 auto 24px; color: var(--muted); line-height: 1.7; }}
+    .training-empty a {{ display: inline-block; padding: 12px 22px; color: #102015; background: #71df85; border-radius: 10px; font-weight: 800; text-decoration: none; }}
     @media (max-width: 800px) {{
       .summary {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
       .marks-summary {{ grid-template-columns: 1fr; }}
@@ -2264,6 +3335,15 @@ def render_dashboard(
       .subtitle-mode-form {{ width: 100%; }}
       .seg-option {{ flex: 1; }}
       .seg-option span {{ width: 100%; }}
+      .training-topbar {{ grid-template-columns: 1fr auto auto; gap: 12px; padding: 16px; }}
+      .training-stat.xp {{ display: none; }}
+      .training-stage {{ width: calc(100% - 28px); padding: 36px 0 30px; }}
+      .training-shell {{ min-height: 600px; }}
+      .training-preview-stats, .training-result-grid {{ gap: 6px; }}
+      .training-options.compact {{ grid-template-columns: 1fr; }}
+      .training-feedback {{ align-items: stretch; flex-direction: column; padding: 18px; }}
+      .training-next {{ width: 100%; }}
+      .training-media-wrap {{ margin-top: -14px; border-radius: 12px; }}
     }}
   </style>
 </head>
@@ -2287,9 +3367,10 @@ def render_dashboard(
     </div>
     <nav class="tabs">
       <a class="tab {feed_active}" href="/?tab=feed">今日推荐</a>
+      <a class="tab {board_active}" href="/?tab=board">播放看板</a>
+      <a class="tab {training_active}" href="/?tab=training">训练</a>
       <a class="tab {phrase_active}" href="/?tab=phrase">Phrase Loop</a>
       <a class="tab {progress_active}" href="/?tab=progress">学习数据</a>
-      <a class="tab {board_active}" href="/?tab=board">播放看板</a>
       <a class="tab {marks_active}" href="/?tab=marks">标记</a>
     </nav>
     <section class="tab-panel{feed_hidden}" id="tab-feed">
@@ -2305,6 +3386,9 @@ def render_dashboard(
         feed_playing=feed_playing,
       )}
     </section>
+    <section class="tab-panel training-panel{training_hidden}" id="tab-training">
+      {render_training_section(pool_id, training_items, feed=feed)}
+    </section>
     <section class="tab-panel{phrase_hidden}" id="tab-phrase">
       {render_phrase_loop_section(pool_id)}
     </section>
@@ -2312,7 +3396,7 @@ def render_dashboard(
       {render_simple_stats_section(simple_stats)}
     </section>
     <section class="tab-panel{board_hidden}" id="tab-board">
-      {render_board_section(stats, summary, subtitle_mode=subtitle_mode)}
+      {render_board_section(stats, summary, subtitle_mode=subtitle_mode, pool_id=pool_id)}
     </section>
     <section class="tab-panel{marks_hidden}" id="tab-marks">
       {render_marks_section(marks_view, active_ep=marks_ep, active_part=marks_part)}
@@ -2488,11 +3572,245 @@ def make_handler(pool_id: str):
 
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
+            params = parse_qs(parsed.query)
+            current_pool = self.current_pool_id(params)
+            if parsed.path == "/api/mobile/pools":
+                with connect() as conn:
+                    payload = build_mobile_pools_payload(conn)
+                body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if parsed.path.startswith("/api/mobile/pool/") and parsed.path.endswith("/manifest"):
+                parts = [p for p in parsed.path.split("/") if p]
+                if len(parts) != 5:
+                    self.send_error(400)
+                    return
+                req_pool_id = unquote(parts[3])
+                with connect() as conn:
+                    manifest = build_mobile_pool_manifest(conn, req_pool_id)
+                if manifest is None:
+                    self.send_error(404)
+                    return
+                body = json.dumps(manifest, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if parsed.path.startswith("/api/mobile/prep/"):
+                parts = [p for p in parsed.path.split("/") if p]
+                if len(parts) != 5:
+                    self.send_error(400)
+                    return
+                req_pool_id = unquote(parts[3])
+                try:
+                    ep_num = int(parts[4])
+                except ValueError:
+                    self.send_error(400)
+                    return
+                prep_path = resolve_prep_guide_path(req_pool_id, ep_num)
+                if prep_path is None:
+                    self.send_error(404)
+                    return
+                body = prep_path.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if parsed.path.startswith("/prep/"):
+                parts = [p for p in parsed.path.split("/") if p]
+                if len(parts) != 3:
+                    self.send_error(400)
+                    return
+                req_pool_id = unquote(parts[1])
+                try:
+                    ep_num = int(parts[2])
+                except ValueError:
+                    self.send_error(400)
+                    return
+                prep_path = resolve_prep_guide_path(req_pool_id, ep_num)
+                if prep_path is None:
+                    self.send_error(404)
+                    return
+                raw_html = prep_path.read_text(encoding="utf-8")
+                nav_bar = (
+                    '<div style="position:sticky;top:0;z-index:50;background:rgba(11,14,20,0.92);'
+                    'backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,0.08);'
+                    'padding:10px 16px;margin:0 -16px 8px;display:flex;align-items:center;'
+                    'justify-content:space-between;gap:12px;">'
+                    f'<a href="/?pool={html.escape(req_pool_id)}&tab=board" '
+                    'style="color:#cbd5e1;text-decoration:none;font-size:13px;font-weight:600;'
+                    'padding:7px 12px;border-radius:10px;background:#1d2432;border:1px solid rgba(255,255,255,0.08);">'
+                    '← 返回播放看板</a>'
+                    f'<form method="post" action="/play" style="margin:0;">'
+                    f'<input type="hidden" name="pool" value="{html.escape(req_pool_id)}">'
+                    f'<input type="hidden" name="episode" value="{ep_num}">'
+                    '<button type="submit" style="border:0;cursor:pointer;background:#3b82f6;color:#fff;'
+                    'font-size:13px;font-weight:700;padding:8px 16px;border-radius:10px;">'
+                    '▶ 准备好了，开始盲听本集</button></form></div>'
+                )
+                injected = raw_html.replace("<body>", "<body>\n" + nav_bar, 1)
+                body = injected.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if parsed.path.startswith("/api/mobile/video/"):
+                parts = [p for p in parsed.path.split("/") if p]
+                if len(parts) != 5:
+                    self.send_error(400)
+                    return
+                req_pool_id = unquote(parts[3])
+                req_filename = unquote(parts[4])
+                video_path = resolve_mobile_video_path(req_pool_id, req_filename)
+                if video_path is None:
+                    self.send_error(404)
+                    return
+                size = video_path.stat().st_size
+                range_header = self.headers.get("Range", "")
+                range_start = 0
+                range_end = size - 1
+                status = 200
+                if range_header.startswith("bytes="):
+                    try:
+                        range_spec = range_header.removeprefix("bytes=").split(",", 1)[0]
+                        start_raw, end_raw = range_spec.split("-", 1)
+                        range_start = int(start_raw) if start_raw else 0
+                        range_end = int(end_raw) if end_raw else size - 1
+                        range_end = min(range_end, size - 1)
+                        if not 0 <= range_start <= range_end:
+                            raise ValueError
+                        status = 206
+                    except ValueError:
+                        self.send_error(416)
+                        return
+                length = range_end - range_start + 1
+                self.send_response(status)
+                self.send_header("Content-Type", "video/mp4")
+                self.send_header("Content-Length", str(length))
+                self.send_header("Accept-Ranges", "bytes")
+                if status == 206:
+                    self.send_header(
+                        "Content-Range", f"bytes {range_start}-{range_end}/{size}"
+                    )
+                self.end_headers()
+                with video_path.open("rb") as file:
+                    file.seek(range_start)
+                    remaining = length
+                    while remaining > 0:
+                        chunk = file.read(min(256 * 1024, remaining))
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        remaining -= len(chunk)
+                return
+            if parsed.path == "/training/hint":
+                episode_id = params.get("episode_id", [""])[0]
+                try:
+                    sentence_idx = int(params.get("sentence_idx", ["-1"])[0])
+                except (TypeError, ValueError):
+                    self.send_error(400)
+                    return
+                if not episode_id or sentence_idx < 0:
+                    self.send_error(400)
+                    return
+                with connect() as conn:
+                    chinese = load_sentence_chinese(
+                        conn,
+                        pool_id=current_pool,
+                        episode_id=episode_id,
+                        sentence_idx=sentence_idx,
+                    )
+                body = json.dumps({"chinese": chinese}, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if parsed.path == "/training/media":
+                try:
+                    episode = int(params.get("episode", ["0"])[0])
+                    start = float(params.get("start", ["0"])[0])
+                    end = float(params.get("end", ["0"])[0])
+                except (TypeError, ValueError):
+                    self.send_error(400)
+                    return
+                if start < 0 or end <= start or end - start > 30:
+                    self.send_error(400)
+                    return
+                with connect() as conn:
+                    row = conn.execute(
+                        """
+                        SELECT video_path FROM episodes
+                        WHERE pool_id = ? AND episode_num = ?
+                        """,
+                        (current_pool, episode),
+                    ).fetchone()
+                if not row:
+                    self.send_error(404)
+                    return
+                video_path = Path(str(row["video_path"] or ""))
+                if not video_path.exists():
+                    self.send_error(404)
+                    return
+                try:
+                    media_path = ensure_training_clip(
+                        video_path,
+                        pool_id=current_pool,
+                        episode=episode,
+                        start=start,
+                        end=end,
+                    )
+                except (OSError, subprocess.SubprocessError):
+                    self.send_error(500)
+                    return
+
+                size = media_path.stat().st_size
+                range_header = self.headers.get("Range", "")
+                range_start = 0
+                range_end = size - 1
+                status = 200
+                if range_header.startswith("bytes="):
+                    try:
+                        range_spec = range_header.removeprefix("bytes=").split(",", 1)[0]
+                        start_raw, end_raw = range_spec.split("-", 1)
+                        range_start = int(start_raw) if start_raw else 0
+                        range_end = int(end_raw) if end_raw else size - 1
+                        range_end = min(range_end, size - 1)
+                        if not 0 <= range_start <= range_end:
+                            raise ValueError
+                        status = 206
+                    except ValueError:
+                        self.send_error(416)
+                        return
+                length = range_end - range_start + 1
+                self.send_response(status)
+                self.send_header("Content-Type", "video/mp4")
+                self.send_header("Content-Length", str(length))
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Cache-Control", "private, max-age=86400")
+                if status == 206:
+                    self.send_header(
+                        "Content-Range", f"bytes {range_start}-{range_end}/{size}"
+                    )
+                self.end_headers()
+                with media_path.open("rb") as file:
+                    file.seek(range_start)
+                    self.wfile.write(file.read(length))
+                return
             if parsed.path not in {"/", "/index.html"}:
                 self.send_error(404)
                 return
-            params = parse_qs(parsed.query)
-            current_pool = self.current_pool_id(params)
             tab = params.get("tab", ["feed"])[0]
             feed_msg = params.get("feed_msg", [None])[0]
             feed_view = "clips"
@@ -2540,10 +3858,86 @@ def make_handler(pool_id: str):
             parsed = urlparse(self.path)
             length = int(self.headers.get("Content-Length", "0"))
             body = self.rfile.read(length).decode("utf-8")
+            if parsed.path == "/api/mobile/sync":
+                try:
+                    payload = json.loads(body or "{}")
+                except json.JSONDecodeError:
+                    self.send_error(400)
+                    return
+                with connect() as conn:
+                    res = apply_mobile_sync(conn, payload)
+                    conn.commit()
+                resp = json.dumps(res, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(resp)))
+                self.end_headers()
+                self.wfile.write(resp)
+                return
             params = parse_qs(body)
             current_pool = self.current_pool_id(params)
 
             feed_msg: str | None = None
+            if parsed.path == "/training/grade":
+                try:
+                    episode_id = params.get("episode_id", [""])[0]
+                    sentence_idx = int(params.get("sentence_idx", ["-1"])[0])
+                    question_type = params.get("question_type", [""])[0]
+                    is_correct_raw = params.get("is_correct", [""])[0]
+                except (TypeError, ValueError):
+                    self.send_error(400)
+                    return
+                if (
+                    not episode_id
+                    or sentence_idx < 0
+                    or question_type not in {"listen", "cloze", "order"}
+                    or is_correct_raw not in {"0", "1"}
+                ):
+                    self.send_error(400)
+                    return
+                with connect() as conn:
+                    episode_exists = conn.execute(
+                        "SELECT 1 FROM episodes WHERE id = ? AND pool_id = ?",
+                        (episode_id, current_pool),
+                    ).fetchone()
+                    if not episode_exists:
+                        self.send_error(404)
+                        return
+                    record_training_attempt(
+                        conn,
+                        pool_id=current_pool,
+                        episode_id=episode_id,
+                        sentence_idx=sentence_idx,
+                        question_type=question_type,
+                        is_correct=is_correct_raw == "1",
+                    )
+                    conn.commit()
+                self.send_response(204)
+                self.end_headers()
+                return
+            if parsed.path == "/training/play":
+                try:
+                    episode = int(params.get("episode", ["0"])[0])
+                    start = float(params.get("start", ["0"])[0])
+                    end = float(params.get("end", ["0"])[0])
+                except (TypeError, ValueError):
+                    self.send_error(400)
+                    return
+                pool = load_pool(current_pool)
+                valid_episodes = {int(item["num"]) for item in pool.get("episodes", [])}
+                if episode not in valid_episodes or start < 0 or end <= start:
+                    self.send_error(400)
+                    return
+                launch_play(
+                    current_pool,
+                    episode,
+                    start=start,
+                    end=end,
+                    subtitle_mode=load_subtitle_mode(),
+                )
+                self.send_response(204)
+                self.end_headers()
+                return
             if parsed.path == "/playback/subtitle-mode":
                 save_subtitle_mode(params.get("subtitle_mode", ["english"])[0])
             elif parsed.path in {"/play", "/marks/play"}:
@@ -2609,15 +4003,15 @@ def make_handler(pool_id: str):
     return Handler
 
 
-def serve(pool_id: str, port: int, open_browser: bool) -> int:
+def serve(pool_id: str, port: int, open_browser: bool, host: str = "127.0.0.1") -> int:
     init_db()
     handler = make_handler(pool_id)
-    server = ThreadingHTTPServer(("127.0.0.1", port), handler)
-    url = f"http://127.0.0.1:{port}/"
+    server = ThreadingHTTPServer((host, port), handler)
+    url = f"http://{host}:{port}/"
     print(f"Dashboard running at {url}")
     print("Click an episode card to launch mpv.")
     if open_browser:
-        webbrowser.open(url)
+        webbrowser.open(f"http://127.0.0.1:{port}/")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -2629,9 +4023,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="English Player dashboard")
     parser.add_argument("--pool", default="bcs-s04")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--no-open", action="store_true")
     args = parser.parse_args()
-    return serve(args.pool, args.port, open_browser=not args.no_open)
+    return serve(args.pool, args.port, open_browser=not args.no_open, host=args.host)
 
 
 if __name__ == "__main__":

@@ -177,18 +177,21 @@ def list_pool(pool_id: str) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="English Player library")
-    parser.add_argument("--pool", default="bcs-s04", help="Pool id (default: bcs-s04)")
+    parser.add_argument("--pool", default=None, help="Pool id (default: bcs-s04)")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("index", help="Index pool manifest and parse subtitles")
-    sub.add_parser("list", help="Show episode list with progress")
+    p_index = sub.add_parser("index", help="Index pool manifest and parse subtitles")
+    p_index.add_argument("--pool", dest="sub_pool", default=None, help="Pool id (default: bcs-s04)")
+    p_list = sub.add_parser("list", help="Show episode list with progress")
+    p_list.add_argument("--pool", dest="sub_pool", default=None, help="Pool id (default: bcs-s04)")
 
     args = parser.parse_args()
+    pool_id = args.sub_pool or args.pool or "bcs-s04"
     if args.command == "index":
-        index_pool(args.pool)
+        index_pool(pool_id)
         return 0
     if args.command == "list":
-        return list_pool(args.pool)
+        return list_pool(pool_id)
     return 1
 
 

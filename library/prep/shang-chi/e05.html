@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>E05 听前预习 · 十环基地与文武英文演讲</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --card: #151a24;
+    --card-2: #1d2432;
+    --border: rgba(255,255,255,0.08);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --blue: #3b82f6;
+    --green: #22c55e;
+    --gold: #f59e0b;
+    --purple: #a855f7;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    line-height: 1.6;
+    padding: 0 16px 48px;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; padding-top: 16px; }
+  .hero {
+    background: linear-gradient(145deg, #18233a 0%, var(--card) 100%);
+    border: 1px solid rgba(59,130,246,0.32);
+    border-radius: 18px;
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .badge {
+    font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+    background: rgba(59,130,246,0.18); color: #93c5fd;
+  }
+  .badge.lvl { background: rgba(34,197,94,0.18); color: #86efac; }
+  .badge.blind { background: rgba(245,158,11,0.18); color: #fcd34d; }
+  h1 { margin: 0 0 4px; font-size: 22px; line-height: 1.3; }
+  .en-sub { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+  .scene-box {
+    background: rgba(0,0,0,0.22); border-radius: 12px; padding: 12px 14px;
+    font-size: 14px; color: #dbe5f1; border: 1px solid var(--border);
+  }
+  .accent-line { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .accent-line strong { color: #fde68a; font-weight: 600; }
+
+  .sec-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 22px 0 12px;
+  }
+  .sec-title { font-size: 16px; font-weight: 700; margin: 0; }
+  .toggle-all {
+    border: 1px solid var(--border); background: var(--card-2); color: #cbd5e1;
+    border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer;
+  }
+  .v-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+  .v-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 13px 14px; cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .v-card.open { border-color: rgba(59,130,246,0.45); background: #182030; }
+  .v-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .v-word { font-size: 16px; font-weight: 700; color: #f8fafc; display: inline-block; margin-right: 6px; }
+  .v-ipa { font-size: 12px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, monospace; }
+  .v-tag {
+    font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+  }
+  .tag-b2 { background: rgba(59,130,246,0.18); color: #93c5fd; }
+  .tag-c1 { background: rgba(168,85,247,0.22); color: #d8b4fe; }
+  .tag-slang { background: rgba(245,158,11,0.20); color: #fcd34d; }
+  .v-reveal { display: none; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border); }
+  .v-card.open .v-reveal { display: block; }
+  .v-card.open .v-hint { display: none; }
+  .v-hint { margin-top: 6px; font-size: 12px; color: #64748b; }
+  .v-zh { font-size: 14px; font-weight: 600; color: #ffe49c; margin-bottom: 3px; }
+  .v-note { font-size: 12.5px; color: #cbd5e1; }
+
+  .trap-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .trap-item {
+    background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 12px 14px;
+  }
+  .trap-phrase { font-size: 14.5px; font-weight: 700; color: #93c5fd; margin-bottom: 3px; }
+  .trap-tip { font-size: 13px; color: #cbd5e1; }
+
+  .q-list { display: grid; gap: 10px; }
+  details.q-item {
+    background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 12px 14px;
+  }
+  details.q-item summary {
+    cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text); list-style: none;
+  }
+  details.q-item summary::-webkit-details-marker { display: none; }
+  .q-num {
+    display: inline-block; font-size: 11px; font-weight: 700; color: #86efac;
+    background: rgba(34,197,94,0.16); padding: 2px 7px; border-radius: 999px; margin-right: 6px;
+  }
+  .q-ans {
+    margin: 10px 0 0; padding-top: 9px; border-top: 1px solid var(--border);
+    font-size: 13.5px; color: #fde68a;
+  }
+  .footer-tip {
+    margin-top: 22px; text-align: center; font-size: 12.5px; color: var(--muted);
+    padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.03);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="hero">
+    <div class="badges">
+      <span class="badge">E05 · 4m16s · 57 句</span>
+      <span class="badge lvl">CEFR B2 → C1 预习</span>
+      <span class="badge blind">无台词剧透 · 保护盲听</span>
+    </div>
+    <h1>十环基地与文武英文演讲</h1>
+    <p class="en-sub">Ten Rings Compound &amp; Wenwu Speech</p>
+    <div class="scene-box">三人被带回十环帮总部。凯蒂和夏灵在房间聊起夏灵 16 岁离家创业的往事；随后父亲文武在书房面对尚气和凯蒂，发表了全片最经典的英文独白——讽刺美国恐怖分子偷用“十环”名号、胡乱起名“满大人（橘子/鸡肉菜）”，并深情道出自己遇到母亲后的改变。</div>
+    <div class="accent-line"><strong>口音与语速雷达：</strong>梁朝伟极具磁性的慢速沉稳英文（发音清晰、用词考究，极佳精听素材！）</div>
+  </section>
+
+  <div class="sec-head">
+    <h2 class="sec-title">核心生词与地道表达（10 个）</h2>
+    <button class="toggle-all" id="toggle-all-btn" type="button" onclick="toggleAll()">全部展开</button>
+  </div>
+  <div class="v-grid">
+    
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">on a whole &#x27;nother level</span>
+              <span class="v-ipa">口语</span>
+            </div>
+            <span class="v-tag tag-slang">俚语</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">完全不在一个量级上</div>
+            <div class="v-note">a whole other level 的美式口语变形，形容文武气场太吓人。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">remind someone of</span>
+              <span class="v-ipa">/rɪˈmaɪnd/</span>
+            </div>
+            <span class="v-tag tag-b2">B1+</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">让某人想起……</div>
+            <div class="v-note">文武不敢看夏灵，因为她长得太像去世的母亲。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">empire</span>
+              <span class="v-ipa">/ˈempaɪər/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">帝国、商业版图</div>
+            <div class="v-note">夏灵金句：爸爸不让我进他的帝国，我就自己建一个。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">sacred</span>
+              <span class="v-ipa">/ˈseɪkrɪd/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">神圣的、庄严的</div>
+            <div class="v-note">文武问凯蒂中文名（瑞文），说 Names are sacred（名字是神圣的）。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">boogeyman</span>
+              <span class="v-ipa">/ˈbʊɡimæn/</span>
+            </div>
+            <span class="v-tag tag-c1">C1</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">吓唬人的假想敌/恶魔</div>
+            <div class="v-note">原指用来吓小孩的妖怪，引申为政客制造的替罪羊恶魔。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">bring ... to its knees</span>
+              <span class="v-ipa">短语</span>
+            </div>
+            <span class="v-tag tag-c1">C1</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">使……屈服、彻底击垮</div>
+            <div class="v-note">bring your country to its knees（让你们国家屈膝投降）。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">appropriate (v.)</span>
+              <span class="v-ipa">/əˈprəʊprieɪt/</span>
+            </div>
+            <span class="v-tag tag-c1">C1</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">挪用、盗用（名词/文化）</div>
+            <div class="v-note">注意！作动词时结尾读 /-eɪt/，不是形容词“合适的”，意为“盗用十环名号”。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">figurehead</span>
+              <span class="v-ipa">/ˈfɪɡərhed/</span>
+            </div>
+            <span class="v-tag tag-c1">C1</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">傀儡首领、名义上的头目</div>
+            <div class="v-note">指《钢铁侠3》里被推出来当幌子的假满大人。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">The Mandarin</span>
+              <span class="v-ipa">/ˈmændərɪn/</span>
+            </div>
+            <span class="v-tag tag-slang">文化梗</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">满大人 / 橘子 / 糖醋鸡菜名</div>
+            <div class="v-note">文武冷幽默一词三关：美国人竟然被一颗橘子（mandarin orange）吓坏了。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">worth growing old for</span>
+              <span class="v-ipa">短语</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">值得为之携手变老的人/事</div>
+            <div class="v-note">全片最动人的英文金句之一。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+  </div>
+
+  <div class="sec-head">
+    <h2 class="sec-title">连读与快语速陷阱预警</h2>
+  </div>
+  <ul class="trap-list">
+    
+        <li class="trap-item">
+          <div class="trap-phrase">appropriate (v.) vs appropriate (adj.)</div>
+          <div class="trap-tip">听力重音不变，但动词尾音是清脆的 /-eɪt/，结合上下文指“盗用”</div>
+        </li>
+        <li class="trap-item">
+          <div class="trap-phrase">He always treat you like that?</div>
+          <div class="trap-tip">口语省略助动词 Did，开头直接主语提问</div>
+        </li>
+        <li class="trap-item">
+          <div class="trap-phrase">I&#x27;ve had many names throughout my life</div>
+          <div class="trap-tip">throughout /θruːˈaʊt/ 连读流畅，文武语速慢非常适合跟读模仿</div>
+        </li>
+  </ul>
+
+  <div class="sec-head">
+    <h2 class="sec-title">盲听前 3 个抓大意问题（听完再点开核对）</h2>
+  </div>
+  <div class="q-list">
+    
+        <details class="q-item">
+          <summary><span class="q-num">Q1</span> 夏灵当年为什么不能跟男孩们一起练武，她是怎么变强的？</summary>
+          <p class="q-ans">父亲不许女孩进练武场，她就偷偷观察所有人的招式，靠自学练得比他们还强。</p>
+        </details>
+        <details class="q-item">
+          <summary><span class="q-num">Q2</span> 文武为什么嘲笑“满大人（The Mandarin）”这个外号？</summary>
+          <p class="q-ans">他说那是美国恐怖分子盗用十环帮名号后随便编的，听起来像一道鸡肉菜，结果美国人居然被一颗橘子吓坏了。</p>
+        </details>
+        <details class="q-item">
+          <summary><span class="q-num">Q3</span> 文武说谁是世上唯一叫他真名 “Wenwu” 的人？</summary>
+          <p class="q-ans">只有尚气和夏灵的母亲（映丽）。</p>
+        </details>
+  </div>
+
+  <div class="footer-tip">
+    听前扫一遍生词与连读陷阱即可开刷，不用背诵；遇到没听清的句子，盲听 3 遍后第 4 遍自动出英文、第 5 遍出中文。
+  </div>
+</div>
+<script>
+  let allOpen = false;
+  function toggleCard(el) {
+    el.classList.toggle('open');
+  }
+  function toggleAll() {
+    allOpen = !allOpen;
+    document.querySelectorAll('.v-card').forEach(c => c.classList.toggle('open', allOpen));
+    document.getElementById('toggle-all-btn').textContent = allOpen ? '全部收起自测' : '全部展开';
+  }
+</script>
+</body>
+</html>

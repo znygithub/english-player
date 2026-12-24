@@ -29,11 +29,11 @@ class FeedSessionActionTests(unittest.TestCase):
             path.write_text('{"type":"next_clip","time_pos":1.0}\n', encoding="utf-8")
             self.assertEqual(peek_feed_action(path), "next_clip")
 
-    def test_read_empty_is_end(self) -> None:
+    def test_read_empty_is_closed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "events.jsonl"
             path.write_text("", encoding="utf-8")
-            self.assertEqual(read_feed_action(path), "end")
+            self.assertEqual(read_feed_action(path), "closed")
 
 
 if __name__ == "__main__":

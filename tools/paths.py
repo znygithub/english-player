@@ -9,6 +9,7 @@ DB_PATH = DATA_DIR / "db.sqlite"
 SESSIONS_DIR = DATA_DIR / "sessions"
 FEEDS_DIR = DATA_DIR / "feeds"
 LOGS_DIR = DATA_DIR / "logs"
+TRAINING_CLIPS_DIR = DATA_DIR / "training-clips"
 EXPORTS_DIR = PROJECT_ROOT / "exports"
 
 
@@ -17,3 +18,4 @@ def ensure_data_dirs() -> None:
     SESSIONS_DIR.mkdir(parents=True, exist_ok=True)
     FEEDS_DIR.mkdir(parents=True, exist_ok=True)
     LOGS_DIR.mkdir(parents=True, exist_ok=True)
+    TRAINING_CLIPS_DIR.mkdir(parents=True, exist_ok=True)

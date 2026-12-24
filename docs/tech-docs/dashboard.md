@@ -23,6 +23,9 @@ python tools/dashboard.py [--pool bcs-s04] [--port 8765] [--no-open]
 | `POST /feed/play-all` | 兼容路由；顶部主 CTA 调 `start_or_continue_feed()` → `play_feed.py` |
 | `POST /feed/daily-goal` | 写每日目标并重排今日队列 |
 | `POST /feed/play` | 内部/调试路由；看板不展示逐条播放入口 |
+| `POST /training/play` | 校验当前季、集号和时间范围后启动原片片段，返回 `204` 保持答题页状态 |
+| `POST /training/grade` | 校验当前季、句子和题型后写入 `training_attempts`，返回 `204` |
+| `GET /training/media` | 校验当前季、集号和不超过 30 秒的时间范围，生成或读取无字幕 MP4 缓存，支持 HTTP Range |
 
 POST 统一 `303` → `/?tab=feed` 或 `/?tab=board`（播放类操作回 feed Tab，整集播放回 board Tab）。子进程用 `subprocess.Popen(..., start_new_session=True)` detached。无 AJAX / toast。
 
@@ -31,11 +34,14 @@ POST 统一 `303` → `/?tab=feed` 或 `/?tab=board`（播放类操作回 feed T
 - **Tab 导航**：`今日推荐`（`?tab=feed`）、`Phrase Loop`、`学习数据`、`播放看板`（`?tab=board`）、`标记`
 - `render_feed_section()`：只渲染今日复习卡 + 单主按钮；不渲染逐条推荐卡片
 - `render_board_section()`：汇总 4 格 + 剧集卡片，仅 board Tab 内容
+- `render_training_section()`：服务端注入当前季候选台词，浏览器完成每组最多 10 题的交互、即时反馈与本地习惯数据；未练台词耗尽前不循环
 
 ## 渲染
 
 - `render_dashboard()`：`load_pool` → `load_current_feed()`（只读）→ `episode_stats()` / `summary_stats()` → 内联 HTML/CSS
 - `render_feed_section()`：`compute_today_progress()` + `compute_pool_stats()`；启动状态 `feed_msg` 显示在今日复习卡内
+- `training.load_training_items()`：以今日推荐为第一层，再综合 `scheduler.sentence_weight()`、标记次数和训练错题次数排序；从字幕补齐核心句与前后上下文时间，移除展示标点且不向页面发送中文翻译
+- `training_media.ensure_training_clip()`：用 H.264/AAC 生成 540p 浏览器片段，`-sn` 排除字幕流，缓存后复用
 - 时间格式化：`library.format_time`；状态文案：`library.status_label`
 
 ## 数据读取与指标映射
@@ -52,6 +58,7 @@ POST 统一 `303` → `/?tab=feed` 或 `/?tab=board`（播放类操作回 feed T
 | `episodes` | 卡片进度、时长、句数 |
 | `watch_events` | 聚合回看 / 涉及句数 / manual_mark |
 | `feeds` / `feed_clips` | 今日复习进度与内部队列（写入在 `daily_feed.py` / `recommender.py`） |
+| `training_attempts` | 每次训练的句子、题型、对错与时间，用于后续训练重排 |
 
 **PM 指标 → SQL 口径：**
 

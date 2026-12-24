@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>E10 听前预习 · 悼念、旧金山尾声与漫威双彩蛋</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --card: #151a24;
+    --card-2: #1d2432;
+    --border: rgba(255,255,255,0.08);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --blue: #3b82f6;
+    --green: #22c55e;
+    --gold: #f59e0b;
+    --purple: #a855f7;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    line-height: 1.6;
+    padding: 0 16px 48px;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; padding-top: 16px; }
+  .hero {
+    background: linear-gradient(145deg, #18233a 0%, var(--card) 100%);
+    border: 1px solid rgba(59,130,246,0.32);
+    border-radius: 18px;
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .badge {
+    font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+    background: rgba(59,130,246,0.18); color: #93c5fd;
+  }
+  .badge.lvl { background: rgba(34,197,94,0.18); color: #86efac; }
+  .badge.blind { background: rgba(245,158,11,0.18); color: #fcd34d; }
+  h1 { margin: 0 0 4px; font-size: 22px; line-height: 1.3; }
+  .en-sub { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+  .scene-box {
+    background: rgba(0,0,0,0.22); border-radius: 12px; padding: 12px 14px;
+    font-size: 14px; color: #dbe5f1; border: 1px solid var(--border);
+  }
+  .accent-line { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .accent-line strong { color: #fde68a; font-weight: 600; }
+
+  .sec-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 22px 0 12px;
+  }
+  .sec-title { font-size: 16px; font-weight: 700; margin: 0; }
+  .toggle-all {
+    border: 1px solid var(--border); background: var(--card-2); color: #cbd5e1;
+    border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer;
+  }
+  .v-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+  .v-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 13px 14px; cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .v-card.open { border-color: rgba(59,130,246,0.45); background: #182030; }
+  .v-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .v-word { font-size: 16px; font-weight: 700; color: #f8fafc; display: inline-block; margin-right: 6px; }
+  .v-ipa { font-size: 12px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, monospace; }
+  .v-tag {
+    font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+  }
+  .tag-b2 { background: rgba(59,130,246,0.18); color: #93c5fd; }
+  .tag-c1 { background: rgba(168,85,247,0.22); color: #d8b4fe; }
+  .tag-slang { background: rgba(245,158,11,0.20); color: #fcd34d; }
+  .v-reveal { display: none; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border); }
+  .v-card.open .v-reveal { display: block; }
+  .v-card.open .v-hint { display: none; }
+  .v-hint { margin-top: 6px; font-size: 12px; color: #64748b; }
+  .v-zh { font-size: 14px; font-weight: 600; color: #ffe49c; margin-bottom: 3px; }
+  .v-note { font-size: 12.5px; color: #cbd5e1; }
+
+  .trap-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .trap-item {
+    background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 12px 14px;
+  }
+  .trap-phrase { font-size: 14.5px; font-weight: 700; color: #93c5fd; margin-bottom: 3px; }
+  .trap-tip { font-size: 13px; color: #cbd5e1; }
+
+  .q-list { display: grid; gap: 10px; }
+  details.q-item {
+    background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 12px 14px;
+  }
+  details.q-item summary {
+    cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text); list-style: none;
+  }
+  details.q-item summary::-webkit-details-marker { display: none; }
+  .q-num {
+    display: inline-block; font-size: 11px; font-weight: 700; color: #86efac;
+    background: rgba(34,197,94,0.16); padding: 2px 7px; border-radius: 999px; margin-right: 6px;
+  }
+  .q-ans {
+    margin: 10px 0 0; padding-top: 9px; border-top: 1px solid var(--border);
+    font-size: 13.5px; color: #fde68a;
+  }
+  .footer-tip {
+    margin-top: 22px; text-align: center; font-size: 12.5px; color: var(--muted);
+    padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.03);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="hero">
+    <div class="badges">
+      <span class="badge">E10 · 5m36s · 86 句</span>
+      <span class="badge lvl">CEFR B2 → C1 预习</span>
+      <span class="badge blind">无台词剧透 · 保护盲听</span>
+    </div>
+    <h1>悼念、旧金山尾声与漫威双彩蛋</h1>
+    <p class="en-sub">Memorial, Epilogue &amp; Avengers Credits</p>
+    <div class="scene-box">大战落幕，大罗村放河灯悼念逝者。回到旧金山餐厅，凯蒂和尚气绘声绘色向老同学吹嘘打巨龙救世界，对方完全以为两人在编段子嘲讽她；话音未落，至尊法师“王”开传送门把两人直接带走！彩蛋中，布鲁斯·班纳与惊奇队长分析十环竟是古老的宇宙信标；片尾彩蛋揭示夏灵没有解散十环帮，而是亲自坐上了首领宝座。</div>
+    <div class="accent-line"><strong>口音与语速雷达：</strong>庄重演讲 + 餐厅机关枪式美式逗趣聊天 + 复仇者科幻术语（王/班纳/惊奇队长）</div>
+  </section>
+
+  <div class="sec-head">
+    <h2 class="sec-title">核心生词与地道表达（12 个）</h2>
+    <button class="toggle-all" id="toggle-all-btn" type="button" onclick="toggleAll()">全部展开</button>
+  </div>
+  <div class="v-grid">
+    
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">honour / ancestors</span>
+              <span class="v-ipa">/ˈænsestərz/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">缅怀致敬 / 先祖</div>
+            <div class="v-note">悼念演讲词，庄重清晰，极易听懂。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">mooch</span>
+              <span class="v-ipa">/muːtʃ/</span>
+            </div>
+            <span class="v-tag tag-slang">俚语</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">蹭吃蹭喝的寄生虫/白嫖怪</div>
+            <div class="v-note">凯蒂脑海里回响妈妈骂自己 you little mooch，笑果满分！</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">let her fly / hit it dead on</span>
+              <span class="v-ipa">短语</span>
+            </div>
+            <span class="v-tag tag-b2">B2+</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">放箭射出 / 正中靶心</div>
+            <div class="v-note">dead on = 丝毫不差、正中目标。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">mock</span>
+              <span class="v-ipa">/mɒk/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">嘲笑、拿……开涮</div>
+            <div class="v-note">老同学以为他俩编故事报复自己上次说教：Are you done mocking me?</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">shut down operations</span>
+              <span class="v-ipa">短语</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">关停业务/解散组织</div>
+            <div class="v-note">尚气以为妹妹回去是为了关停爸爸的帮派（片尾彩蛋反转！）。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">get someone back for</span>
+              <span class="v-ipa">短语</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">报复某人、扳回一城</div>
+            <div class="v-note">trying to get me back for what I said last time。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">this whole bit</span>
+              <span class="v-ipa">/bɪt/</span>
+            </div>
+            <span class="v-tag tag-slang">俚语</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">这一整套段子/演的戏</div>
+            <div class="v-note">喜剧/美式口语里 bit 指“演的一出戏/搞笑段子”。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">Venmo (v.)</span>
+              <span class="v-ipa">/ˈvenmoʊ/</span>
+            </div>
+            <span class="v-tag tag-slang">文化梗</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">用 Venmo 给某人转账</div>
+            <div class="v-note">美国版支付宝，直接当动词用：I&#x27;ll Venmo you（待会我转账给你）。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">artefacts / codex</span>
+              <span class="v-ipa">/ˈɑːrtɪfækts/ /ˈkəʊdeks/</span>
+            </div>
+            <span class="v-tag tag-c1">C1</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">古器物 / 古典法典手抄本</div>
+            <div class="v-note">王和班纳研究十环起源时的神秘学词汇。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">thermoluminescence</span>
+              <span class="v-ipa">/ˌθɜːrməʊluːmɪˈnesəns/</span>
+            </div>
+            <span class="v-tag tag-c1">C2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">热释光测年法</div>
+            <div class="v-note">班纳的硬核物理台词，听前扫一眼就不怕被这一个长词吓懵！</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">beacon</span>
+              <span class="v-ipa">/ˈbiːkən/</span>
+            </div>
+            <span class="v-tag tag-b2">B2+</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">信标、信号灯塔</div>
+            <div class="v-note">十环正在向宇宙深处发送某种神秘信号。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">a lot to take in / trajectory</span>
+              <span class="v-ipa">/trəˈdʒektəri/</span>
+            </div>
+            <span class="v-tag tag-c1">C1</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">信息量很大需要消化 / 人生轨迹</div>
+            <div class="v-note">王告诫两人：从今以后你们的人生轨迹将彻底改变，没有回头路了。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+  </div>
+
+  <div class="sec-head">
+    <h2 class="sec-title">连读与快语速陷阱预警</h2>
+  </div>
+  <ul class="trap-list">
+    
+        <li class="trap-item">
+          <div class="trap-phrase">I&#x27;d only learned how to shoot a bow, like, a day earlier</div>
+          <div class="trap-tip">凯蒂连珠炮式讲故事，注意抓主干 learned to shoot a bow + battlefield</div>
+        </li>
+        <li class="trap-item">
+          <div class="trap-phrase">Kamehameha fireball</div>
+          <div class="trap-tip">龙珠梗：龟派气功火球！听出二次元彩蛋会心一笑</div>
+        </li>
+        <li class="trap-item">
+          <div class="trap-phrase">Welcome to the circus</div>
+          <div class="trap-tip">班纳调侃“欢迎加入复仇者这个疯狂马戏团”</div>
+        </li>
+  </ul>
+
+  <div class="sec-head">
+    <h2 class="sec-title">盲听前 3 个抓大意问题（听完再点开核对）</h2>
+  </div>
+  <div class="q-list">
+    
+        <details class="q-item">
+          <summary><span class="q-num">Q1</span> 在旧金山餐厅，老同学为什么完全不信凯蒂和尚气救了世界？</summary>
+          <p class="q-ans">因为两周前他俩还在酒店赚小费泊车，她以为这是两人故意编段子回怼她上次的说教。</p>
+        </details>
+        <details class="q-item">
+          <summary><span class="q-num">Q2</span> 布鲁斯·班纳和惊奇队长检查十环后，发现了哪两个惊人事实？</summary>
+          <p class="q-ans">十环既不是振金也不是齐塔瑞科技，年代远超一千年，而且此刻正像“信标（beacon）”一样向外发送信号。</p>
+        </details>
+        <details class="q-item">
+          <summary><span class="q-num">Q3</span> 片尾第二个彩蛋发生了什么反转？</summary>
+          <p class="q-ans">夏灵并没有像尚气以为的那样解散十环帮，而是自己接管并重整了整个组织。</p>
+        </details>
+  </div>
+
+  <div class="footer-tip">
+    听前扫一遍生词与连读陷阱即可开刷，不用背诵；遇到没听清的句子，盲听 3 遍后第 4 遍自动出英文、第 5 遍出中文。
+  </div>
+</div>
+<script>
+  let allOpen = false;
+  function toggleCard(el) {
+    el.classList.toggle('open');
+  }
+  function toggleAll() {
+    allOpen = !allOpen;
+    document.querySelectorAll('.v-card').forEach(c => c.classList.toggle('open', allOpen));
+    document.getElementById('toggle-all-btn').textContent = allOpen ? '全部收起自测' : '全部展开';
+  }
+</script>
+</body>
+</html>

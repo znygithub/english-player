@@ -35,10 +35,28 @@ local FEED_PROGRESS_OSD_SEC = 3.0
 
 local transition_overlay = mp.create_osd_overlay("ass-events")
 transition_overlay.z = 300
+local unlock_overlay = mp.create_osd_overlay("ass-events")
+unlock_overlay.z = 280
 local phrase_overlay = mp.create_osd_overlay("ass-events")
 phrase_overlay.z = 260
 local phrase_data = nil
 local phrase_intro_active = false
+
+local UNLOCK_REQUIRED_RECENT = 4
+local UNLOCK_WINDOW_SEC = 60.0
+local UNLOCK_DEBOUNCE_SEC = 0.5
+local UNLOCK_REPLAY_DEBOUNCE_SEC = 0.15
+local SLOW_REPLAY_SPEED = 0.75
+local unlock_states = {}
+local active_unlock_idx = nil
+local pending_seek_target_idx = nil
+local pending_seek_until = 0
+local locked_sentence_idx = nil
+local last_lock_loop_at = 0
+local slow_replay_end_sec = nil
+local unlock_btn_en = nil
+local unlock_btn_zh = nil
+local get_unlock_state, record_recent_listen, render_unlock_overlay
 
 local BLOCK_MIN_PCT = 0.03
 local BLOCK_DEFAULT_W_PCT = 0.5
@@ -219,6 +237,16 @@ end
 
 local function load_sentence_segments(path)
   sentence_segments = {}
+  unlock_states = {}
+  active_unlock_idx = nil
+  pending_seek_target_idx = nil
+  pending_seek_until = 0
+  locked_sentence_idx = nil
+  last_lock_loop_at = 0
+  slow_replay_end_sec = nil
+  unlock_btn_en = nil
+  unlock_btn_zh = nil
+  unlock_overlay:remove()
   if not path or path == "" then
     return
   end
@@ -236,23 +264,58 @@ local function load_sentence_segments(path)
   end
   for _, item in ipairs(data.sentences) do
     if type(item) == "table" and type(item.start) == "number" and type(item["end"]) == "number" then
-      sentence_segments[#sentence_segments + 1] = { start = item.start, ["end"] = item["end"] }
+      sentence_segments[#sentence_segments + 1] = {
+        start = item.start,
+        ["end"] = item["end"],
+        text_en = type(item.text_en) == "string" and item.text_en or "",
+        text_zh = type(item.text_zh) == "string" and item.text_zh or "",
+      }
     end
   end
 end
 
 local function sentence_context(pos)
+  local inside_idx = nil
   local previous_idx = nil
   for idx, segment in ipairs(sentence_segments) do
-    if pos < segment.start - 0.05 then
-      return nil, previous_idx
+    if pos >= segment.start and pos <= segment["end"] then
+      inside_idx = idx
+      previous_idx = idx > 1 and (idx - 1) or nil
+    elseif pos > segment["end"] then
+      previous_idx = idx
+    elseif pos < segment.start then
+      if not inside_idx and (segment.start - pos) <= 0.05 then
+        inside_idx = idx
+        previous_idx = idx > 1 and (idx - 1) or nil
+      end
+      break
     end
-    if pos <= segment["end"] + 0.05 then
-      return idx, previous_idx
-    end
-    previous_idx = idx
   end
-  return nil, previous_idx
+  return inside_idx, previous_idx
+end
+
+local function segment_seek_pos(idx)
+  local segment = sentence_segments[idx]
+  if not segment then
+    return 0
+  end
+  local prev = idx > 1 and sentence_segments[idx - 1] or nil
+  if not prev or (segment.start - prev["end"]) >= 0.12 then
+    return math.max(0, segment.start - 0.03)
+  end
+  return segment.start
+end
+
+local function effective_sentence_context()
+  if pending_seek_target_idx and mp.get_time() < pending_seek_until and sentence_segments[pending_seek_target_idx] then
+    local idx = pending_seek_target_idx
+    return idx, (idx > 1 and (idx - 1) or nil)
+  end
+  local pos = mp.get_property_number("time-pos")
+  if not pos then
+    return nil, nil
+  end
+  return sentence_context(pos)
 end
 
 local function seek_segment_start(idx, message)
@@ -260,9 +323,45 @@ local function seek_segment_start(idx, message)
   if not segment then
     return false
   end
-  mp.commandv("seek", segment.start, "absolute+exact")
+  local is_same_replay = (message == "Replay sentence")
+  local is_prev_jump = (message == "Previous sentence")
+  if locked_sentence_idx and locked_sentence_idx ~= idx then
+    locked_sentence_idx = idx
+    last_lock_loop_at = mp.get_time()
+  end
+  if active_unlock_idx and active_unlock_idx ~= idx and unlock_states[active_unlock_idx] then
+    unlock_states[active_unlock_idx].en_visible = false
+    unlock_states[active_unlock_idx].zh_visible = false
+  end
+  local st = get_unlock_state(idx)
+  if st then
+    st.counted_this_pass = false
+  end
+  active_unlock_idx = idx
+  pending_seek_target_idx = idx
+  pending_seek_until = mp.get_time() + 0.35
+
+  local unlocked_toast = false
+  if is_same_replay or (is_prev_jump and st and st.en_unlocked and not st.zh_unlocked and not st.en_manually_hidden) then
+    -- Count explicit replay (or jumping right back to an EN-unlocked sentence) immediately so
+    -- the 4th listen shows English and the 5th listen shows Chinese from the very first millisecond.
+    local recorded, changed = record_recent_listen(idx, true)
+    if st then
+      st.counted_this_pass = recorded
+    end
+    unlocked_toast = changed
+  else
+    render_unlock_overlay()
+  end
+  mp.commandv("seek", segment_seek_pos(idx), "absolute+exact")
   mp.set_property_bool("pause", false)
-  log(message)
+  if not unlocked_toast then
+    if locked_sentence_idx and not is_same_replay then
+      log(message .. " · 单句循环")
+    else
+      log(message)
+    end
+  end
   return true
 end
 
@@ -270,11 +369,10 @@ local function seek_segment_current()
   if #sentence_segments == 0 then
     return false
   end
-  local pos = mp.get_property_number("time-pos")
-  if not pos then
+  local inside_idx, previous_idx = effective_sentence_context()
+  if not inside_idx and not previous_idx and not mp.get_property_number("time-pos") then
     return false
   end
-  local inside_idx, previous_idx = sentence_context(pos)
   local target_idx = inside_idx or previous_idx or 1
   return seek_segment_start(target_idx, "Replay sentence")
 end
@@ -283,11 +381,10 @@ local function seek_segment_previous()
   if #sentence_segments == 0 then
     return false
   end
-  local pos = mp.get_property_number("time-pos")
-  if not pos then
+  local inside_idx, previous_idx = effective_sentence_context()
+  if not inside_idx and not previous_idx and not mp.get_property_number("time-pos") then
     return false
   end
-  local inside_idx, previous_idx = sentence_context(pos)
   local target_idx = nil
   if inside_idx then
     target_idx = inside_idx - 1
@@ -305,11 +402,10 @@ local function seek_segment_next()
   if #sentence_segments == 0 then
     return false
   end
-  local pos = mp.get_property_number("time-pos")
-  if not pos then
+  local inside_idx, previous_idx = effective_sentence_context()
+  if not inside_idx and not previous_idx and not mp.get_property_number("time-pos") then
     return false
   end
-  local inside_idx, previous_idx = sentence_context(pos)
   local target_idx = nil
   if inside_idx then
     target_idx = inside_idx + 1
@@ -758,7 +854,7 @@ end
 
 local function ass_text(x, y, text, size, color_bgr, align)
   return string.format(
-    "{\\an%d\\pos(%d,%d)\\fs%d\\1c&H%s&\\bord0\\shad0}%s",
+    "{\\an%d\\pos(%d,%d)\\fnHiragino Sans GB\\fs%d\\1c&H%s&\\bord0\\shad0}%s",
     align or 7,
     x,
     y,
@@ -897,11 +993,430 @@ local function schedule_block_overlay_update(delay)
   end)
 end
 
-local function on_block_slider_mouse(event)
-  if not block_edit_mode then
+get_unlock_state = function(idx)
+  if not idx then
+    return nil
+  end
+  local st = unlock_states[idx]
+  if not st then
+    st = {
+      listen_times = {},       -- timestamps (mp.get_time) within rolling 60s window
+      last_record_at = -999,
+      en_unlocked = false,
+      en_visible = false,
+      en_manually_hidden = false,
+      en_shown_at = nil,
+      zh_unlocked = false,
+      zh_visible = false,
+      counted_this_pass = false,
+    }
+    unlock_states[idx] = st
+  end
+  return st
+end
+
+local function prune_recent_listens(st, now)
+  local kept = {}
+  for _, ts in ipairs(st.listen_times) do
+    if (now - ts) <= UNLOCK_WINDOW_SEC then
+      kept[#kept + 1] = ts
+    end
+  end
+  st.listen_times = kept
+  if #kept == 0 and not st.en_visible then
+    st.en_unlocked = false
+    st.zh_unlocked = false
+    st.en_manually_hidden = false
+    st.en_shown_at = nil
+  end
+  return #kept
+end
+
+record_recent_listen = function(idx, from_replay)
+  local st = get_unlock_state(idx)
+  if not st then
+    return false, false
+  end
+  local now = mp.get_time()
+  local min_gap = from_replay and UNLOCK_REPLAY_DEBOUNCE_SEC or UNLOCK_DEBOUNCE_SEC
+  if (now - st.last_record_at) < min_gap then
+    return false, false
+  end
+  st.last_record_at = now
+  prune_recent_listens(st, now)
+  st.listen_times[#st.listen_times + 1] = now
+  local recent_count = #st.listen_times
+
+  local changed = false
+  if not st.en_unlocked and recent_count >= UNLOCK_REQUIRED_RECENT then
+    st.en_unlocked = true
+    st.en_visible = true
+    st.en_manually_hidden = false
+    st.en_shown_at = now
+    changed = true
+    append_event("replay")
+    toast("已盲听3遍 · 第4遍自动显示英文字幕（再重听1遍出中文）", 2.4)
+  elseif st.en_unlocked and not st.zh_unlocked and not st.en_manually_hidden then
+    local elapsed = st.en_shown_at and (now - st.en_shown_at) or 999
+    if from_replay or elapsed >= 0.4 then
+      st.zh_unlocked = true
+      st.en_visible = true
+      st.zh_visible = true
+      changed = true
+      append_event("replay")
+      toast("已带英字再听1遍 · 自动显示中文字幕", 2.4)
+    end
+  end
+
+  if changed then
+    active_unlock_idx = idx
+    render_unlock_overlay()
+  end
+  return true, changed
+end
+
+local function current_sentence_idx_for_unlock()
+  if #sentence_segments == 0 then
+    return nil
+  end
+  local inside_idx, prev_idx = effective_sentence_context()
+  return inside_idx or prev_idx or active_unlock_idx
+end
+
+local function point_in_rect(mx, my, rect)
+  return rect and mx >= rect.x and mx <= rect.x + rect.w and my >= rect.y and my <= rect.y + rect.h
+end
+
+local function cinema_sub_line(x, y, text, font, size, color_bgr, bord, shad, alpha_hex)
+  return string.format(
+    "{\\an2\\pos(%d,%d)\\fn%s\\fs%d\\b1\\1c&H%s&\\1a&H%s&\\3c&H000000&\\3a&H28&\\4c&H000000&\\4a&H60&\\bord%.1f\\shad%.1f\\blur0.6}%s",
+    x,
+    y,
+    font,
+    size,
+    color_bgr,
+    alpha_hex or "00",
+    bord,
+    shad,
+    ass_escape_text(text)
+  )
+end
+
+local function subtle_corner_hint(x, y, text, size)
+  return string.format(
+    "{\\an7\\pos(%d,%d)\\fnHiragino Sans GB\\fs%d\\1c&HE6ECE8&\\1a&H78&\\3c&H000000&\\3a&H80&\\bord1.2\\shad0}%s",
+    x,
+    y,
+    size,
+    ass_escape_text(text)
+  )
+end
+
+render_unlock_overlay = function()
+  local idx = locked_sentence_idx or active_unlock_idx
+  unlock_btn_en = nil
+  unlock_btn_zh = nil
+  if not idx or not sentence_segments[idx] then
+    unlock_overlay:remove()
     return
   end
+  local st = get_unlock_state(idx)
+  local is_locked = (locked_sentence_idx == idx)
+  if (not st or not st.en_unlocked) and not is_locked then
+    unlock_overlay:remove()
+    return
+  end
+
+  local osd_w, osd_h = osd_dimensions()
+  if not osd_w or osd_w <= 0 or not osd_h or osd_h <= 0 then
+    return
+  end
+
+  local seg = sentence_segments[idx]
+  local parts = {}
+  local cx = math.floor(osd_w / 2)
+  local en_size = math.max(30, math.min(64, math.floor(osd_h * 0.062 + 0.5)))
+  local zh_size = math.max(24, math.min(50, math.floor(osd_h * 0.048 + 0.5)))
+  local hint_size = math.max(14, math.min(20, math.floor(osd_h * 0.024 + 0.5)))
+  local bottom_margin = math.max(24, math.floor(osd_h * 0.045 + 0.5))
+
+  -- Whisper-subtle top-left hint showing unlocked subtitles and/or single-sentence lock state
+  local corner_items = {}
+  if st and st.en_unlocked then
+    corner_items[#corner_items + 1] = st.zh_unlocked and "英 F  中 G" or "英 F"
+  end
+  if is_locked then
+    corner_items[#corner_items + 1] = "单句循环 L"
+  end
+  if #corner_items > 0 then
+    parts[#parts + 1] = subtle_corner_hint(22, 18, table.concat(corner_items, "  ·  "), hint_size)
+  end
+
+  -- Fixed slots: English stays anchored on the upper line; Chinese always appears directly underneath.
+  local zh_y = osd_h - bottom_margin
+  local en_y = zh_y - math.floor(zh_size * 1.28 + 0.5)
+
+  if st and st.en_unlocked and st.en_visible and seg.text_en ~= "" then
+    parts[#parts + 1] = cinema_sub_line(
+      cx,
+      en_y,
+      seg.text_en,
+      "Helvetica Neue",
+      en_size,
+      "F2F5F7", -- crisp cinema off-white in ASS BGR (#F7F5F2)
+      3.0,
+      1.8,
+      "00"
+    )
+  end
+
+  if st and st.en_unlocked and st.zh_visible and seg.text_zh ~= "" then
+    parts[#parts + 1] = cinema_sub_line(
+      cx,
+      zh_y,
+      seg.text_zh,
+      "Hiragino Sans GB",
+      zh_size,
+      "9CE4FF", -- warm soft gold in ASS BGR (#FFE49C)
+      2.6,
+      1.6,
+      "00"
+    )
+  end
+
+  if #parts == 0 then
+    unlock_overlay:remove()
+    return
+  end
+
+  unlock_overlay.res_x = osd_w
+  unlock_overlay.res_y = osd_h
+  unlock_overlay.data = table.concat(parts, "\n")
+  unlock_overlay:update()
+end
+
+local function unlock_progress_hint(st)
+  local now = mp.get_time()
+  local recent = prune_recent_listens(st, now)
+  return string.format(
+    "[盲听中] 60秒内已听 %d/3 遍（盲听满3遍后，第4遍自动出英字，Enter重播 · D慢速）",
+    math.min(recent, 3)
+  )
+end
+
+local function toggle_unlocked_en()
+  local idx = current_sentence_idx_for_unlock()
+  if not idx then
+    toast("当前位置无字幕句", 1.5)
+    return
+  end
+  active_unlock_idx = idx
+  local st = get_unlock_state(idx)
+  prune_recent_listens(st, mp.get_time())
+  if not st.en_unlocked then
+    toast(unlock_progress_hint(st), 2.8)
+    return
+  end
+  st.en_visible = not st.en_visible
+  st.en_manually_hidden = not st.en_visible
+  if st.en_visible then
+    if not st.en_shown_at then
+      st.en_shown_at = mp.get_time()
+    end
+  else
+    st.zh_visible = false
+  end
+  render_unlock_overlay()
+end
+
+local function toggle_unlocked_zh()
+  local idx = current_sentence_idx_for_unlock()
+  if not idx then
+    toast("当前位置无字幕句", 1.5)
+    return
+  end
+  active_unlock_idx = idx
+  local st = get_unlock_state(idx)
+  prune_recent_listens(st, mp.get_time())
+  if not st.en_unlocked then
+    toast(unlock_progress_hint(st), 2.8)
+    return
+  end
+  if not st.zh_unlocked then
+    toast("[未解锁中文] 带着英文字幕再重听 1 遍将自动显示中文", 2.8)
+    return
+  end
+  st.zh_visible = not st.zh_visible
+  if st.zh_visible then
+    st.en_visible = true
+  end
+  render_unlock_overlay()
+end
+
+local function slow_replay_current_sentence()
+  if #sentence_segments == 0 then
+    mp.set_property_number("speed", SLOW_REPLAY_SPEED)
+    mp.commandv("sub-seek", "0")
+    mp.set_property_bool("pause", false)
+    toast("0.75x 慢速重播", 1.5)
+    record_replay()
+    return
+  end
+  local idx = current_sentence_idx_for_unlock() or 1
+  local seg = sentence_segments[idx]
+  if not seg then
+    return
+  end
+  if active_unlock_idx and active_unlock_idx ~= idx and unlock_states[active_unlock_idx] then
+    unlock_states[active_unlock_idx].en_visible = false
+    unlock_states[active_unlock_idx].zh_visible = false
+  end
+  active_unlock_idx = idx
+  pending_seek_target_idx = idx
+  pending_seek_until = mp.get_time() + 0.35
+  local st = get_unlock_state(idx)
+  local recorded, unlocked_toast = record_recent_listen(idx, true)
+  st.counted_this_pass = recorded
+  mp.set_property_number("speed", SLOW_REPLAY_SPEED)
+  slow_replay_end_sec = seg["end"] + 0.18
+  mp.commandv("seek", segment_seek_pos(idx), "absolute+exact")
+  mp.set_property_bool("pause", false)
+  if not unlocked_toast then
+    toast("0.75x 慢速重播本句", 1.5)
+  end
+  record_replay()
+  render_unlock_overlay()
+end
+
+local function toggle_sentence_lock()
+  if #sentence_segments == 0 then
+    toast("当前视频无字幕句，无法锁句", 1.5)
+    return
+  end
+  if locked_sentence_idx then
+    locked_sentence_idx = nil
+    toast("已解除单句循环", 1.5)
+    render_unlock_overlay()
+    return
+  end
+  local idx = current_sentence_idx_for_unlock() or 1
+  local seg = sentence_segments[idx]
+  if not seg then
+    return
+  end
+  locked_sentence_idx = idx
+  active_unlock_idx = idx
+  last_lock_loop_at = mp.get_time()
+  local pos = mp.get_property_number("time-pos") or 0
+  if pos < seg.start - 0.06 or pos > seg["end"] + 0.02 then
+    pending_seek_target_idx = idx
+    pending_seek_until = mp.get_time() + 0.35
+    mp.commandv("seek", segment_seek_pos(idx), "absolute+exact")
+  end
+  mp.set_property_bool("pause", false)
+  toast("已锁定单句循环（按 L 解除）", 2.0)
+  render_unlock_overlay()
+end
+
+local function update_progressive_unlock()
+  local pos = mp.get_property_number("time-pos")
+  if not pos then
+    return
+  end
+  local now = mp.get_time()
+
+  -- Single-sentence AB loop lock: seamlessly repeat locked sentence and advance 60s unlock hands-free
+  if locked_sentence_idx and sentence_segments[locked_sentence_idx] and not mp.get_property_bool("pause") then
+    local lseg = sentence_segments[locked_sentence_idx]
+    if pos >= lseg["end"] + 0.08 and (now - last_lock_loop_at) >= 0.25 then
+      last_lock_loop_at = now
+      active_unlock_idx = locked_sentence_idx
+      pending_seek_target_idx = locked_sentence_idx
+      pending_seek_until = now + 0.35
+      local st_lock = get_unlock_state(locked_sentence_idx)
+      local recorded = record_recent_listen(locked_sentence_idx, true)
+      if st_lock then
+        st_lock.counted_this_pass = recorded
+      end
+      if slow_replay_end_sec then
+        slow_replay_end_sec = lseg["end"] + 0.18
+      end
+      mp.commandv("seek", segment_seek_pos(locked_sentence_idx), "absolute+exact")
+      render_unlock_overlay()
+      return
+    end
+  end
+
+  if slow_replay_end_sec and pos >= slow_replay_end_sec then
+    slow_replay_end_sec = nil
+    local cur_spd = mp.get_property_number("speed") or 1.0
+    if cur_spd < 0.95 then
+      mp.set_property_number("speed", 1.0)
+    end
+  end
+
+  if #sentence_segments == 0 then
+    return
+  end
+  local inside_idx = sentence_context(pos)
+  if not inside_idx then
+    return
+  end
+
+  -- Ignore stale pre-seek time-pos ticks while mpv is completing an async seek
+  if pending_seek_target_idx then
+    if inside_idx == pending_seek_target_idx then
+      pending_seek_target_idx = nil
+    elseif mp.get_time() < pending_seek_until then
+      return
+    else
+      pending_seek_target_idx = nil
+    end
+  end
+
+  if inside_idx ~= active_unlock_idx then
+    if active_unlock_idx and unlock_states[active_unlock_idx] then
+      unlock_states[active_unlock_idx].en_visible = false
+      unlock_states[active_unlock_idx].zh_visible = false
+    end
+    active_unlock_idx = inside_idx
+    local st_new = get_unlock_state(inside_idx)
+    st_new.counted_this_pass = false
+    render_unlock_overlay()
+  end
+
+  if mp.get_property_bool("pause") then
+    return
+  end
+
+  local seg = sentence_segments[inside_idx]
+  local st = get_unlock_state(inside_idx)
+  local dur = math.max(0.2, seg["end"] - seg.start)
+  local threshold = seg.start + math.min(0.4, dur * 0.4)
+
+  if pos >= threshold and not st.counted_this_pass then
+    local recorded = record_recent_listen(inside_idx, false)
+    if recorded then
+      st.counted_this_pass = true
+    end
+  end
+end
+
+local function on_block_slider_mouse(event)
   local mx, my = mp.get_mouse_pos()
+  if not block_edit_mode then
+    if event.event == "down" then
+      if point_in_rect(mx, my, unlock_btn_en) then
+        toggle_unlocked_en()
+        return
+      end
+      if point_in_rect(mx, my, unlock_btn_zh) then
+        toggle_unlocked_zh()
+        return
+      end
+    end
+    return
+  end
   if event.event == "down" then
     local hit = hit_slider(mx, my)
     if hit then
@@ -1012,6 +1527,10 @@ end
 local function toggle_subtitles()
   stop_subtitle_hold_timer()
   subtitle_hold_restore_visible = nil
+  if not subtitle_default_visible() and #sentence_segments > 0 then
+    toggle_unlocked_en()
+    return
+  end
   local visible = mp.get_property_bool("sub-visibility")
   mp.set_property_bool("sub-visibility", not visible)
   toast(visible and "字幕已关闭" or "字幕已打开", 1.2)
@@ -1029,6 +1548,12 @@ end
 
 local function on_subtitle_hold_key(event)
   local event_name = type(event) == "table" and event.event or "press"
+  if #sentence_segments > 0 and not subtitle_default_visible() then
+    if event_name == "down" or event_name == "press" then
+      toggle_unlocked_en()
+    end
+    return
+  end
   if event_name == "down" or event_name == "press" then
     stop_subtitle_hold_timer()
     subtitle_hold_restore_visible = mp.get_property_bool("sub-visibility")
@@ -1150,7 +1675,7 @@ local function help_text()
   if feed_mode() then
     return "推荐: ESC=下一段 | ESC×2=删除 | Cmd+ESC=退出"
   end
-  return "Enter=replay | ←/↑=prev | →=next | V=字幕开关 | hold F=临时字幕 | M=标记 | B=遮挡 | E=编辑 | 右Shift=标记"
+  return "Enter=重播 | D=0.75x慢速 | ←/↑=上句 | →=下句 | 盲听3遍后第4遍自动出英字，再听1遍出中文 | M=标记"
 end
 
 local function on_enter()
@@ -1462,6 +1987,12 @@ mp.add_forced_key_binding(
   on_subtitle_hold_key,
   { complex = true, repeatable = false }
 )
+mp.add_forced_key_binding("d", "english-player-slow-replay-forced", slow_replay_current_sentence)
+mp.add_forced_key_binding("D", "english-player-slow-replay-upper-forced", slow_replay_current_sentence)
+mp.add_forced_key_binding("g", "english-player-zh-unlock-forced", toggle_unlocked_zh)
+mp.add_forced_key_binding("G", "english-player-zh-unlock-upper-forced", toggle_unlocked_zh)
+mp.add_forced_key_binding("l", "english-player-lock-sentence-forced", toggle_sentence_lock)
+mp.add_forced_key_binding("L", "english-player-lock-sentence-upper-forced", toggle_sentence_lock)
 mp.add_forced_key_binding(
   "MBTN_LEFT",
   "english-player-block-slider-mouse",
@@ -1535,6 +2066,7 @@ mp.observe_property("time-pos", "number", function()
   check_clip_end()
   check_phrase_loop()
   update_phrase_overlay()
+  update_progressive_unlock()
 end)
 mp.observe_property("pause", "bool", function()
   schedule_block_overlay_update(0.05)
@@ -1542,10 +2074,12 @@ end)
 mp.observe_property("osd-width", "number", function()
   schedule_block_overlay_update(0.05)
   update_phrase_overlay()
+  render_unlock_overlay()
 end)
 mp.observe_property("osd-height", "number", function()
   schedule_block_overlay_update(0.05)
   update_phrase_overlay()
+  render_unlock_overlay()
 end)
 mp.observe_property("fullscreen", "bool", function()
   schedule_block_overlay_update(0.05)
@@ -1561,6 +2095,7 @@ mp.register_event("shutdown", function()
   cancel_esc_timer()
   stop_subtitle_hold_timer()
   hide_transition_black()
+  unlock_overlay:remove()
   phrase_overlay:remove()
   clear_preload()
   if window_save_timer then

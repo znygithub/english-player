@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>E08 听前预习 · 大罗村起源与射箭 / 功夫训练</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --card: #151a24;
+    --card-2: #1d2432;
+    --border: rgba(255,255,255,0.08);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --blue: #3b82f6;
+    --green: #22c55e;
+    --gold: #f59e0b;
+    --purple: #a855f7;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    line-height: 1.6;
+    padding: 0 16px 48px;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; padding-top: 16px; }
+  .hero {
+    background: linear-gradient(145deg, #18233a 0%, var(--card) 100%);
+    border: 1px solid rgba(59,130,246,0.32);
+    border-radius: 18px;
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .badge {
+    font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+    background: rgba(59,130,246,0.18); color: #93c5fd;
+  }
+  .badge.lvl { background: rgba(34,197,94,0.18); color: #86efac; }
+  .badge.blind { background: rgba(245,158,11,0.18); color: #fcd34d; }
+  h1 { margin: 0 0 4px; font-size: 22px; line-height: 1.3; }
+  .en-sub { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+  .scene-box {
+    background: rgba(0,0,0,0.22); border-radius: 12px; padding: 12px 14px;
+    font-size: 14px; color: #dbe5f1; border: 1px solid var(--border);
+  }
+  .accent-line { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .accent-line strong { color: #fde68a; font-weight: 600; }
+
+  .sec-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 22px 0 12px;
+  }
+  .sec-title { font-size: 16px; font-weight: 700; margin: 0; }
+  .toggle-all {
+    border: 1px solid var(--border); background: var(--card-2); color: #cbd5e1;
+    border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer;
+  }
+  .v-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+  .v-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 13px 14px; cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .v-card.open { border-color: rgba(59,130,246,0.45); background: #182030; }
+  .v-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .v-word { font-size: 16px; font-weight: 700; color: #f8fafc; display: inline-block; margin-right: 6px; }
+  .v-ipa { font-size: 12px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, monospace; }
+  .v-tag {
+    font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+  }
+  .tag-b2 { background: rgba(59,130,246,0.18); color: #93c5fd; }
+  .tag-c1 { background: rgba(168,85,247,0.22); color: #d8b4fe; }
+  .tag-slang { background: rgba(245,158,11,0.20); color: #fcd34d; }
+  .v-reveal { display: none; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border); }
+  .v-card.open .v-reveal { display: block; }
+  .v-card.open .v-hint { display: none; }
+  .v-hint { margin-top: 6px; font-size: 12px; color: #64748b; }
+  .v-zh { font-size: 14px; font-weight: 600; color: #ffe49c; margin-bottom: 3px; }
+  .v-note { font-size: 12.5px; color: #cbd5e1; }
+
+  .trap-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .trap-item {
+    background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 12px 14px;
+  }
+  .trap-phrase { font-size: 14.5px; font-weight: 700; color: #93c5fd; margin-bottom: 3px; }
+  .trap-tip { font-size: 13px; color: #cbd5e1; }
+
+  .q-list { display: grid; gap: 10px; }
+  details.q-item {
+    background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 12px 14px;
+  }
+  details.q-item summary {
+    cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text); list-style: none;
+  }
+  details.q-item summary::-webkit-details-marker { display: none; }
+  .q-num {
+    display: inline-block; font-size: 11px; font-weight: 700; color: #86efac;
+    background: rgba(34,197,94,0.16); padding: 2px 7px; border-radius: 999px; margin-right: 6px;
+  }
+  .q-ans {
+    margin: 10px 0 0; padding-top: 9px; border-top: 1px solid var(--border);
+    font-size: 13.5px; color: #fde68a;
+  }
+  .footer-tip {
+    margin-top: 22px; text-align: center; font-size: 12.5px; color: var(--muted);
+    padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.03);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="hero">
+    <div class="badges">
+      <span class="badge">E08 · 8m56s · 88 句</span>
+      <span class="badge lvl">CEFR B2 预习</span>
+      <span class="badge blind">无台词剧透 · 保护盲听</span>
+    </div>
+    <h1>大罗村起源与射箭 / 功夫训练</h1>
+    <p class="en-sub">Arriving in Ta Lo &amp; Training</p>
+    <div class="scene-box">小姨映南向尚气、夏灵和凯蒂娓娓道来大罗村四千年的历史：神龙“大守护者”曾助先祖将噬魂黑暗魔兽封印在黑暗之门后，而魔兽正伪装成亡妻的声音诱骗文武用十环破门。随后凯蒂在射箭场吐露自己“总是半途而废”的心结并获准练箭，尚气则向小姨学习母亲的太极功夫。</div>
+    <div class="accent-line"><strong>口音与语速雷达：</strong>杨紫琼优雅沉稳的国际英文（节奏极佳、吐字清晰）+ 凯蒂自我剖析日常美音</div>
+  </section>
+
+  <div class="sec-head">
+    <h2 class="sec-title">核心生词与地道表达（13 个）</h2>
+    <button class="toggle-all" id="toggle-all-btn" type="button" onclick="toggleAll()">全部展开</button>
+  </div>
+  <div class="v-grid">
+    
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">vouch for</span>
+              <span class="v-ipa">/vaʊtʃ/</span>
+            </div>
+            <span class="v-tag tag-c1">C1</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">替……担保、作证</div>
+            <div class="v-note">特雷弗怕被当成敌人，赶紧说 Morris can vouch for me。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">sworn to protect / realm</span>
+              <span class="v-ipa">/swɔːrn/ /relm/</span>
+            </div>
+            <span class="v-tag tag-c1">C1</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">立誓守护 / 界域、国度</div>
+            <div class="v-note">奇幻史诗高频词：sworn（swear 的过去分词）、realm。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">surpass</span>
+              <span class="v-ipa">/sərˈpæs/</span>
+            </div>
+            <span class="v-tag tag-b2">B2+</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">超越、胜过</div>
+            <div class="v-note">大罗的城邦繁华程度超越了人类宇宙的任何城市。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">prosperity</span>
+              <span class="v-ipa">/prɒˈsperəti/</span>
+            </div>
+            <span class="v-tag tag-b2">B2+</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">繁荣昌盛</div>
+            <div class="v-note">lived in peace and prosperity（安居乐业、繁荣和平）。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">devour</span>
+              <span class="v-ipa">/dɪˈvaʊər/</span>
+            </div>
+            <span class="v-tag tag-c1">C1</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">吞噬、贪婪地吞掉</div>
+            <div class="v-note">比 eat 更有压迫感：devouring every soul in their path。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">decimate</span>
+              <span class="v-ipa">/ˈdesɪmeɪt/</span>
+            </div>
+            <span class="v-tag tag-c1">C1</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">毁灭、重创（大片摧毁）</div>
+            <div class="v-note">After decimating our largest cities。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">no match for / turn the tide</span>
+              <span class="v-ipa">短语</span>
+            </div>
+            <span class="v-tag tag-b2">B2+</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">不是对手 / 扭转战局</div>
+            <div class="v-note">两个绝佳四六级/雅思高频词组同时出现！</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">dragon scales / armour</span>
+              <span class="v-ipa">/skeɪlz/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">龙鳞 / 铠甲</div>
+            <div class="v-note">scale 除“规模/体重秤”外，指鱼鳞、龙鳞。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">lure</span>
+              <span class="v-ipa">/lʊər/</span>
+            </div>
+            <span class="v-tag tag-c1">C1</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">引诱、诱惑</div>
+            <div class="v-note">lured here by the voice（被门后的声音诱骗至此）。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">moderately</span>
+              <span class="v-ipa">/ˈmɒdərətli/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">中等程度地、稍微</div>
+            <div class="v-note">凯蒂坦白自己每次刚做到“还算不错”就会放弃。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">That was tight!</span>
+              <span class="v-ipa">/taɪt/</span>
+            </div>
+            <span class="v-tag tag-slang">俚语</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">太帅了！太绝了！</div>
+            <div class="v-note">美式街头口语里 tight = cool / awesome，凯蒂射中靶子后兴奋大喊。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">offside</span>
+              <span class="v-ipa">/ˌɒfˈsaɪd/</span>
+            </div>
+            <span class="v-tag tag-b2">B2</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">（足球）越位 / 过界</div>
+            <div class="v-note">特雷弗在场边充当球赛解说员喊越位。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+        <div class="v-card" onclick="toggleCard(this)" role="button" tabindex="0">
+          <div class="v-top">
+            <div>
+              <span class="v-word">legacy / prolong</span>
+              <span class="v-ipa">/ˈleɡəsi/ /prəˈlɒŋ/</span>
+            </div>
+            <span class="v-tag tag-b2">B2+</span>
+          </div>
+          <div class="v-reveal">
+            <div class="v-zh">传承、遗产 / 延长、拖延</div>
+            <div class="v-note">小姨点醒尚气：你逃避不了家族的传承，躲避只会延长痛苦（prolongs the pain）。</div>
+          </div>
+          <div class="v-hint">点击查看释义</div>
+        </div>
+  </div>
+
+  <div class="sec-head">
+    <h2 class="sec-title">连读与快语速陷阱预警</h2>
+  </div>
+  <ul class="trap-list">
+    
+        <li class="trap-item">
+          <div class="trap-phrase">Dweller-in-Darkness</div>
+          <div class="trap-tip">专有名词：黑暗魔兽/噬魂者，知道是谁即可不卡壳</div>
+        </li>
+        <li class="trap-item">
+          <div class="trap-phrase">If you aim at nothing, you hit nothing</div>
+          <div class="trap-tip">全片最凝练的一句哲理金句，非常适合背诵</div>
+        </li>
+        <li class="trap-item">
+          <div class="trap-phrase">a product of all who came before you</div>
+          <div class="trap-tip">product 这里指“结晶、产物”，指你是所有先辈血脉的延续</div>
+        </li>
+  </ul>
+
+  <div class="sec-head">
+    <h2 class="sec-title">盲听前 3 个抓大意问题（听完再点开核对）</h2>
+  </div>
+  <div class="q-list">
+    
+        <details class="q-item">
+          <summary><span class="q-num">Q1</span> 小姨解释文武为什么坚信妻子还活着、被关在门后？</summary>
+          <p class="q-ans">门后的黑暗魔兽会模仿人内心最渴望的声音，引诱拥有十环力量的文武替它们砸开封印。</p>
+        </details>
+        <details class="q-item">
+          <summary><span class="q-num">Q2</span> 凯蒂在射箭场倾诉了自己一直以来最大的人生困惑是什么？</summary>
+          <p class="q-ans">她觉得自己每次刚把一件事做到“还行”就会半途而废，不敢追逐真正容易让人失望的目标。</p>
+        </details>
+        <details class="q-item">
+          <summary><span class="q-num">Q3</span> 小姨最后对尚气说的核心忠告是什么？</summary>
+          <p class="q-ans">不管好坏，父母的血脉传承都是你的一部分；别再躲藏，躲避只会延长痛苦。</p>
+        </details>
+  </div>
+
+  <div class="footer-tip">
+    听前扫一遍生词与连读陷阱即可开刷，不用背诵；遇到没听清的句子，盲听 3 遍后第 4 遍自动出英文、第 5 遍出中文。
+  </div>
+</div>
+<script>
+  let allOpen = false;
+  function toggleCard(el) {
+    el.classList.toggle('open');
+  }
+  function toggleAll() {
+    allOpen = !allOpen;
+    document.querySelectorAll('.v-card').forEach(c => c.classList.toggle('open', allOpen));
+    document.getElementById('toggle-all-btn').textContent = allOpen ? '全部收起自测' : '全部展开';
+  }
+</script>
+</body>
+</html>

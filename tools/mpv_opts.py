@@ -10,6 +10,8 @@ MPV_BASE_OPTS = [
     "--osc=yes",
     "--input-cursor=yes",
     "--hr-seek=yes",
+    "--sub-auto=no",
+    "--osd-font=Hiragino Sans GB",
     *MPV_WINDOW_OPTS,
 ]
 
@@ -22,5 +24,7 @@ def build_mpv_base_opts() -> list[str]:
         "--osc=yes",
         "--input-cursor=yes",
         "--hr-seek=yes",
+        "--sub-auto=no",
+        "--osd-font=Hiragino Sans GB",
         *mpv_window_launch_opts(),
     ]

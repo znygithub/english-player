@@ -435,10 +435,12 @@ class CrossDayNoMigrationTests(RecommenderTestBase):
         self._seed_review(0)
         self._seed_review(3)
 
+        from datetime import date
         from daily_feed import build_today_feed
 
-        yesterday = (datetime.now(timezone.utc).date() - timedelta(days=1)).isoformat()
-        today = datetime.now(timezone.utc).date().isoformat()
+        today_date = date.today()
+        yesterday = (today_date - timedelta(days=1)).isoformat()
+        today = today_date.isoformat()
 
         # Build a feed dated yesterday in DB directly.
         from db import connect
