@@ -32,7 +32,6 @@ final class FeedClipPlayerController: ObservableObject {
     private(set) var currentClip: FeedClip? = nil
     private var sentences: [SentenceSegment] = []
     private let unlockEngine = ProgressiveUnlockEngine()
-    private var slowReplayEndSec: Double? = nil
     private var lastLockLoopAt: TimeInterval = 0
     private var lastSavedAt: TimeInterval = 0
     private var timeObserverToken: Any? = nil
@@ -122,8 +121,6 @@ final class FeedClipPlayerController: ObservableObject {
         self.videoAspectRatio = store.aspectRatio(for: clip.episode)
         self.sentences = clip.episode.sentences
         self.loopCount = 0
-        self.isSlowReplaying = false
-        self.slowReplayEndSec = nil
         self.lockedSentenceIndex = nil
         self.lastLockLoopAt = 0
         self.unlockEngine.reset()
@@ -220,7 +217,6 @@ final class FeedClipPlayerController: ObservableObject {
                 let res = unlockEngine.handleExplicitSeek(to: lockIdx, isReplay: true, isPreviousJump: false, now: now)
                 store?.recordReplay(poolId: clip.poolId, episode: clip.episode, sentence: lseg)
                 let rate: Float = isSlowReplaying ? 0.75 : 1.0
-                if isSlowReplaying { slowReplayEndSec = lseg.end + 0.18 }
                 seekToSentence(lockIdx, rate: rate)
                 syncState(now: now)
                 if let msg = res.toastMessage {
@@ -231,22 +227,14 @@ final class FeedClipPlayerController: ObservableObject {
             }
         }
 
-        // Restore 1.0x after 0.75x slow sentence replay completes (only when not sentence-locked)
-        if let slowEnd = slowReplayEndSec, sec >= slowEnd, lockedSentenceIndex == nil {
-            slowReplayEndSec = nil
-            if isSlowReplaying {
-                isSlowReplaying = false
-                if isPlaying { player.rate = 1.0 }
-            }
-        }
-
         // Seamless Douyin-style auto-loop inside `[clip.startSec, clip.endSec]`
         if sec >= clip.endSec && isPlaying {
             loopCount += 1
+            let rate: Float = isSlowReplaying ? 0.75 : 1.0
             let cm = CMTime(seconds: max(0, clip.startSec), preferredTimescale: 600)
             player.seek(to: cm, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
                 Task { @MainActor in
-                    self?.player.playImmediately(atRate: 1.0)
+                    self?.player.playImmediately(atRate: rate)
                 }
             }
             return
@@ -328,12 +316,11 @@ final class FeedClipPlayerController: ObservableObject {
         }
         lightHaptic.impactOccurred()
         triggerReplayPulse()
-        isSlowReplaying = false
-        slowReplayEndSec = nil
+        let rate: Float = isSlowReplaying ? 0.75 : 1.0
 
         let res = unlockEngine.handleExplicitSeek(to: idx, isReplay: true, isPreviousJump: false, now: now)
         store?.recordReplay(poolId: clip.poolId, episode: clip.episode, sentence: sentences[idx])
-        seekToSentence(idx, rate: 1.0)
+        seekToSentence(idx, rate: rate)
         syncState(now: now)
         if let msg = res.toastMessage {
             mediumHaptic.impactOccurred()
@@ -341,27 +328,28 @@ final class FeedClipPlayerController: ObservableObject {
         }
     }
 
-    func slowReplayCurrentSentence() {
-        guard let clip = currentClip else { return }
-        let now = ProcessInfo.processInfo.systemUptime
-        let pending = unlockEngine.activePendingSeekIndex(now: now)
-        guard let idx = SentenceEngine.replayTargetIndex(at: currentTime, pendingTargetIndex: pending, in: sentences) else {
-            return
-        }
+    /// Toggle 0.75x slow speed ON / OFF cleanly (tap once to enable 0.75x, tap again to cancel slow mode).
+    func toggleSlowMode() {
         mediumHaptic.impactOccurred()
-        let seg = sentences[idx]
-        isSlowReplaying = true
-        slowReplayEndSec = seg.end + 0.18
-
-        let res = unlockEngine.handleExplicitSeek(to: idx, isReplay: true, isPreviousJump: false, now: now)
-        store?.recordReplay(poolId: clip.poolId, episode: clip.episode, sentence: seg)
-        seekToSentence(idx, rate: 0.75)
-        syncState(now: now)
-        if let msg = res.toastMessage {
-            showToast(msg, duration: 2.3)
+        if isSlowReplaying {
+            isSlowReplaying = false
+            if isPlaying { player.rate = 1.0 }
+            updateNowPlaying()
+            showToast("已取消慢速 · 1x", duration: 1.4)
         } else {
-            showToast("0.75x 慢速重听本句", duration: 1.4)
+            isSlowReplaying = true
+            if isPlaying {
+                player.rate = 0.75
+            } else {
+                play()
+            }
+            updateNowPlaying()
+            showToast("已开启 0.75x 慢速", duration: 1.4)
         }
+    }
+
+    func slowReplayCurrentSentence() {
+        toggleSlowMode()
     }
 
     func toggleSentenceLock() {
@@ -400,10 +388,9 @@ final class FeedClipPlayerController: ObservableObject {
             lockedSentenceIndex = idx
             lastLockLoopAt = now
         }
-        isSlowReplaying = false
-        slowReplayEndSec = nil
+        let rate: Float = isSlowReplaying ? 0.75 : 1.0
         let res = unlockEngine.handleExplicitSeek(to: idx, isReplay: false, isPreviousJump: true, now: now)
-        seekToSentence(idx, rate: 1.0)
+        seekToSentence(idx, rate: rate)
         syncState(now: now)
         if let msg = res.toastMessage {
             mediumHaptic.impactOccurred()
@@ -424,10 +411,9 @@ final class FeedClipPlayerController: ObservableObject {
             lockedSentenceIndex = idx
             lastLockLoopAt = now
         }
-        isSlowReplaying = false
-        slowReplayEndSec = nil
+        let rate: Float = isSlowReplaying ? 0.75 : 1.0
         _ = unlockEngine.handleExplicitSeek(to: idx, isReplay: false, isPreviousJump: false, now: now)
-        seekToSentence(idx, rate: 1.0)
+        seekToSentence(idx, rate: rate)
         syncState(now: now)
         showToast(lockedSentenceIndex != nil ? "下一句 · 单句循环" : "下一句", duration: 1.0)
     }
@@ -560,7 +546,8 @@ struct TodayFeedView: View {
 
                     ScrollViewReader { scrollProxy in
                         ScrollView(.vertical) {
-                            LazyVStack(spacing: 0) {
+                            // Eager VStack (<=24 lightweight clip slots) keeps paging & scrollTo 100% pixel-exact!
+                            VStack(spacing: 0) {
                                 ForEach(clips) { clip in
                                     feedCard(pool: pool, clip: clip, w: pageW, h: pageH)
                                         .frame(width: pageW, height: pageH)
@@ -573,9 +560,19 @@ struct TodayFeedView: View {
                         .scrollTargetBehavior(.paging)
                         .scrollPosition(id: $scrolledClipId)
                         .scrollClipDisabled(false)
+                        .contentMargins(.all, 0, for: .scrollContent)
                         .onChange(of: scrollTargetToRestore) { _, targetId in
                             guard let targetId else { return }
                             performGuardedScrollRestore(to: targetId, proxy: scrollProxy)
+                        }
+                        .onChange(of: pageH) { _, _ in
+                            if let currentId = scrolledClipId {
+                                var tx = Transaction()
+                                tx.disablesAnimations = true
+                                withTransaction(tx) {
+                                    scrollProxy.scrollTo(currentId, anchor: .top)
+                                }
+                            }
                         }
                         .onAppear {
                             if let targetId = scrollTargetToRestore {
@@ -585,6 +582,9 @@ struct TodayFeedView: View {
                     }
                     .frame(width: pageW, height: pageH)
                     .clipShape(Rectangle())
+
+                    // Fixed outer overlays (always aligned to viewport, never drift with scroll!)
+                    feedFixedOverlays(w: pageW, h: pageH)
                 }
                 .ignoresSafeArea(edges: .bottom)
 
@@ -661,10 +661,6 @@ struct TodayFeedView: View {
 
     private func feedCard(pool: PoolManifest, clip: FeedClip, w: CGFloat, h: CGFloat) -> some View {
         let isActive = (scrolledClipId == clip.id)
-        let clipProgress: Double = {
-            guard isActive, clip.duration > 0 else { return 0 }
-            return min(1.0, max(0.0, (feedPlayer.currentTime - clip.startSec) / clip.duration))
-        }()
         let rawAspect = (isActive ? feedPlayer.videoAspectRatio : nil) ?? store.aspectRatio(for: clip.episode)
         let aspect = min(max(rawAspect, 0.75), 2.55)
         let videoH = min(w / aspect, h * 0.56)
@@ -723,7 +719,7 @@ struct TodayFeedView: View {
 
             // Vertically Centered Cinema Stage (adapts to each video's natural aspect ratio, 16:9 / 2.39:1 / etc.)
             VStack(spacing: 0) {
-                Spacer().frame(height: max(56, (h - videoH) * 0.34))
+                Spacer().frame(height: max(54, (h - videoH) * 0.30))
 
                 ZStack(alignment: .topLeading) {
                     if isActive && store.hasLocalVideo(for: clip.episode, in: clip.poolId) {
@@ -802,47 +798,61 @@ struct TodayFeedView: View {
                     }
                     .frame(minHeight: 34, alignment: .top)
                 }
-                .padding(.leading, 20)
-                .padding(.trailing, 74)
+                .frame(width: w - 32)
                 .padding(.top, 12)
                 .allowsHitTesting(false)
 
                 Spacer()
             }
             .frame(width: w, height: h)
+        }
+        .frame(width: w, height: h)
+        .clipped()
+    }
 
-            // Fixed-Position Right-Side 3-Button Column (Subtitle / Lock / Mark) — always below video & never shifts!
+    /// Fixed outer overlays for TodayFeedView (3 right-side buttons + paused controls, never drift on scroll!)
+    private func feedFixedOverlays(w: CGFloat, h: CGFloat) -> some View {
+        let activeClip = clips.first(where: { $0.id == scrolledClipId }) ?? clips.first
+        let clipProgress: Double = {
+            guard let clip = activeClip, clip.duration > 0 else { return 0 }
+            return min(1.0, max(0.0, (feedPlayer.currentTime - clip.startSec) / clip.duration))
+        }()
+        let showPausedControls = !feedPlayer.isPlaying
+
+        return ZStack {
+            // Fixed-Position Right-Side 3-Button Column (Subtitle / Lock / 0.75x Slow) — below video & subtitles!
             VStack {
                 Spacer()
                 HStack {
                     Spacer()
-                    VStack(spacing: 12) {
-                        subtitleCircleButton(isActive: isActive, size: 46)
-                        lockCircleButton(isActive: isActive, size: 46)
-                        markCircleButton(isActive: isActive, size: 46)
+                    VStack(spacing: 10) {
+                        subtitleCircleButton(isActive: true, size: 46)
+                        lockCircleButton(isActive: true, size: 46)
+                        slowCircleButton(isActive: true, size: 46)
                     }
                 }
                 .padding(.horizontal, 14)
-                .padding(.bottom, 184)
+                .padding(.bottom, 168)
             }
             .frame(width: w, height: h)
 
-            // Bottom Paused Controls Overlay (secondary dock + slim clip progress bar; fades in ONLY when paused)
+            // Bottom Paused Controls Overlay (Mark / Prep / Full Episode / Shuffle + Clip Progress Bar)
             VStack {
                 Spacer()
-                if isActive && !feedPlayer.isPlaying {
+                if showPausedControls {
                     VStack(spacing: 12) {
                         HStack(spacing: 8) {
                             pausedDockButton(
-                                icon: "tortoise.fill",
-                                label: "0.75x",
-                                active: feedPlayer.isSlowReplaying,
+                                icon: feedPlayer.isCurrentMarked ? "bookmark.fill" : "bookmark",
+                                label: feedPlayer.isCurrentMarked ? "已标记" : "标记",
+                                active: feedPlayer.isCurrentMarked,
                                 tint: EPTheme.gold
                             ) {
-                                feedPlayer.slowReplayCurrentSentence()
+                                feedPlayer.toggleMarkCurrentSentence()
                             }
 
-                            if let prepURL = store.prepGuideURL(for: clip.episode, in: clip.poolId) {
+                            if let clip = activeClip,
+                               let prepURL = store.prepGuideURL(for: clip.episode, in: clip.poolId) {
                                 pausedDockButton(
                                     icon: "book.pages",
                                     label: "预习",
@@ -854,15 +864,17 @@ struct TodayFeedView: View {
                                 }
                             }
 
-                            pausedDockButton(
-                                icon: "play.rectangle.fill",
-                                label: "看全集",
-                                active: false,
-                                tint: .white
-                            ) {
-                                feedPlayer.pause()
-                                let start = max(0, feedPlayer.currentTime - 0.5)
-                                onLaunchFullEpisode(.episode(poolId: clip.poolId, episode: clip.episode, startAt: start))
+                            if let clip = activeClip {
+                                pausedDockButton(
+                                    icon: "play.rectangle.fill",
+                                    label: "看全集",
+                                    active: false,
+                                    tint: .white
+                                ) {
+                                    feedPlayer.pause()
+                                    let start = max(0, feedPlayer.currentTime - 0.5)
+                                    onLaunchFullEpisode(.episode(poolId: clip.poolId, episode: clip.episode, startAt: start))
+                                }
                             }
 
                             pausedDockButton(
@@ -885,15 +897,13 @@ struct TodayFeedView: View {
                         .frame(height: 3)
                     }
                     .padding(.horizontal, 16)
-                    .padding(.bottom, 98)
+                    .padding(.bottom, 96)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
             }
             .frame(width: w, height: h)
-            .animation(.easeOut(duration: 0.2), value: isActive && !feedPlayer.isPlaying)
+            .animation(.easeOut(duration: 0.2), value: showPausedControls)
         }
-        .frame(width: w, height: h)
-        .clipped()
     }
 
     /// Whisper-minimal single hairline progress bar at the very top showing only the current sentence's progress (zero text/numbers).
@@ -990,26 +1000,26 @@ struct TodayFeedView: View {
         .buttonStyle(.plain)
     }
 
-    private func markCircleButton(isActive: Bool, size: CGFloat = 46) -> some View {
-        let marked = isActive && feedPlayer.isCurrentMarked
+    private func slowCircleButton(isActive: Bool, size: CGFloat = 46) -> some View {
+        let slowOn = isActive && feedPlayer.isSlowReplaying
         let isLarge = size >= 45
         return Button {
-            if isActive { feedPlayer.toggleMarkCurrentSentence() }
+            if isActive { feedPlayer.toggleSlowMode() }
         } label: {
-            Image(systemName: marked ? "bookmark.fill" : "bookmark")
-                .font(.system(size: isLarge ? 19 : 17, weight: .semibold))
+            Image(systemName: "tortoise.fill")
+                .font(.system(size: isLarge ? 18 : 16, weight: .semibold))
                 .frame(width: size, height: size)
                 .background(
-                    marked ? EPTheme.gold.opacity(0.28) : Color.black.opacity(0.36),
+                    slowOn ? EPTheme.gold.opacity(0.28) : Color.black.opacity(0.36),
                     in: Circle()
                 )
                 .overlay(
                     Circle().stroke(
-                        marked ? EPTheme.gold.opacity(0.72) : Color.white.opacity(0.16),
+                        slowOn ? EPTheme.gold.opacity(0.75) : Color.white.opacity(0.16),
                         lineWidth: 1.0
                     )
                 )
-                .foregroundStyle(marked ? EPTheme.gold : .white.opacity(0.90))
+                .foregroundStyle(slowOn ? EPTheme.gold : .white.opacity(0.90))
                 .shadow(color: .black.opacity(0.45), radius: 8, x: 0, y: 3)
         }
         .buttonStyle(.plain)

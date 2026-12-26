@@ -38,7 +38,6 @@ final class VideoPlayerController: ObservableObject {
     @Published private(set) var videoAspectRatio: CGFloat? = nil
     private var sentences: [SentenceSegment] = []
     private let unlockEngine = ProgressiveUnlockEngine()
-    private var slowReplayEndSec: Double? = nil
     private var lastLockLoopAt: TimeInterval = 0
     private var activeFeedClipEndSec: Double? = nil
     private var baseSpeed: Float = 1.0
@@ -188,8 +187,6 @@ final class VideoPlayerController: ObservableObject {
         self.videoAspectRatio = store.aspectRatio(for: episode)
         self.sentences = episode.sentences
         self.duration = episode.durationSec
-        self.slowReplayEndSec = nil
-        self.isSlowReplaying = false
         self.lockedSentenceIndex = nil
         self.lastLockLoopAt = 0
         self.unlockEngine.reset()
@@ -273,7 +270,6 @@ final class VideoPlayerController: ObservableObject {
                 store?.recordReplay(poolId: poolId, episode: ep, sentence: lseg)
             }
             let rate: Float = isSlowReplaying ? 0.75 : baseSpeed
-            if isSlowReplaying { slowReplayEndSec = lseg.end + 0.18 }
             seekToSentence(lockIdx, rate: rate)
             syncPublishedSentenceState(now: now)
             if let msg = res.toastMessage {
@@ -349,7 +345,6 @@ final class VideoPlayerController: ObservableObject {
                     store?.recordReplay(poolId: poolId, episode: ep, sentence: lseg)
                 }
                 let rate: Float = isSlowReplaying ? 0.75 : baseSpeed
-                if isSlowReplaying { slowReplayEndSec = lseg.end + 0.18 }
                 seekToSentence(lockIdx, rate: rate)
                 syncPublishedSentenceState(now: now)
                 if let msg = res.toastMessage {
@@ -357,18 +352,6 @@ final class VideoPlayerController: ObservableObject {
                     showToast(msg, duration: 2.4)
                 }
                 return
-            }
-        }
-
-        // Auto-restore 1.0x after 0.75x slow sentence replay ends (only when not sentence-locked)
-        if let slowEnd = slowReplayEndSec, sec >= slowEnd, lockedSentenceIndex == nil {
-            slowReplayEndSec = nil
-            if isSlowReplaying {
-                isSlowReplaying = false
-                playbackRate = baseSpeed
-                if isPlaying {
-                    player.rate = baseSpeed
-                }
             }
         }
 
@@ -458,12 +441,36 @@ final class VideoPlayerController: ObservableObject {
         let idx = speeds.firstIndex(where: { abs($0 - baseSpeed) < 0.02 }) ?? 0
         baseSpeed = speeds[(idx + 1) % speeds.count]
         isSlowReplaying = false
-        slowReplayEndSec = nil
         playbackRate = baseSpeed
         if isPlaying {
             player.rate = baseSpeed
         }
+        updateNowPlaying()
         showToast(String(format: "播放速度 %.2gx", baseSpeed), duration: 1.4)
+    }
+
+    /// Toggle 0.75x slow speed ON / OFF cleanly (tap once to enable 0.75x, tap again to restore normal speed).
+    func toggleSlowMode() {
+        mediumHaptic.impactOccurred()
+        if isSlowReplaying {
+            isSlowReplaying = false
+            playbackRate = baseSpeed
+            if isPlaying {
+                player.rate = baseSpeed
+            }
+            updateNowPlaying()
+            showToast(String(format: "已取消慢速 · %.2gx", baseSpeed), duration: 1.4)
+        } else {
+            isSlowReplaying = true
+            playbackRate = 0.75
+            if isPlaying {
+                player.rate = 0.75
+            } else {
+                play()
+            }
+            updateNowPlaying()
+            showToast("已开启 0.75x 慢速", duration: 1.4)
+        }
     }
 
     func seek(to seconds: Double) {
@@ -508,15 +515,14 @@ final class VideoPlayerController: ObservableObject {
             return
         }
         lightHaptic.impactOccurred()
-        isSlowReplaying = false
-        slowReplayEndSec = nil
-        playbackRate = baseSpeed
+        let rate: Float = isSlowReplaying ? 0.75 : baseSpeed
+        playbackRate = rate
 
         let res = unlockEngine.handleExplicitSeek(to: idx, isReplay: true, isPreviousJump: false, now: now)
         if let ep = episode {
             store?.recordReplay(poolId: poolId, episode: ep, sentence: sentences[idx])
         }
-        seekToSentence(idx, rate: baseSpeed)
+        seekToSentence(idx, rate: rate)
         syncPublishedSentenceState(now: now)
         if let msg = res.toastMessage {
             mediumHaptic.impactOccurred()
@@ -525,28 +531,7 @@ final class VideoPlayerController: ObservableObject {
     }
 
     func slowReplayCurrentSentence() {
-        let now = ProcessInfo.processInfo.systemUptime
-        let pending = unlockEngine.activePendingSeekIndex(now: now)
-        guard let idx = SentenceEngine.replayTargetIndex(at: currentTime, pendingTargetIndex: pending, in: sentences) else {
-            return
-        }
-        mediumHaptic.impactOccurred()
-        let seg = sentences[idx]
-        isSlowReplaying = true
-        slowReplayEndSec = seg.end + 0.18
-        playbackRate = 0.75
-
-        let res = unlockEngine.handleExplicitSeek(to: idx, isReplay: true, isPreviousJump: false, now: now)
-        if let ep = episode {
-            store?.recordReplay(poolId: poolId, episode: ep, sentence: seg)
-        }
-        seekToSentence(idx, rate: 0.75)
-        syncPublishedSentenceState(now: now)
-        if let msg = res.toastMessage {
-            showToast(msg, duration: 2.5)
-        } else {
-            showToast("0.75x 慢速重听本句", duration: 1.5)
-        }
+        toggleSlowMode()
     }
 
     func previousSentence() {
@@ -561,12 +546,11 @@ final class VideoPlayerController: ObservableObject {
             lockedSentenceIndex = idx
             lastLockLoopAt = now
         }
-        isSlowReplaying = false
-        slowReplayEndSec = nil
-        playbackRate = baseSpeed
+        let rate: Float = isSlowReplaying ? 0.75 : baseSpeed
+        playbackRate = rate
 
         let res = unlockEngine.handleExplicitSeek(to: idx, isReplay: false, isPreviousJump: true, now: now)
-        seekToSentence(idx, rate: baseSpeed)
+        seekToSentence(idx, rate: rate)
         syncPublishedSentenceState(now: now)
         if let msg = res.toastMessage {
             mediumHaptic.impactOccurred()
@@ -588,12 +572,11 @@ final class VideoPlayerController: ObservableObject {
             lockedSentenceIndex = idx
             lastLockLoopAt = now
         }
-        isSlowReplaying = false
-        slowReplayEndSec = nil
-        playbackRate = baseSpeed
+        let rate: Float = isSlowReplaying ? 0.75 : baseSpeed
+        playbackRate = rate
 
         _ = unlockEngine.handleExplicitSeek(to: idx, isReplay: false, isPreviousJump: false, now: now)
-        seekToSentence(idx, rate: baseSpeed)
+        seekToSentence(idx, rate: rate)
         syncPublishedSentenceState(now: now)
         if lockedSentenceIndex != nil {
             showToast("下一句 · 单句循环", duration: 1.1)

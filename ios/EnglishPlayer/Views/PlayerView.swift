@@ -81,10 +81,24 @@ struct PlayerView: View {
     @State private var replayPulse: Bool = false
 
     // Vertical Douyin-style episode paging state (Board / Full Episode mode)
-    @State private var scrolledEpisodeId: String? = nil
-    @State private var isRestoringScroll: Bool = false
-    @State private var scrollTargetToRestore: String? = nil
+    @State private var scrolledEpisodeId: String?
+    @State private var isRestoringScroll: Bool
+    @State private var scrollTargetToRestore: String?
     @State private var isLandscapeMode: Bool = false
+
+    init(launchMode: PlayerLaunchMode, isTabActive: Bool = true) {
+        self.launchMode = launchMode
+        self.isTabActive = isTabActive
+        if case .episode(_, let ep, _) = launchMode {
+            _scrolledEpisodeId = State(initialValue: ep.id)
+            _isRestoringScroll = State(initialValue: true)
+            _scrollTargetToRestore = State(initialValue: ep.id)
+        } else {
+            _scrolledEpisodeId = State(initialValue: nil)
+            _isRestoringScroll = State(initialValue: false)
+            _scrollTargetToRestore = State(initialValue: nil)
+        }
+    }
 
     private var activePoolId: String {
         switch launchMode {
@@ -278,7 +292,9 @@ struct PlayerView: View {
         return ZStack {
             ScrollViewReader { scrollProxy in
                 ScrollView(.vertical) {
-                    LazyVStack(spacing: 0) {
+                    // Use eager VStack (10-15 lightweight episode slots) instead of LazyVStack so
+                    // scrollTo("E10") & paging offsets are 100% pixel-exact from Frame 1!
+                    VStack(spacing: 0) {
                         ForEach(episodes) { ep in
                             episodeCard(episode: ep, w: w, h: h)
                                 .frame(width: w, height: h)
@@ -291,9 +307,19 @@ struct PlayerView: View {
                 .scrollTargetBehavior(.paging)
                 .scrollPosition(id: $scrolledEpisodeId)
                 .scrollClipDisabled(false)
+                .contentMargins(.all, 0, for: .scrollContent)
                 .onChange(of: scrollTargetToRestore) { _, targetId in
                     guard let targetId else { return }
                     performGuardedScrollRestore(to: targetId, proxy: scrollProxy)
+                }
+                .onChange(of: h) { _, _ in
+                    if let currentId = controller.episode?.id ?? scrolledEpisodeId {
+                        var tx = Transaction()
+                        tx.disablesAnimations = true
+                        withTransaction(tx) {
+                            scrollProxy.scrollTo(currentId, anchor: .top)
+                        }
+                    }
                 }
                 .onAppear {
                     if let targetId = scrollTargetToRestore ?? controller.episode?.id ?? scrolledEpisodeId {
@@ -304,7 +330,9 @@ struct PlayerView: View {
             .frame(width: w, height: h)
             .clipShape(Rectangle())
 
+            // Fixed outer HUD overlays (NEVER scroll or drift with pages!)
             portraitTopHUD(w: w, h: h)
+            portraitFixedOverlays(w: w, h: h)
         }
     }
 
@@ -317,6 +345,7 @@ struct PlayerView: View {
                     .frame(width: w, height: h)
             }
             portraitTopHUD(w: w, h: h)
+            portraitFixedOverlays(w: w, h: h)
         }
     }
 
@@ -358,7 +387,6 @@ struct PlayerView: View {
     private func episodeCard(episode ep: EpisodeManifest, w: CGFloat, h: CGFloat) -> some View {
         let isActive = (controller.episode?.id == ep.id)
         let hasFile = store.hasLocalVideo(for: ep, in: activePoolId)
-        let showPausedControls = isActive && (!controller.isPlaying || isScrubbing)
         let rawAspect = (isActive ? controller.videoAspectRatio : nil) ?? store.aspectRatio(for: ep)
         let aspect = min(max(rawAspect, 0.75), 2.55)
         let videoH = min(w / aspect, h * 0.56)
@@ -418,7 +446,7 @@ struct PlayerView: View {
 
             // Vertically Centered Cinema Stage (adapts to each video's natural aspect ratio, 16:9 / 2.39:1 / etc.)
             VStack(spacing: 0) {
-                Spacer().frame(height: max(56, (h - videoH) * 0.34))
+                Spacer().frame(height: max(54, (h - videoH) * 0.30))
 
                 ZStack(alignment: .topLeading) {
                     if isActive && hasFile {
@@ -478,11 +506,10 @@ struct PlayerView: View {
                 .frame(width: w, height: videoH)
                 .shadow(color: .black.opacity(0.65), radius: 18, x: 0, y: 8)
 
-                // Fixed-slot floating cinema subtitles right below the video frame (clear of right-side buttons)
+                // Full-width symmetrically centered cinema subtitles directly below the video frame
                 if isActive {
                     fixedSubtitleCanvas(isLandscape: false)
-                        .padding(.leading, 20)
-                        .padding(.trailing, 74)
+                        .frame(width: w - 32)
                         .padding(.top, 12)
                         .allowsHitTesting(false)
                 } else {
@@ -494,36 +521,46 @@ struct PlayerView: View {
                 Spacer()
             }
             .frame(width: w, height: h)
+        }
+        .frame(width: w, height: h)
+        .clipped()
+    }
 
-            // Fixed-Position Right-Side 3-Button Column (Subtitle / Lock / Mark) — always below video & never shifts!
+    /// Fixed outer overlays (always aligned to viewport, completely decoupled from ScrollView paging!)
+    private func portraitFixedOverlays(w: CGFloat, h: CGFloat) -> some View {
+        let showPausedControls = (!controller.isPlaying || isScrubbing)
+        let activeEp = controller.episode
+
+        return ZStack {
+            // Fixed-Position Right-Side 3-Button Column (Subtitle / Lock / 0.75x Slow) — below video & subtitles, never shifts!
             VStack {
                 Spacer()
                 HStack {
                     Spacer()
-                    VStack(spacing: 12) {
-                        subtitleCircleButton(isActive: isActive, size: 46)
-                        lockCircleButton(isActive: isActive, size: 46)
-                        markCircleButton(isActive: isActive, size: 46)
+                    VStack(spacing: 10) {
+                        subtitleCircleButton(isActive: true, size: 46)
+                        lockCircleButton(isActive: true, size: 46)
+                        slowCircleButton(isActive: true, size: 46)
                     }
                 }
                 .padding(.horizontal, 14)
-                .padding(.bottom, 184)
+                .padding(.bottom, 168)
             }
             .frame(width: w, height: h)
 
-            // Bottom Paused Controls Overlay (secondary dock + episode scrubber; fades in ONLY when paused)
+            // Bottom Paused Controls Overlay (Mark / Speed / Prep / Landscape + Scrubber; fades in ONLY when paused)
             VStack {
                 Spacer()
                 if showPausedControls {
                     VStack(spacing: 12) {
                         HStack(spacing: 8) {
                             pausedDockButton(
-                                icon: "tortoise.fill",
-                                label: "0.75x",
-                                active: controller.isSlowReplaying,
+                                icon: controller.isCurrentMarked ? "bookmark.fill" : "bookmark",
+                                label: controller.isCurrentMarked ? "已标记" : "标记",
+                                active: controller.isCurrentMarked,
                                 tint: EPTheme.gold
                             ) {
-                                controller.slowReplayCurrentSentence()
+                                controller.toggleMarkCurrentSentence()
                             }
 
                             pausedDockButton(
@@ -535,7 +572,7 @@ struct PlayerView: View {
                                 controller.cycleBaseSpeed()
                             }
 
-                            if let prepURL = store.prepGuideURL(for: ep, in: activePoolId) {
+                            if let ep = activeEp, let prepURL = store.prepGuideURL(for: ep, in: activePoolId) {
                                 pausedDockButton(
                                     icon: "book.pages",
                                     label: "预习",
@@ -587,15 +624,13 @@ struct PlayerView: View {
                         }
                     }
                     .padding(.horizontal, 16)
-                    .padding(.bottom, 98)
+                    .padding(.bottom, 96)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
             }
             .frame(width: w, height: h)
             .animation(.easeOut(duration: 0.2), value: showPausedControls)
         }
-        .frame(width: w, height: h)
-        .clipped()
     }
 
     private func subtitleCircleButton(isActive: Bool, size: CGFloat = 46) -> some View {
@@ -664,26 +699,26 @@ struct PlayerView: View {
         .buttonStyle(.plain)
     }
 
-    private func markCircleButton(isActive: Bool, size: CGFloat = 46) -> some View {
-        let marked = isActive && controller.isCurrentMarked
+    private func slowCircleButton(isActive: Bool, size: CGFloat = 46) -> some View {
+        let slowOn = isActive && controller.isSlowReplaying
         let isLarge = size >= 45
         return Button {
-            if isActive { controller.toggleMarkCurrentSentence() }
+            if isActive { controller.toggleSlowMode() }
         } label: {
-            Image(systemName: marked ? "bookmark.fill" : "bookmark")
-                .font(.system(size: isLarge ? 19 : 17, weight: .semibold))
+            Image(systemName: "tortoise.fill")
+                .font(.system(size: isLarge ? 18 : 16, weight: .semibold))
                 .frame(width: size, height: size)
                 .background(
-                    marked ? EPTheme.gold.opacity(0.28) : Color.black.opacity(0.36),
+                    slowOn ? EPTheme.gold.opacity(0.28) : Color.black.opacity(0.36),
                     in: Circle()
                 )
                 .overlay(
                     Circle().stroke(
-                        marked ? EPTheme.gold.opacity(0.72) : Color.white.opacity(0.16),
+                        slowOn ? EPTheme.gold.opacity(0.75) : Color.white.opacity(0.16),
                         lineWidth: 1.0
                     )
                 )
-                .foregroundStyle(marked ? EPTheme.gold : .white.opacity(0.90))
+                .foregroundStyle(slowOn ? EPTheme.gold : .white.opacity(0.90))
                 .shadow(color: .black.opacity(0.45), radius: 8, x: 0, y: 3)
         }
         .buttonStyle(.plain)
@@ -744,7 +779,7 @@ struct PlayerView: View {
                 Spacer()
             }
 
-            // Always-accessible fixed-position 3-button cluster at right edge (Subtitle / Lock / Mark)
+            // Always-accessible fixed-position 3-button cluster at right edge (Subtitle / Lock / 0.75x Slow)
             VStack {
                 Spacer()
                 HStack {
@@ -752,7 +787,7 @@ struct PlayerView: View {
                     VStack(spacing: 12) {
                         subtitleCircleButton(isActive: true, size: 44)
                         lockCircleButton(isActive: true, size: 44)
-                        markCircleButton(isActive: true, size: 44)
+                        slowCircleButton(isActive: true, size: 44)
                     }
                 }
                 .padding(.trailing, 22)
@@ -803,12 +838,12 @@ struct PlayerView: View {
 
                     HStack(spacing: 12) {
                         pausedDockButton(
-                            icon: "tortoise.fill",
-                            label: "0.75x",
-                            active: controller.isSlowReplaying,
+                            icon: controller.isCurrentMarked ? "bookmark.fill" : "bookmark",
+                            label: controller.isCurrentMarked ? "已标记" : "标记",
+                            active: controller.isCurrentMarked,
                             tint: EPTheme.gold
                         ) {
-                            controller.slowReplayCurrentSentence()
+                            controller.toggleMarkCurrentSentence()
                         }
 
                         pausedDockButton(
