@@ -142,6 +142,11 @@ struct PlayerView: View {
                     portraitSingleLayout(size: geo.size)
                 }
 
+                // Dynamic Island flush sentence progress bar (zero backdrop, zero labels)
+                if !controller.feedFinished && controller.missingFileError == nil {
+                    dynamicIslandProgressOverlay(isLandscape: isLandscape)
+                }
+
                 // Subtle non-blocking toast near top center
                 if let toast = controller.toastText {
                     VStack {
@@ -349,14 +354,9 @@ struct PlayerView: View {
         }
     }
 
-    /// Minimal Top Bar: 2.5pt current-sentence hairline + single-line title only.
+    /// Minimal Top Bar: single-line title only (sentence progress bar sits flush beneath the Dynamic Island).
     private func portraitTopHUD(w: CGFloat, h: CGFloat) -> some View {
         VStack(spacing: 8) {
-            sentenceBeatBar
-                .padding(.horizontal, 16)
-                .padding(.top, 6)
-                .allowsHitTesting(false)
-
             HStack(spacing: 10) {
                 Button {
                     dismiss()
@@ -378,6 +378,7 @@ struct PlayerView: View {
                 Spacer(minLength: 8)
             }
             .padding(.horizontal, 14)
+            .padding(.top, 6)
 
             Spacer()
         }
@@ -770,15 +771,6 @@ struct PlayerView: View {
                     }
                 )
 
-            // Pure top hairline sentence progress bar
-            VStack {
-                sentenceBeatBar
-                    .padding(.horizontal, 24)
-                    .padding(.top, 6)
-                    .allowsHitTesting(false)
-                Spacer()
-            }
-
             // Always-accessible fixed-position 3-button cluster at right edge (Subtitle / Lock / 0.75x Slow)
             VStack {
                 Spacer()
@@ -867,27 +859,15 @@ struct PlayerView: View {
 
     // MARK: - Shared Cinema Components
 
-    /// Whisper-minimal single hairline bar at the very top showing only the current sentence's progress (zero text/numbers).
-    private var sentenceBeatBar: some View {
-        let seg = controller.activeSentence
-        let dur = max(0.15, seg?.duration ?? 1.0)
-        let elapsed = seg.map { min(dur, max(0, controller.currentTime - $0.start)) } ?? 0
-        let ratio = seg == nil ? 0.0 : min(1.0, max(0.0, elapsed / dur))
-        let color: Color = {
-            if controller.isSentenceLocked { return EPTheme.green.opacity(0.85) }
-            if controller.isSlowReplaying { return EPTheme.gold.opacity(0.85) }
-            return Color.white.opacity(0.62)
-        }()
-
-        return GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.10))
-                Capsule()
-                    .fill(color)
-                    .frame(width: geo.size.width * ratio)
-            }
-        }
-        .frame(height: 2.5)
+    private func dynamicIslandProgressOverlay(isLandscape: Bool) -> some View {
+        DynamicIslandSentenceBar(
+            progress: controller.liveSentenceProgress,
+            hasSentence: controller.hasLiveSentence,
+            isLocked: controller.isSentenceLocked,
+            isSlow: controller.isSlowReplaying,
+            isPlaying: controller.isPlaying,
+            isLandscape: isLandscape
+        )
     }
 
     /// Fixed-slot subtitle layout: English NEVER shifts vertically when Chinese appears below it!

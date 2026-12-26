@@ -15,6 +15,8 @@ final class VideoPlayerController: ObservableObject {
 
     @Published private(set) var currentSentenceIndex: Int? = nil
     @Published private(set) var activeSentence: SentenceSegment? = nil
+    @Published private(set) var liveSentenceProgress: Double = 0
+    @Published private(set) var hasLiveSentence: Bool = false
     @Published private(set) var englishUnlocked: Bool = false
     @Published private(set) var englishVisible: Bool = false
     @Published private(set) var chineseUnlocked: Bool = false
@@ -51,6 +53,7 @@ final class VideoPlayerController: ObservableObject {
     private let mediumHaptic = UIImpactFeedbackGenerator(style: .medium)
 
     init() {
+        player.automaticallyWaitsToMinimizeStalling = false
         player.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
         configureAudioSession()
         configureRemoteCommands()
@@ -333,24 +336,20 @@ final class VideoPlayerController: ObservableObject {
 
         let now = ProcessInfo.processInfo.systemUptime
 
-        // Single-sentence lock loop: seamlessly repeat locked sentence and advance 60s unlock hands-free
+        // Single-sentence lock loop (trigger tightly at sentence end with zero overshoot)
         if let lockIdx = lockedSentenceIndex,
            sentences.indices.contains(lockIdx),
            isPlaying {
             let lseg = sentences[lockIdx]
-            if sec >= lseg.end + 0.08 && (now - lastLockLoopAt) >= 0.25 {
+            if sec >= lseg.end - 0.01 && (now - lastLockLoopAt) >= 0.20 {
                 lastLockLoopAt = now
-                let res = unlockEngine.handleExplicitSeek(to: lockIdx, isReplay: true, isPreviousJump: false, now: now)
+                let rate: Float = isSlowReplaying ? 0.75 : baseSpeed
+                seekToSentence(lockIdx, rate: rate)
+                _ = unlockEngine.handleExplicitSeek(to: lockIdx, isReplay: true, isPreviousJump: false, now: now)
                 if let ep = episode {
                     store?.recordReplay(poolId: poolId, episode: ep, sentence: lseg)
                 }
-                let rate: Float = isSlowReplaying ? 0.75 : baseSpeed
-                seekToSentence(lockIdx, rate: rate)
                 syncPublishedSentenceState(now: now)
-                if let msg = res.toastMessage {
-                    mediumHaptic.impactOccurred()
-                    showToast(msg, duration: 2.4)
-                }
                 return
             }
         }
@@ -384,8 +383,19 @@ final class VideoPlayerController: ObservableObject {
     }
 
     private func syncPublishedSentenceState(now: TimeInterval) {
+        let liveInsideIdx = SentenceEngine.context(at: currentTime, in: sentences).insideIndex
+        if let inside = liveInsideIdx, sentences.indices.contains(inside) {
+            let seg = sentences[inside]
+            let dur = max(0.15, seg.duration)
+            liveSentenceProgress = min(1.0, max(0.0, (currentTime - seg.start) / dur))
+            hasLiveSentence = true
+        } else {
+            liveSentenceProgress = 0
+            hasLiveSentence = false
+        }
+
         let pending = unlockEngine.activePendingSeekIndex(now: now)
-        let activeIdx = pending ?? unlockEngine.activeIndex ?? SentenceEngine.context(at: currentTime, in: sentences).insideIndex
+        let activeIdx = pending ?? liveInsideIdx ?? unlockEngine.activeIndex
 
         currentSentenceIndex = activeIdx
         if let idx = activeIdx, sentences.indices.contains(idx) {
@@ -449,7 +459,7 @@ final class VideoPlayerController: ObservableObject {
         showToast(String(format: "播放速度 %.2gx", baseSpeed), duration: 1.4)
     }
 
-    /// Toggle 0.75x slow speed ON / OFF cleanly (tap once to enable 0.75x, tap again to restore normal speed).
+    /// Toggle 0.75x slow speed ON / OFF cleanly (pure state via Dynamic Island gold bar + button highlight).
     func toggleSlowMode() {
         mediumHaptic.impactOccurred()
         if isSlowReplaying {
@@ -459,7 +469,6 @@ final class VideoPlayerController: ObservableObject {
                 player.rate = baseSpeed
             }
             updateNowPlaying()
-            showToast(String(format: "已取消慢速 · %.2gx", baseSpeed), duration: 1.4)
         } else {
             isSlowReplaying = true
             playbackRate = 0.75
@@ -469,7 +478,6 @@ final class VideoPlayerController: ObservableObject {
                 play()
             }
             updateNowPlaying()
-            showToast("已开启 0.75x 慢速", duration: 1.4)
         }
     }
 
@@ -486,7 +494,6 @@ final class VideoPlayerController: ObservableObject {
         if lockedSentenceIndex != nil {
             lockedSentenceIndex = nil
             lightHaptic.impactOccurred()
-            showToast("已解除单句循环", duration: 1.5)
             return
         }
         let pending = unlockEngine.activePendingSeekIndex(now: now)
@@ -503,7 +510,6 @@ final class VideoPlayerController: ObservableObject {
             play()
         }
         syncPublishedSentenceState(now: now)
-        showToast("已锁定本句循环播放", duration: 1.8)
     }
 
     // MARK: - Sentence-level Precision Controls (Mirroring desktop Enter / D / ← / → / F / G / Mark)

@@ -18,6 +18,7 @@ struct SentenceUnlockState: Equatable {
     var enVisible: Bool = false
     var enManuallyHidden: Bool = false
     var enShownAt: TimeInterval? = nil
+    var enRelistenCount: Int = 0
     var zhUnlocked: Bool = false
     var zhVisible: Bool = false
     var countedThisPass: Bool = false
@@ -32,14 +33,20 @@ struct UnlockEventResult: Equatable {
 
 final class ProgressiveUnlockEngine {
     static let requiredListensForEnglish = 4
+    static let requiredRelistensForChinese = 2
     static let rollingWindowSec: TimeInterval = 60.0
     static let passiveDebounceSec: TimeInterval = 0.50
     static let replayDebounceSec: TimeInterval = 0.15
 
+    private let autoRevealOnUnlock: Bool
     private(set) var states: [Int: SentenceUnlockState] = [:]
     private(set) var activeIndex: Int? = nil
     private(set) var pendingSeekTargetIndex: Int? = nil
     private(set) var pendingSeekUntil: TimeInterval = 0
+
+    init(autoRevealOnUnlock: Bool = true) {
+        self.autoRevealOnUnlock = autoRevealOnUnlock
+    }
 
     func reset() {
         states.removeAll()
@@ -74,6 +81,7 @@ final class ProgressiveUnlockEngine {
             st.zhUnlocked = false
             st.enManuallyHidden = false
             st.enShownAt = nil
+            st.enRelistenCount = 0
         }
         return st.listenTimestamps.count
     }
@@ -97,19 +105,28 @@ final class ProgressiveUnlockEngine {
 
         if !st.enUnlocked && recentCount >= Self.requiredListensForEnglish {
             st.enUnlocked = true
-            st.enVisible = true
+            st.enVisible = autoRevealOnUnlock
             st.enManuallyHidden = false
             st.enShownAt = now
+            st.enRelistenCount = 0
             newEn = true
-            toast = "已盲听 3 遍 · 第 4 遍自动显示英文字幕（再重听 1 遍出中文）"
-        } else if st.enUnlocked && !st.zhUnlocked && !st.enManuallyHidden {
+            toast = "已盲听 3 遍 · 第 4 遍自动显示英文字幕（再重听 2 遍出中文）"
+        } else if st.enUnlocked && !st.zhUnlocked && (!st.enManuallyHidden || !autoRevealOnUnlock) {
             let elapsed = st.enShownAt.map { now - $0 } ?? 999
             if fromReplay || elapsed >= 0.4 {
-                st.zhUnlocked = true
-                st.enVisible = true
-                st.zhVisible = true
-                newZh = true
-                toast = "已带英字再听 1 遍 · 自动显示中文字幕"
+                st.enRelistenCount += 1
+                if autoRevealOnUnlock {
+                    st.enVisible = true
+                }
+                if st.enRelistenCount >= Self.requiredRelistensForChinese {
+                    st.zhUnlocked = true
+                    if autoRevealOnUnlock {
+                        st.enVisible = true
+                        st.zhVisible = true
+                    }
+                    newZh = true
+                    toast = "已带英字再听 2 遍 · 自动显示中文字幕"
+                }
             }
         }
 

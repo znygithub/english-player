@@ -46,8 +46,19 @@ enum RecommenderEngine {
 
         func addClip(ep: EpisodeManifest, focusArrayIdx: Int, reason: String, score: Double, cold: Bool) {
             guard ep.sentences.indices.contains(focusArrayIdx) else { return }
-            let startIdx = max(0, focusArrayIdx - 2)
-            let endIdx = min(ep.sentences.count - 1, focusArrayIdx + 2)
+            // Expand up to ±2 adjacent dialogue lines, stopping before long silent gaps (> 6s, e.g. opening credits!)
+            var startIdx = focusArrayIdx
+            while startIdx > max(0, focusArrayIdx - 2) {
+                let gap = ep.sentences[startIdx].start - ep.sentences[startIdx - 1].end
+                if gap > 6.0 { break }
+                startIdx -= 1
+            }
+            var endIdx = focusArrayIdx
+            while endIdx < min(ep.sentences.count - 1, focusArrayIdx + 2) {
+                let gap = ep.sentences[endIdx + 1].start - ep.sentences[endIdx].end
+                if gap > 6.0 { break }
+                endIdx += 1
+            }
             let startSec = max(0, ep.sentences[startIdx].start - 0.5)
             let endSec = min(max(ep.durationSec, ep.sentences[endIdx].end + 0.8), ep.sentences[endIdx].end + 0.8)
             guard !overlaps(ep.id, start: startSec, end: endSec) else { return }
@@ -97,7 +108,11 @@ enum RecommenderEngine {
                 for ep in sortedEps where !ep.sentences.isEmpty {
                     if clips.count >= maxClips { break }
                     let goodIndices = ep.sentences.enumerated().compactMap { (idx, s) -> Int? in
-                        let words = s.textEn.split(separator: " ")
+                        let t = s.textEn
+                        if t.contains("QQ群") || t.contains("字幕组") || t.contains("cXcY") { return nil }
+                        let hasLatin = t.unicodeScalars.contains { (0x41...0x5A).contains($0.value) || (0x61...0x7A).contains($0.value) }
+                        guard hasLatin else { return nil }
+                        let words = t.split(separator: " ")
                         return words.count >= 5 && s.duration >= 1.5 ? idx : nil
                     }
                     guard !goodIndices.isEmpty else { continue }

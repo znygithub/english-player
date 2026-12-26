@@ -45,3 +45,76 @@ enum TimeFmt {
         return formatter.string(fromByteCount: bytes)
     }
 }
+
+/// Ultra-minimal transparent current-sentence progress bar hugging directly beneath the iPhone Dynamic Island.
+/// Zero black backdrop, zero icons/text — color alone communicates state (white = normal, green = locked, gold = 0.75x).
+struct DynamicIslandSentenceBar: View {
+    let progress: Double
+    let hasSentence: Bool
+    let isLocked: Bool
+    let isSlow: Bool
+    let isPlaying: Bool
+    var isLandscape: Bool = false
+
+    private static let lockGreen = Color(red: 0.22, green: 0.86, blue: 0.54)
+    private static let slowGold = Color(red: 0.98, green: 0.74, blue: 0.24)
+
+    private var fillStyle: AnyShapeStyle {
+        if isLocked && isSlow {
+            return AnyShapeStyle(
+                LinearGradient(
+                    colors: [Self.lockGreen, Self.slowGold],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+            )
+        }
+        if isLocked {
+            return AnyShapeStyle(Self.lockGreen)
+        }
+        if isSlow {
+            return AnyShapeStyle(Self.slowGold)
+        }
+        return AnyShapeStyle(Color.white.opacity(isPlaying ? 0.88 : 0.38))
+    }
+
+    private var windowSafeTop: CGFloat {
+        guard let scene = UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene
+                ?? UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
+              let win = scene.windows.first(where: { $0.isKeyWindow }) ?? scene.windows.first
+        else { return 0 }
+        return win.safeAreaInsets.top
+    }
+
+    var body: some View {
+        let safeTop = windowSafeTop
+        let hasDynamicIsland = !isLandscape && safeTop >= 54
+        // Hardware Dynamic Island pill ends at ~(safeTop - 11pt); sit ~2.5pt flush underneath with zero backdrop
+        let topPad: CGFloat = hasDynamicIsland ? max(4, safeTop - 8.5) : (isLandscape ? 8 : 6)
+        let barWidth: CGFloat = hasDynamicIsland ? 104 : 132
+        let clamped = max(0.0, min(1.0, progress))
+        let fillWidth: CGFloat = (hasSentence && clamped > 0.001) ? max(3, barWidth * clamped) : 0
+
+        VStack(spacing: 0) {
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Color.white.opacity(0.18))
+                    .frame(width: barWidth, height: 2.5)
+                if fillWidth > 0 {
+                    Capsule()
+                        .fill(fillStyle)
+                        .frame(width: fillWidth, height: 2.5)
+                }
+            }
+            .frame(width: barWidth, height: 2.5, alignment: .leading)
+            .padding(.top, topPad)
+            .animation(.easeOut(duration: 0.16), value: isLocked)
+            .animation(.easeOut(duration: 0.16), value: isSlow)
+
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .ignoresSafeArea(edges: hasDynamicIsland ? .top : [])
+        .allowsHitTesting(false)
+    }
+}

@@ -15,7 +15,13 @@ echo "[1/4] Generating AppIcon.icns..."
 ICON_PNG="$BUILD_DIR/icon_1024.png"
 ICONSET="$BUILD_DIR/AppIcon.iconset"
 mkdir -p "$ICONSET"
-swift "$SCRIPT_DIR/make_icon.swift" "$ICON_PNG"
+
+SHARED_ICON="$PROJECT_ROOT/ios/EnglishPlayer/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+if [ -f "$SHARED_ICON" ]; then
+  cp "$SHARED_ICON" "$ICON_PNG"
+else
+  swift "$SCRIPT_DIR/make_icon.swift" "$ICON_PNG"
+fi
 
 for sz in 16 32 128 256 512; do
   sips -z "$sz" "$sz" "$ICON_PNG" --out "$ICONSET/icon_${sz}x${sz}.png" >/dev/null
@@ -37,9 +43,9 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<'PLIST'
   <key>CFBundleIdentifier</key>
   <string>com.english-player.desktop</string>
   <key>CFBundleVersion</key>
-  <string>1.0.0</string>
+  <string>2.0.0</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.0.0</string>
+  <string>2.0.0</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleExecutable</key>
@@ -47,30 +53,39 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<'PLIST'
   <key>CFBundleIconFile</key>
   <string>AppIcon</string>
   <key>LSMinimumSystemVersion</key>
-  <string>13.0</string>
+  <string>14.0</string>
   <key>NSHighResolutionCapable</key>
   <true/>
-  <key>NSAppTransportSecurity</key>
-  <dict>
-    <key>NSAllowsLocalNetworking</key>
-    <true/>
-  </dict>
 </dict>
 </plist>
 PLIST
 
-echo "[3/4] Compiling native arm64 binary..."
-swiftc -O \
+echo "[3/4] Compiling pure-Swift native macOS arm64 binary (zero local server)..."
+swiftc -O -parse-as-library \
+  -target arm64-apple-macosx14.0 \
   -framework AppKit \
+  -framework SwiftUI \
+  -framework AVFoundation \
+  -framework CoreMedia \
+  -framework MediaPlayer \
   -framework WebKit \
+  "$PROJECT_ROOT/ios/EnglishPlayer/Models/Models.swift" \
+  "$PROJECT_ROOT/ios/EnglishPlayer/Engine/SentenceEngine.swift" \
+  "$PROJECT_ROOT/ios/EnglishPlayer/Engine/ProgressiveUnlockEngine.swift" \
+  "$PROJECT_ROOT/ios/EnglishPlayer/Engine/RecommenderEngine.swift" \
+  "$SCRIPT_DIR/MacNotchIsland.swift" \
+  "$SCRIPT_DIR/MacLibraryStore.swift" \
+  "$SCRIPT_DIR/MacPlayerController.swift" \
+  "$SCRIPT_DIR/MacThemeAndViews.swift" \
   "$SCRIPT_DIR/EnglishPlayerApp.swift" \
   -o "$APP_BUNDLE/Contents/MacOS/EnglishPlayer"
 
-# Ad-hoc codesign so macOS Gatekeeper & Accessibility treat the bundle cleanly
+# Ad-hoc codesign so macOS Gatekeeper treats the bundle cleanly
 codesign --force --deep --sign - "$APP_BUNDLE" >/dev/null 2>&1 || true
 
 echo "[4/4] Installing to $INSTALL_PATH..."
+killall EnglishPlayer >/dev/null 2>&1 || true
 rm -rf "$INSTALL_PATH"
 cp -R "$APP_BUNDLE" "$INSTALL_PATH"
 
-echo "Built and installed: $INSTALL_PATH"
+echo "Built and installed pure native macOS app: $INSTALL_PATH"

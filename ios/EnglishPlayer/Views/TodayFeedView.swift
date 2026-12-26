@@ -18,6 +18,8 @@ final class FeedClipPlayerController: ObservableObject {
 
     @Published private(set) var currentSentenceIndex: Int? = nil
     @Published private(set) var activeSentence: SentenceSegment? = nil
+    @Published private(set) var liveSentenceProgress: Double = 0
+    @Published private(set) var hasLiveSentence: Bool = false
     @Published private(set) var englishUnlocked: Bool = false
     @Published private(set) var englishVisible: Bool = false
     @Published private(set) var chineseUnlocked: Bool = false
@@ -33,6 +35,7 @@ final class FeedClipPlayerController: ObservableObject {
     private var sentences: [SentenceSegment] = []
     private let unlockEngine = ProgressiveUnlockEngine()
     private var lastLockLoopAt: TimeInterval = 0
+    private var lastClipLoopAt: TimeInterval = 0
     private var lastSavedAt: TimeInterval = 0
     private var timeObserverToken: Any? = nil
     private var loadedVideoPath: String? = nil
@@ -43,6 +46,7 @@ final class FeedClipPlayerController: ObservableObject {
     private let mediumHaptic = UIImpactFeedbackGenerator(style: .medium)
 
     init() {
+        player.automaticallyWaitsToMinimizeStalling = false
         player.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
         configureAudioSession()
     }
@@ -141,6 +145,8 @@ final class FeedClipPlayerController: ObservableObject {
             player.replaceCurrentItem(with: item)
             loadedVideoPath = url.path
             installTimeObserver()
+        } else if timeObserverToken == nil {
+            installTimeObserver()
         }
         detectAspectRatio(for: url, expectedEpisodeId: clip.episode.id)
 
@@ -207,34 +213,35 @@ final class FeedClipPlayerController: ObservableObject {
 
         let now = ProcessInfo.processInfo.systemUptime
 
-        // Single-sentence AB loop lock (takes priority over clip end so last sentence loops cleanly too!)
+        // Single-sentence AB loop lock (trigger tightly at sentence end with zero overshoot)
         if let lockIdx = lockedSentenceIndex,
            sentences.indices.contains(lockIdx),
            isPlaying {
             let lseg = sentences[lockIdx]
-            if sec >= lseg.end + 0.08 && (now - lastLockLoopAt) >= 0.25 {
+            if sec >= lseg.end - 0.01 && (now - lastLockLoopAt) >= 0.20 {
                 lastLockLoopAt = now
-                let res = unlockEngine.handleExplicitSeek(to: lockIdx, isReplay: true, isPreviousJump: false, now: now)
-                store?.recordReplay(poolId: clip.poolId, episode: clip.episode, sentence: lseg)
                 let rate: Float = isSlowReplaying ? 0.75 : 1.0
                 seekToSentence(lockIdx, rate: rate)
+                _ = unlockEngine.handleExplicitSeek(to: lockIdx, isReplay: true, isPreviousJump: false, now: now)
+                store?.recordReplay(poolId: clip.poolId, episode: clip.episode, sentence: lseg)
                 syncState(now: now)
-                if let msg = res.toastMessage {
-                    mediumHaptic.impactOccurred()
-                    showToast(msg, duration: 2.3)
-                }
                 return
             }
         }
 
-        // Seamless Douyin-style auto-loop inside `[clip.startSec, clip.endSec]`
-        if sec >= clip.endSec && isPlaying {
+        // Seamless Douyin-style auto-loop inside `[clip.startSec, clip.endSec]` (debounced so seek never self-cancels)
+        if sec >= clip.endSec && isPlaying && (now - lastClipLoopAt) >= 0.4 {
+            lastClipLoopAt = now
             loopCount += 1
             let rate: Float = isSlowReplaying ? 0.75 : 1.0
             let cm = CMTime(seconds: max(0, clip.startSec), preferredTimescale: 600)
-            player.seek(to: cm, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            player.seek(to: cm, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
+                guard finished else { return }
                 Task { @MainActor in
-                    self?.player.playImmediately(atRate: rate)
+                    guard let self else { return }
+                    self.currentTime = max(0, clip.startSec)
+                    self.syncState(now: ProcessInfo.processInfo.systemUptime)
+                    self.player.playImmediately(atRate: rate)
                 }
             }
             return
@@ -260,8 +267,19 @@ final class FeedClipPlayerController: ObservableObject {
     }
 
     private func syncState(now: TimeInterval) {
+        let liveInsideIdx = SentenceEngine.context(at: currentTime, in: sentences).insideIndex
+        if let inside = liveInsideIdx, sentences.indices.contains(inside) {
+            let seg = sentences[inside]
+            let dur = max(0.15, seg.duration)
+            liveSentenceProgress = min(1.0, max(0.0, (currentTime - seg.start) / dur))
+            hasLiveSentence = true
+        } else {
+            liveSentenceProgress = 0
+            hasLiveSentence = false
+        }
+
         let pending = unlockEngine.activePendingSeekIndex(now: now)
-        let activeIdx = pending ?? unlockEngine.activeIndex ?? SentenceEngine.context(at: currentTime, in: sentences).insideIndex
+        let activeIdx = pending ?? liveInsideIdx ?? unlockEngine.activeIndex
 
         currentSentenceIndex = activeIdx
         if let idx = activeIdx, sentences.indices.contains(idx) {
@@ -328,14 +346,13 @@ final class FeedClipPlayerController: ObservableObject {
         }
     }
 
-    /// Toggle 0.75x slow speed ON / OFF cleanly (tap once to enable 0.75x, tap again to cancel slow mode).
+    /// Toggle 0.75x slow speed ON / OFF cleanly (pure state via Dynamic Island gold bar + button highlight).
     func toggleSlowMode() {
         mediumHaptic.impactOccurred()
         if isSlowReplaying {
             isSlowReplaying = false
             if isPlaying { player.rate = 1.0 }
             updateNowPlaying()
-            showToast("已取消慢速 · 1x", duration: 1.4)
         } else {
             isSlowReplaying = true
             if isPlaying {
@@ -344,7 +361,6 @@ final class FeedClipPlayerController: ObservableObject {
                 play()
             }
             updateNowPlaying()
-            showToast("已开启 0.75x 慢速", duration: 1.4)
         }
     }
 
@@ -357,7 +373,6 @@ final class FeedClipPlayerController: ObservableObject {
         if lockedSentenceIndex != nil {
             lockedSentenceIndex = nil
             lightHaptic.impactOccurred()
-            showToast("已解除单句循环", duration: 1.4)
             return
         }
         let pending = unlockEngine.activePendingSeekIndex(now: now)
@@ -374,7 +389,6 @@ final class FeedClipPlayerController: ObservableObject {
             play()
         }
         syncState(now: now)
-        showToast("已锁定本句循环播放", duration: 1.8)
     }
 
     func previousSentence() {
@@ -588,10 +602,13 @@ struct TodayFeedView: View {
                 }
                 .ignoresSafeArea(edges: .bottom)
 
-                // Top Floating Minimal HUD (Pure Current-Sentence Hairline Bar + Daily Progress)
+                // Dynamic Island flush sentence progress bar (zero backdrop, zero labels)
+                currentSentenceTopBar
+
+                // Top Floating Minimal HUD (Daily Progress)
                 VStack(spacing: 8) {
-                    currentSentenceTopBar
                     topHUD(pool: pool)
+                        .padding(.top, 6)
                     if let toast = feedPlayer.toastText {
                         Text(toast)
                             .font(.caption.weight(.medium))
@@ -906,32 +923,15 @@ struct TodayFeedView: View {
         }
     }
 
-    /// Whisper-minimal single hairline progress bar at the very top showing only the current sentence's progress (zero text/numbers).
+    /// Ultra-minimal current-sentence progress bar flush beneath the iPhone Dynamic Island.
     private var currentSentenceTopBar: some View {
-        let ratio: Double = {
-            guard let seg = feedPlayer.activeSentence else { return 0 }
-            let dur = max(0.15, seg.duration)
-            let elapsed = min(dur, max(0, feedPlayer.currentTime - seg.start))
-            return min(1.0, max(0.0, elapsed / dur))
-        }()
-        let barColor: Color = {
-            if feedPlayer.isSentenceLocked { return EPTheme.green.opacity(0.85) }
-            if feedPlayer.isSlowReplaying { return EPTheme.gold.opacity(0.85) }
-            return Color.white.opacity(0.62)
-        }()
-
-        return GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.10))
-                Capsule()
-                    .fill(barColor)
-                    .frame(width: geo.size.width * ratio)
-            }
-        }
-        .frame(height: 2.5)
-        .padding(.horizontal, 16)
-        .padding(.top, 4)
-        .allowsHitTesting(false)
+        DynamicIslandSentenceBar(
+            progress: feedPlayer.liveSentenceProgress,
+            hasSentence: feedPlayer.hasLiveSentence,
+            isLocked: feedPlayer.isSentenceLocked,
+            isSlow: feedPlayer.isSlowReplaying,
+            isPlaying: feedPlayer.isPlaying
+        )
     }
 
     private func subtitleCircleButton(isActive: Bool, size: CGFloat = 46) -> some View {
