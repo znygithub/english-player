@@ -418,7 +418,7 @@ struct PlayerView: View {
 
             // Vertically Centered Cinema Stage (adapts to each video's natural aspect ratio, 16:9 / 2.39:1 / etc.)
             VStack(spacing: 0) {
-                Spacer().frame(height: max(62, (h - videoH) * 0.40))
+                Spacer().frame(height: max(56, (h - videoH) * 0.34))
 
                 ZStack(alignment: .topLeading) {
                     if isActive && hasFile {
@@ -478,15 +478,16 @@ struct PlayerView: View {
                 .frame(width: w, height: videoH)
                 .shadow(color: .black.opacity(0.65), radius: 18, x: 0, y: 8)
 
-                // Fixed-slot floating cinema subtitles right below the centered 2.39:1 frame
+                // Fixed-slot floating cinema subtitles right below the video frame (clear of right-side buttons)
                 if isActive {
                     fixedSubtitleCanvas(isLandscape: false)
-                        .frame(width: w - 48)
+                        .padding(.leading, 20)
+                        .padding(.trailing, 74)
                         .padding(.top, 12)
                         .allowsHitTesting(false)
                 } else {
                     Color.clear
-                        .frame(width: w - 48, height: 98)
+                        .frame(height: 98)
                         .allowsHitTesting(false)
                 }
 
@@ -494,19 +495,19 @@ struct PlayerView: View {
             }
             .frame(width: w, height: h)
 
-            // Fixed-Position Right-Side 3-Button Column (Subtitle / Lock / Mark) — NEVER shifts on pause/play!
+            // Fixed-Position Right-Side 3-Button Column (Subtitle / Lock / Mark) — always below video & never shifts!
             VStack {
                 Spacer()
                 HStack {
                     Spacer()
-                    VStack(spacing: 16) {
-                        subtitleCircleButton(isActive: isActive, size: 54)
-                        lockCircleButton(isActive: isActive, size: 54)
-                        markCircleButton(isActive: isActive, size: 54)
+                    VStack(spacing: 12) {
+                        subtitleCircleButton(isActive: isActive, size: 46)
+                        lockCircleButton(isActive: isActive, size: 46)
+                        markCircleButton(isActive: isActive, size: 46)
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 196)
+                .padding(.horizontal, 14)
+                .padding(.bottom, 184)
             }
             .frame(width: w, height: h)
 
@@ -597,12 +598,12 @@ struct PlayerView: View {
         .clipped()
     }
 
-    private func subtitleCircleButton(isActive: Bool, size: CGFloat = 54) -> some View {
+    private func subtitleCircleButton(isActive: Bool, size: CGFloat = 46) -> some View {
         let enUnlocked = isActive && controller.englishUnlocked
         let zhUnlocked = isActive && controller.chineseUnlocked
         let isShowing = zhUnlocked ? (controller.englishVisible && controller.chineseVisible) : (enUnlocked && controller.englishVisible)
         let activeTint: Color = zhUnlocked ? EPTheme.subtitleZh : EPTheme.primary
-        let isLarge = size >= 50
+        let isLarge = size >= 45
 
         return Button {
             if isActive { controller.toggleAllUnlockedSubtitles() }
@@ -610,13 +611,13 @@ struct PlayerView: View {
             Group {
                 if zhUnlocked {
                     Text("英中")
-                        .font(.system(size: isLarge ? 15 : 12.5, weight: .bold))
+                        .font(.system(size: isLarge ? 13.5 : 12, weight: .bold))
                 } else if enUnlocked {
                     Text("英")
-                        .font(.system(size: isLarge ? 18 : 15, weight: .bold))
+                        .font(.system(size: isLarge ? 16 : 14, weight: .bold))
                 } else {
                     Image(systemName: "captions.bubble")
-                        .font(.system(size: isLarge ? 21 : 17, weight: .medium))
+                        .font(.system(size: isLarge ? 18 : 16, weight: .medium))
                 }
             }
             .frame(width: size, height: size)
@@ -638,14 +639,14 @@ struct PlayerView: View {
         .buttonStyle(.plain)
     }
 
-    private func lockCircleButton(isActive: Bool, size: CGFloat = 54) -> some View {
+    private func lockCircleButton(isActive: Bool, size: CGFloat = 46) -> some View {
         let locked = isActive && controller.isSentenceLocked
-        let isLarge = size >= 50
+        let isLarge = size >= 45
         return Button {
             if isActive { controller.toggleSentenceLock() }
         } label: {
             Image(systemName: locked ? "repeat.1.circle.fill" : "repeat.1")
-                .font(.system(size: isLarge ? 22 : 18, weight: .semibold))
+                .font(.system(size: isLarge ? 19 : 17, weight: .semibold))
                 .frame(width: size, height: size)
                 .background(
                     locked ? EPTheme.green.opacity(0.28) : Color.black.opacity(0.36),
@@ -663,14 +664,14 @@ struct PlayerView: View {
         .buttonStyle(.plain)
     }
 
-    private func markCircleButton(isActive: Bool, size: CGFloat = 54) -> some View {
+    private func markCircleButton(isActive: Bool, size: CGFloat = 46) -> some View {
         let marked = isActive && controller.isCurrentMarked
-        let isLarge = size >= 50
+        let isLarge = size >= 45
         return Button {
             if isActive { controller.toggleMarkCurrentSentence() }
         } label: {
             Image(systemName: marked ? "bookmark.fill" : "bookmark")
-                .font(.system(size: isLarge ? 22 : 18, weight: .semibold))
+                .font(.system(size: isLarge ? 19 : 17, weight: .semibold))
                 .frame(width: size, height: size)
                 .background(
                     marked ? EPTheme.gold.opacity(0.28) : Color.black.opacity(0.36),
