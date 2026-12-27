@@ -354,9 +354,10 @@ struct PlayerView: View {
         }
     }
 
-    /// Minimal Top Bar: single-line title only (sentence progress bar sits flush beneath the Dynamic Island).
+    /// Minimal Top Bar: single-line title + compact right-side prep/landscape icons.
     private func portraitTopHUD(w: CGFloat, h: CGFloat) -> some View {
-        VStack(spacing: 8) {
+        let activeEp = controller.episode
+        return VStack(spacing: 8) {
             HStack(spacing: 10) {
                 Button {
                     dismiss()
@@ -368,7 +369,7 @@ struct PlayerView: View {
                 }
                 .buttonStyle(.plain)
 
-                if let ep = controller.episode {
+                if let ep = activeEp {
                     Text("\(ep.code) · \(ep.title)")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(.white.opacity(0.86))
@@ -376,6 +377,29 @@ struct PlayerView: View {
                 }
 
                 Spacer(minLength: 8)
+
+                if let ep = activeEp, let prepURL = store.prepGuideURL(for: ep, in: activePoolId) {
+                    Button {
+                        controller.pause()
+                        activePrep = PrepGuideRequest(poolId: activePoolId, episode: ep, fileURL: prepURL)
+                    } label: {
+                        Image(systemName: "book.pages")
+                            .font(.system(size: 14, weight: .medium))
+                            .frame(width: 30, height: 30)
+                            .foregroundStyle(.white.opacity(0.76))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Button {
+                    requestOrientation(.landscapeRight)
+                } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .frame(width: 30, height: 30)
+                        .foregroundStyle(.white.opacity(0.76))
+                }
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, 14)
             .padding(.top, 6)
@@ -530,10 +554,9 @@ struct PlayerView: View {
     /// Fixed outer overlays (always aligned to viewport, completely decoupled from ScrollView paging!)
     private func portraitFixedOverlays(w: CGFloat, h: CGFloat) -> some View {
         let showPausedControls = (!controller.isPlaying || isScrubbing)
-        let activeEp = controller.episode
 
         return ZStack {
-            // Fixed-Position Right-Side 3-Button Column (Subtitle / Lock / 0.75x Slow) — below video & subtitles, never shifts!
+            // Fixed-Position Right-Side 4-Button Column (Subtitle / Lock / 0.75x Slow / Mark) — sits comfortably low, never shifts!
             VStack {
                 Spacer()
                 HStack {
@@ -542,90 +565,48 @@ struct PlayerView: View {
                         subtitleCircleButton(isActive: true, size: 46)
                         lockCircleButton(isActive: true, size: 46)
                         slowCircleButton(isActive: true, size: 46)
+                        markCircleButton(isActive: true, size: 46)
                     }
                 }
                 .padding(.horizontal, 14)
-                .padding(.bottom, 168)
+                .padding(.bottom, 96)
             }
             .frame(width: w, height: h)
 
-            // Bottom Paused Controls Overlay (Mark / Speed / Prep / Landscape + Scrubber; fades in ONLY when paused)
+            // Bottom Paused Scrubber Overlay (sits neatly to the left of the right rail, fades in ONLY when paused)
             VStack {
                 Spacer()
                 if showPausedControls {
-                    VStack(spacing: 12) {
-                        HStack(spacing: 8) {
-                            pausedDockButton(
-                                icon: controller.isCurrentMarked ? "bookmark.fill" : "bookmark",
-                                label: controller.isCurrentMarked ? "已标记" : "标记",
-                                active: controller.isCurrentMarked,
-                                tint: EPTheme.gold
-                            ) {
-                                controller.toggleMarkCurrentSentence()
-                            }
+                    HStack(spacing: 8) {
+                        Text(TimeFmt.mmss(isScrubbing ? scrubValue : controller.currentTime))
+                            .font(.system(size: 11).monospacedDigit())
+                            .foregroundStyle(.white.opacity(0.62))
 
-                            pausedDockButton(
-                                icon: "gauge.with.needle",
-                                label: String(format: "%.2gx", controller.playbackRate),
-                                active: abs(controller.playbackRate - 1.0) > 0.02 && !controller.isSlowReplaying,
-                                tint: EPTheme.primary
-                            ) {
-                                controller.cycleBaseSpeed()
-                            }
-
-                            if let ep = activeEp, let prepURL = store.prepGuideURL(for: ep, in: activePoolId) {
-                                pausedDockButton(
-                                    icon: "book.pages",
-                                    label: "预习",
-                                    active: false,
-                                    tint: EPTheme.primary
-                                ) {
-                                    controller.pause()
-                                    activePrep = PrepGuideRequest(poolId: activePoolId, episode: ep, fileURL: prepURL)
+                        Slider(
+                            value: Binding(
+                                get: { isScrubbing ? scrubValue : controller.currentTime },
+                                set: { val in
+                                    scrubValue = val
+                                    isScrubbing = true
+                                }
+                            ),
+                            in: 0...max(1, controller.duration),
+                            onEditingChanged: { editing in
+                                if !editing {
+                                    controller.seek(to: scrubValue)
+                                    isScrubbing = false
                                 }
                             }
+                        )
+                        .tint(EPTheme.primary)
 
-                            pausedDockButton(
-                                icon: "arrow.up.left.and.arrow.down.right",
-                                label: "横屏",
-                                active: false,
-                                tint: .white
-                            ) {
-                                requestOrientation(.landscapeRight)
-                            }
-                        }
-
-                        // Episode Scrubber (only visible when paused!)
-                        HStack(spacing: 8) {
-                            Text(TimeFmt.mmss(isScrubbing ? scrubValue : controller.currentTime))
-                                .font(.system(size: 11).monospacedDigit())
-                                .foregroundStyle(.white.opacity(0.62))
-
-                            Slider(
-                                value: Binding(
-                                    get: { isScrubbing ? scrubValue : controller.currentTime },
-                                    set: { val in
-                                        scrubValue = val
-                                        isScrubbing = true
-                                    }
-                                ),
-                                in: 0...max(1, controller.duration),
-                                onEditingChanged: { editing in
-                                    if !editing {
-                                        controller.seek(to: scrubValue)
-                                        isScrubbing = false
-                                    }
-                                }
-                            )
-                            .tint(EPTheme.primary)
-
-                            Text(TimeFmt.mmss(controller.duration))
-                                .font(.system(size: 11).monospacedDigit())
-                                .foregroundStyle(.white.opacity(0.62))
-                        }
+                        Text(TimeFmt.mmss(controller.duration))
+                            .font(.system(size: 11).monospacedDigit())
+                            .foregroundStyle(.white.opacity(0.62))
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 96)
+                    .padding(.leading, 16)
+                    .padding(.trailing, 72)
+                    .padding(.bottom, 102)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
             }
@@ -725,6 +706,31 @@ struct PlayerView: View {
         .buttonStyle(.plain)
     }
 
+    private func markCircleButton(isActive: Bool, size: CGFloat = 46) -> some View {
+        let marked = isActive && controller.isCurrentMarked
+        let isLarge = size >= 45
+        return Button {
+            if isActive { controller.toggleMarkCurrentSentence() }
+        } label: {
+            Image(systemName: marked ? "bookmark.fill" : "bookmark")
+                .font(.system(size: isLarge ? 17.5 : 15.5, weight: .semibold))
+                .frame(width: size, height: size)
+                .background(
+                    marked ? EPTheme.gold.opacity(0.28) : Color.black.opacity(0.36),
+                    in: Circle()
+                )
+                .overlay(
+                    Circle().stroke(
+                        marked ? EPTheme.gold.opacity(0.75) : Color.white.opacity(0.16),
+                        lineWidth: 1.0
+                    )
+                )
+                .foregroundStyle(marked ? EPTheme.gold : .white.opacity(0.90))
+                .shadow(color: .black.opacity(0.45), radius: 8, x: 0, y: 3)
+        }
+        .buttonStyle(.plain)
+    }
+
     private func pausedDockButton(
         icon: String,
         label: String,
@@ -771,15 +777,16 @@ struct PlayerView: View {
                     }
                 )
 
-            // Always-accessible fixed-position 3-button cluster at right edge (Subtitle / Lock / 0.75x Slow)
+            // Always-accessible fixed-position 4-button cluster at right edge (Subtitle / Lock / 0.75x Slow / Mark)
             VStack {
                 Spacer()
                 HStack {
                     Spacer()
-                    VStack(spacing: 12) {
-                        subtitleCircleButton(isActive: true, size: 44)
-                        lockCircleButton(isActive: true, size: 44)
-                        slowCircleButton(isActive: true, size: 44)
+                    VStack(spacing: 10) {
+                        subtitleCircleButton(isActive: true, size: 42)
+                        lockCircleButton(isActive: true, size: 42)
+                        slowCircleButton(isActive: true, size: 42)
+                        markCircleButton(isActive: true, size: 42)
                     }
                 }
                 .padding(.trailing, 22)
@@ -791,11 +798,11 @@ struct PlayerView: View {
                 Spacer()
                 fixedSubtitleCanvas(isLandscape: true)
                     .padding(.horizontal, 74)
-                    .padding(.bottom, showControls ? 74 : 20)
+                    .padding(.bottom, 20)
             }
             .allowsHitTesting(false)
 
-            // Minimal controls revealed on pause
+            // Minimal top bar revealed on pause
             if showControls {
                 VStack {
                     HStack {
@@ -827,30 +834,6 @@ struct PlayerView: View {
                     .padding(.top, 16)
 
                     Spacer()
-
-                    HStack(spacing: 12) {
-                        pausedDockButton(
-                            icon: controller.isCurrentMarked ? "bookmark.fill" : "bookmark",
-                            label: controller.isCurrentMarked ? "已标记" : "标记",
-                            active: controller.isCurrentMarked,
-                            tint: EPTheme.gold
-                        ) {
-                            controller.toggleMarkCurrentSentence()
-                        }
-
-                        pausedDockButton(
-                            icon: "gauge.with.needle",
-                            label: String(format: "%.2gx", controller.playbackRate),
-                            active: abs(controller.playbackRate - 1.0) > 0.02 && !controller.isSlowReplaying,
-                            tint: EPTheme.primary
-                        ) {
-                            controller.cycleBaseSpeed()
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(.black.opacity(0.55), in: Capsule())
-                    .padding(.bottom, 16)
                 }
                 .transition(.opacity)
             }

@@ -843,7 +843,7 @@ struct TodayFeedView: View {
         .clipped()
     }
 
-    /// Fixed outer overlays for TodayFeedView (3 right-side buttons + paused controls, never drift on scroll!)
+    /// Fixed outer overlays for TodayFeedView (4 right-side buttons + compact paused controls, never drift on scroll!)
     private func feedFixedOverlays(w: CGFloat, h: CGFloat) -> some View {
         let activeClip = clips.first(where: { $0.id == scrolledClipId }) ?? clips.first
         let clipProgress: Double = {
@@ -853,7 +853,7 @@ struct TodayFeedView: View {
         let showPausedControls = !feedPlayer.isPlaying
 
         return ZStack {
-            // Fixed-Position Right-Side 3-Button Column (Subtitle / Lock / 0.75x Slow) — below video & subtitles!
+            // Fixed-Position Right-Side 4-Button Column (Subtitle / Lock / 0.75x Slow / Mark) — sits comfortably low!
             VStack {
                 Spacer()
                 HStack {
@@ -862,28 +862,20 @@ struct TodayFeedView: View {
                         subtitleCircleButton(isActive: true, size: 46)
                         lockCircleButton(isActive: true, size: 46)
                         slowCircleButton(isActive: true, size: 46)
+                        markCircleButton(isActive: true, size: 46)
                     }
                 }
                 .padding(.horizontal, 14)
-                .padding(.bottom, 168)
+                .padding(.bottom, 96)
             }
             .frame(width: w, height: h)
 
-            // Bottom Paused Controls Overlay (Mark / Prep / Full Episode / Shuffle + Clip Progress Bar)
+            // Bottom Paused Controls Overlay (Prep / Full Episode / Shuffle + Slim Clip Progress Bar, tucked left of right rail)
             VStack {
                 Spacer()
                 if showPausedControls {
-                    VStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 8) {
-                            pausedDockButton(
-                                icon: feedPlayer.isCurrentMarked ? "bookmark.fill" : "bookmark",
-                                label: feedPlayer.isCurrentMarked ? "已标记" : "标记",
-                                active: feedPlayer.isCurrentMarked,
-                                tint: EPTheme.gold
-                            ) {
-                                feedPlayer.toggleMarkCurrentSentence()
-                            }
-
                             if let clip = activeClip,
                                let prepURL = store.prepGuideURL(for: clip.episode, in: clip.poolId) {
                                 pausedDockButton(
@@ -925,11 +917,12 @@ struct TodayFeedView: View {
                             Capsule().fill(Color.white.opacity(0.14))
                             Capsule()
                                 .fill(EPTheme.primary)
-                                .frame(width: max(0, (w - 32) * clipProgress))
+                                .frame(width: max(0, (w - 88) * clipProgress))
                         }
                         .frame(height: 3)
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.leading, 16)
+                    .padding(.trailing, 72)
                     .padding(.bottom, 96)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
@@ -1036,6 +1029,31 @@ struct TodayFeedView: View {
                     )
                 )
                 .foregroundStyle(slowOn ? EPTheme.gold : .white.opacity(0.90))
+                .shadow(color: .black.opacity(0.45), radius: 8, x: 0, y: 3)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func markCircleButton(isActive: Bool, size: CGFloat = 46) -> some View {
+        let marked = isActive && feedPlayer.isCurrentMarked
+        let isLarge = size >= 45
+        return Button {
+            if isActive { feedPlayer.toggleMarkCurrentSentence() }
+        } label: {
+            Image(systemName: marked ? "bookmark.fill" : "bookmark")
+                .font(.system(size: isLarge ? 17.5 : 15.5, weight: .semibold))
+                .frame(width: size, height: size)
+                .background(
+                    marked ? EPTheme.gold.opacity(0.28) : Color.black.opacity(0.36),
+                    in: Circle()
+                )
+                .overlay(
+                    Circle().stroke(
+                        marked ? EPTheme.gold.opacity(0.75) : Color.white.opacity(0.16),
+                        lineWidth: 1.0
+                    )
+                )
+                .foregroundStyle(marked ? EPTheme.gold : .white.opacity(0.90))
                 .shadow(color: .black.opacity(0.45), radius: 8, x: 0, y: 3)
         }
         .buttonStyle(.plain)
