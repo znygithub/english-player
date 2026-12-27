@@ -71,11 +71,30 @@ struct MacSyncView: View {
 
     private var macConnectCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("局域网连接 Mac", systemImage: "wifi")
-                .font(.headline)
-                .foregroundStyle(EPTheme.textPrimary)
+            HStack {
+                Label("局域网自动双向同步", systemImage: "arrow.triangle.2.circlepath.circle.fill")
+                    .font(.headline)
+                    .foregroundStyle(EPTheme.textPrimary)
+                Spacer()
+                Text("每晚 23:30")
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(EPTheme.green.opacity(0.18), in: Capsule())
+                    .foregroundStyle(EPTheme.green)
+            }
 
-            TextField("http://192.168.1.3:8765", text: $store.state.macServerURL)
+            Text("同一 Wi-Fi 下自动通过 Bonjour 发现 Mac（端口 18765），双向合并每日时长、未看字幕/总句数、每集看字幕%、观看进度与重要标记，不会重复累加。")
+                .font(.caption)
+                .foregroundStyle(EPTheme.textSecondary)
+
+            if let lastSync = store.state.lastSyncedAt {
+                Text("上次同步：\(lastSync.formatted(date: .abbreviated, time: .shortened))")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(EPTheme.green)
+            }
+
+            TextField("http://192.168.1.3:18765", text: $store.state.macServerURL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(.URL)
@@ -84,17 +103,17 @@ struct MacSyncView: View {
                 .foregroundStyle(EPTheme.textPrimary)
                 .onSubmit {
                     store.saveState()
-                    Task { await store.fetchRemotePools() }
+                    Task { _ = await store.syncBidirectionalWithMac(silent: false) }
                 }
 
             HStack(spacing: 10) {
                 Button {
                     store.saveState()
-                    Task { await store.fetchRemotePools() }
+                    Task { _ = await store.syncBidirectionalWithMac(silent: false) }
                 } label: {
                     HStack(spacing: 6) {
                         if store.isSyncing { ProgressView().tint(.white) }
-                        Text("连接并发现剧集")
+                        Text("立即与 Mac 双向同步")
                             .font(.subheadline.weight(.semibold))
                     }
                     .frame(maxWidth: .infinity)
@@ -107,11 +126,11 @@ struct MacSyncView: View {
 
                 Button {
                     store.saveState()
-                    Task { await store.pushProgressToMac() }
+                    Task { await store.fetchRemotePools() }
                 } label: {
-                    Text("上传进度")
+                    Text("拉取剧集")
                         .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 14)
                         .padding(.vertical, 12)
                         .background(EPTheme.cardElevated, in: RoundedRectangle(cornerRadius: 11))
                         .foregroundStyle(EPTheme.textPrimary)

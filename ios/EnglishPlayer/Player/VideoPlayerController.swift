@@ -47,6 +47,7 @@ final class VideoPlayerController: ObservableObject {
     private var endObserverToken: NSObjectProtocol? = nil
     private var toastTask: Task<Void, Never>? = nil
     private var lastSavedPosAt: TimeInterval = 0
+    private var lastAudioTickUptime: TimeInterval? = nil
     private weak var store: LibraryStore?
 
     private let lightHaptic = UIImpactFeedbackGenerator(style: .light)
@@ -373,6 +374,20 @@ final class VideoPlayerController: ObservableObject {
             }
         }
 
+        // Accumulate active audio playback duration (all playing audio time, regardless of subtitles)
+        if isPlaying {
+            let uptime = ProcessInfo.processInfo.systemUptime
+            if let prev = lastAudioTickUptime {
+                let dt = uptime - prev
+                if dt > 0 && dt <= 1.5 {
+                    store?.recordLiveAudioTick(dt: dt)
+                }
+            }
+            lastAudioTickUptime = uptime
+        } else {
+            lastAudioTickUptime = nil
+        }
+
         syncPublishedSentenceState(now: now)
 
         // Persist playback position every 3 seconds (episode mode)
@@ -402,13 +417,20 @@ final class VideoPlayerController: ObservableObject {
             let seg = sentences[idx]
             activeSentence = seg
             let st = unlockEngine.state(for: idx)
-            englishUnlocked = st.enUnlocked
-            englishVisible = st.enVisible
-            chineseUnlocked = st.zhUnlocked
-            chineseVisible = st.zhVisible
+            let isAuto = seg.autoShow
+            englishUnlocked = isAuto || st.enUnlocked
+            englishVisible = isAuto || st.enVisible
+            chineseUnlocked = isAuto || st.zhUnlocked
+            chineseVisible = isAuto || st.zhVisible
             blindListenCount = unlockEngine.recentListenCount(for: idx, now: now)
             if let ep = episode {
                 isCurrentMarked = store?.isSentenceMarked(episodeId: ep.id, sentenceIdx: seg.idx) ?? false
+                if isPlaying && liveInsideIdx == idx {
+                    store?.recordLiveSentenceListened(episodeId: ep.id, sentenceIdx: idx, autoShow: isAuto)
+                }
+                if !isAuto && (st.enVisible || st.zhVisible) {
+                    store?.recordSubtitleViewed(poolId: poolId, episode: ep, sentenceIdx: idx)
+                }
             }
         } else {
             activeSentence = nil

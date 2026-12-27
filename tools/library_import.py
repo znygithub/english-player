@@ -425,6 +425,12 @@ def commit_staged_import(
     from library import index_pool
 
     index_pool(resolved_pool_id)
+    try:
+        from non_english_tagger import tag_pool
+
+        tag_pool(manifest_path, dry_run=False)
+    except Exception:
+        pass
     return {
         "ok": True,
         "pool_id": resolved_pool_id,

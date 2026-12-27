@@ -1,0 +1,321 @@
+{
+  "id": "peppa-s01",
+  "title": "Peppa Pig Season 1",
+  "title_zh": "小猪佩奇 第一季",
+  "video_dir": "/Users/neil/小猪佩奇/Peppa Pig Season 1.1080p",
+  "ass_dir": "/Users/neil/小猪佩奇/subs",
+  "episodes": [
+    {
+      "num": 1,
+      "title": "Muddy Puddles · 泥坑",
+      "video": "1-01.Muddy.Puddles.mp4",
+      "ass": "1-01.Muddy.Puddles.ass"
+    },
+    {
+      "num": 2,
+      "title": "Mr Dinosaur Is Lost · 恐龙先生不见了",
+      "video": "1-02.Mr.Dinosaur.Is.Lost.mp4",
+      "ass": "1-02.Mr.Dinosaur.Is.Lost.ass"
+    },
+    {
+      "num": 3,
+      "title": "Best Friend · 最好的朋友",
+      "video": "1-03.Best.Friend.mp4",
+      "ass": "1-03.Best.Friend.ass"
+    },
+    {
+      "num": 4,
+      "title": "Polly Parrot · 鹦鹉波利",
+      "video": "1-04.Polly.Parrot.mp4",
+      "ass": "1-04.Polly.Parrot.ass"
+    },
+    {
+      "num": 5,
+      "title": "Hide and Seek · 捉迷藏",
+      "video": "1-05.Hide.and.Seek.mp4",
+      "ass": "1-05.Hide.and.Seek.ass"
+    },
+    {
+      "num": 6,
+      "title": "The Playgroup · 乔治第一天上幼儿园",
+      "video": "1-06.The.Playgroup.mp4",
+      "ass": "1-06.The.Playgroup.ass"
+    },
+    {
+      "num": 7,
+      "title": "Mummy Pig at Work · 猪妈妈在工作",
+      "video": "1-07.Mummy.Pig.at.Work.mp4",
+      "ass": "1-07.Mummy.Pig.at.Work.ass"
+    },
+    {
+      "num": 8,
+      "title": "The Piggy in the Middle · 中间的小猪",
+      "video": "1-08.The.Piggy.in.the.Middle.mp4",
+      "ass": "1-08.The.Piggy.in.the.Middle.ass"
+    },
+    {
+      "num": 9,
+      "title": "Daddy Loses his Glasses · 爸爸的眼镜不见了",
+      "video": "1-09.Daddy.Loses.his.Glasses.mp4",
+      "ass": "1-09.Daddy.Loses.his.Glasses.ass"
+    },
+    {
+      "num": 10,
+      "title": "Gardening · 花园种菜",
+      "video": "1-10.Gardening.mp4",
+      "ass": "1-10.Gardening.ass"
+    },
+    {
+      "num": 11,
+      "title": "Hiccups · 打嗝",
+      "video": "1-11.Hiccups.mp4",
+      "ass": "1-11.Hiccups.ass"
+    },
+    {
+      "num": 12,
+      "title": "Bicycles · 自行车",
+      "video": "1-12.Bicycles.mp4",
+      "ass": "1-12.Bicycles.ass"
+    },
+    {
+      "num": 13,
+      "title": "Secrets · 秘密",
+      "video": "1-13.Secrets.mp4",
+      "ass": "1-13.Secrets.ass"
+    },
+    {
+      "num": 14,
+      "title": "Flying a Kite · 放风筝",
+      "video": "1-14.Flying.a.Kite.mp4",
+      "ass": "1-14.Flying.a.Kite.ass"
+    },
+    {
+      "num": 15,
+      "title": "Picnic · 野餐",
+      "video": "1-15.Picnic.mp4",
+      "ass": "1-15.Picnic.ass"
+    },
+    {
+      "num": 16,
+      "title": "Musical Instruments · 乐器",
+      "video": "1-16.Musical.Instruments.mp4",
+      "ass": "1-16.Musical.Instruments.ass"
+    },
+    {
+      "num": 17,
+      "title": "Frogs and Worms and Butterflies · 青蛙，小虫和蝴蝶",
+      "video": "1-17.Frogs.and.Worms.and.Butterflies.mp4",
+      "ass": "1-17.Frogs.and.Worms.and.Butterflies.ass"
+    },
+    {
+      "num": 18,
+      "title": "Dressing Up · 装扮游戏",
+      "video": "1-18.Dressing.Up.mp4",
+      "ass": "1-18.Dressing.Up.ass"
+    },
+    {
+      "num": 19,
+      "title": "New Shoes · 新鞋子",
+      "video": "1-19.New.Shoes.mp4",
+      "ass": "1-19.New.Shoes.ass"
+    },
+    {
+      "num": 20,
+      "title": "The School Fete · 学校游园会",
+      "video": "1-20.The.School.Fete.mp4",
+      "ass": "1-20.The.School.Fete.ass"
+    },
+    {
+      "num": 21,
+      "title": "Mummy Pig's Birthday · 猪妈妈的生日",
+      "video": "1-21.Mummy.Pig's.Birthday.mp4",
+      "ass": "1-21.Mummy.Pig's.Birthday.ass"
+    },
+    {
+      "num": 22,
+      "title": "Tooth Fairy · 牙仙子",
+      "video": "1-22.Tooth.Fairy.mp4",
+      "ass": "1-22.Tooth.Fairy.ass"
+    },
+    {
+      "num": 23,
+      "title": "The New Car · 新车",
+      "video": "1-23.The.New.Car.mp4",
+      "ass": "1-23.The.New.Car.ass"
+    },
+    {
+      "num": 24,
+      "title": "Treasure Hunt · 寻宝",
+      "video": "1-24.Treasure.Hunt.mp4",
+      "ass": "1-24.Treasure.Hunt.ass"
+    },
+    {
+      "num": 25,
+      "title": "Not Very Well · 不太好",
+      "video": "1-25.Not.Very.Well.mp4",
+      "ass": "1-25.Not.Very.Well.ass"
+    },
+    {
+      "num": 26,
+      "title": "Snow · 下雪了",
+      "video": "1-26.Snow.mp4",
+      "ass": "1-26.Snow.ass"
+    },
+    {
+      "num": 27,
+      "title": "Windy Castle · 风息堡",
+      "video": "1-27.Windy.Castle.mp4",
+      "ass": "1-27.Windy.Castle.ass"
+    },
+    {
+      "num": 28,
+      "title": "My Cousin Chloe · 我的堂姐克洛伊",
+      "video": "1-28.My.Cousin.Chloe.mp4",
+      "ass": "1-28.My.Cousin.Chloe.ass"
+    },
+    {
+      "num": 29,
+      "title": "Pancakes · 煎饼",
+      "video": "1-29.Pancakes.mp4",
+      "ass": "1-29.Pancakes.ass"
+    },
+    {
+      "num": 30,
+      "title": "Babysitting · 照顾小孩",
+      "video": "1-30.Babysitting.mp4",
+      "ass": "1-30.Babysitting.ass"
+    },
+    {
+      "num": 31,
+      "title": "Ballet Lesson · 芭蕾舞课程",
+      "video": "1-31.Ballet.Lesson.mp4",
+      "ass": "1-31.Ballet.Lesson.ass"
+    },
+    {
+      "num": 32,
+      "title": "Thunderstorm · 暴风雨",
+      "video": "1-32.Thunderstorm.mp4",
+      "ass": "1-32.Thunderstorm.ass"
+    },
+    {
+      "num": 33,
+      "title": "Cleaning the Car · 清洁汽车",
+      "video": "1-33.Cleaning.the.Car.mp4",
+      "ass": "1-33.Cleaning.the.Car.ass"
+    },
+    {
+      "num": 34,
+      "title": "Lunch · 午餐",
+      "video": "1-34.Lunch.mp4",
+      "ass": "1-34.Lunch.ass"
+    },
+    {
+      "num": 35,
+      "title": "Camping · 露营",
+      "video": "1-35.Camping.mp4",
+      "ass": "1-35.Camping.ass"
+    },
+    {
+      "num": 36,
+      "title": "Sleepy Princess · 沉睡公主",
+      "video": "1-36.Sleepy.Princess.mp4",
+      "ass": "1-36.Sleepy.Princess.ass"
+    },
+    {
+      "num": 37,
+      "title": "The Tree House · 树屋",
+      "video": "1-37.The.Tree.House.mp4",
+      "ass": "1-37.The.Tree.House.ass"
+    },
+    {
+      "num": 38,
+      "title": "Fancy Dress Party · 化装舞会",
+      "video": "1-38.Fancy.Dress.Party.mp4",
+      "ass": "1-38.Fancy.Dress.Party.ass"
+    },
+    {
+      "num": 39,
+      "title": "The Museum · 博物馆",
+      "video": "1-39.The.Museum.mp4",
+      "ass": "1-39.The.Museum.ass"
+    },
+    {
+      "num": 40,
+      "title": "Very Hot Day · 酷暑难当",
+      "video": "1-40.Very.Hot.Day.mp4",
+      "ass": "1-40.Very.Hot.Day.ass"
+    },
+    {
+      "num": 41,
+      "title": "Chloe's Puppet Show · 克洛伊的木偶表演",
+      "video": "1-41.Chloe's.Puppet.Show.mp4",
+      "ass": "1-41.Chloe's.Puppet.Show.ass"
+    },
+    {
+      "num": 42,
+      "title": "Daddy Gets Fit · 爸爸减肥",
+      "video": "1-42.Daddy.Gets.Fit.mp4",
+      "ass": "1-42.Daddy.Gets.Fit.ass"
+    },
+    {
+      "num": 43,
+      "title": "Tidying Up · 整理房间",
+      "video": "1-43.Tidying.Up.mp4",
+      "ass": "1-43.Tidying.Up.ass"
+    },
+    {
+      "num": 44,
+      "title": "The Playground · 操场",
+      "video": "1-44.The.Playground.mp4",
+      "ass": "1-44.The.Playground.ass"
+    },
+    {
+      "num": 45,
+      "title": "Daddy Puts Up a Picture · 爸爸挂相片",
+      "video": "1-45.Daddy.Puts.Up.a.Picture.mp4",
+      "ass": "1-45.Daddy.Puts.Up.a.Picture.ass"
+    },
+    {
+      "num": 46,
+      "title": "At the Beach · 去海边玩",
+      "video": "1-46.At.the.Beach.mp4",
+      "ass": "1-46.At.the.Beach.ass"
+    },
+    {
+      "num": 47,
+      "title": "Mr Skinny Legs · 瘦腿先生",
+      "video": "1-47.Mr.Skinny.Legs.mp4",
+      "ass": "1-47.Mr.Skinny.Legs.ass"
+    },
+    {
+      "num": 48,
+      "title": "Grandpa Pig's Boat · 猪爷爷的船",
+      "video": "1-48.Grandpa.Pig's.Boat.mp4",
+      "ass": "1-48.Grandpa.Pig's.Boat.ass"
+    },
+    {
+      "num": 49,
+      "title": "Shopping · 购物",
+      "video": "1-49.Shopping.mp4",
+      "ass": "1-49.Shopping.ass"
+    },
+    {
+      "num": 50,
+      "title": "My Birthday Party · 我的生日派对",
+      "video": "1-50.My.Birthday.Party.mp4",
+      "ass": "1-50.My.Birthday.Party.ass"
+    },
+    {
+      "num": 51,
+      "title": "Daddy's Movie Camera · 爸爸的摄像机",
+      "video": "1-51.Daddy's.Movie.Camera.mp4",
+      "ass": "1-51.Daddy's.Movie.Camera.ass"
+    },
+    {
+      "num": 52,
+      "title": "The School Play · 学校戏剧",
+      "video": "1-52.The.School.Play.mp4",
+      "ass": "1-52.The.School.Play.ass"
+    }
+  ]
+}

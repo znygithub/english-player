@@ -1,6 +1,7 @@
 import Foundation
 import AppKit
 import AVFoundation
+import NaturalLanguage
 
 // MARK: - Raw Local Library JSON Models (reads /Users/neil/english-player/library/*.json directly)
 
@@ -177,21 +178,52 @@ enum ASSParser {
             return a.end < b.end
         }
 
+        let recognizer = NLLanguageRecognizer()
         var results: [SentenceSegment] = []
         for cue in cues {
             if let last = results.last,
                abs(last.start - cue.start) < 0.05 && abs(last.end - cue.end) < 0.05 && last.textEn == cue.en {
                 continue
             }
+            let autoShow = isNonEnglishText(cue.en, recognizer: recognizer)
             results.append(SentenceSegment(
                 idx: results.count,
                 start: cue.start,
                 end: cue.end,
                 textEn: cue.en,
-                textZh: cue.zh
+                textZh: cue.zh,
+                autoShow: autoShow
             ))
         }
         return results
+    }
+
+    /// Built-in universal non-English detector for fallback raw `.ass` parsing (matches `tools/non_english_tagger.py`).
+    private static func isNonEnglishText(_ raw: String, recognizer: NLLanguageRecognizer) -> Bool {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return false }
+        // Ignore leaked CJK fansub credits
+        if text.range(of: "[\\u{3400}-\\u{9FFF}]", options: .regularExpression) != nil {
+            return false
+        }
+        // Non-Latin scripts (Cyrillic, Greek, Hebrew, Arabic, Kana, Hangul) or Spanish inverted punctuation
+        if text.range(of: "[¿¡\\u{0370}-\\u{03FF}\\u{0400}-\\u{04FF}\\u{0590}-\\u{05FF}\\u{0600}-\\u{06FF}\\u{3040}-\\u{30FF}\\u{AC00}-\\u{D7AF}]", options: .regularExpression) != nil {
+            return true
+        }
+        let words = text.split { !$0.isLetter && $0 != "'" }
+        guard words.count >= 2 else { return false }
+        recognizer.reset()
+        recognizer.processString(text)
+        let hyps = recognizer.languageHypotheses(withMaximum: 3)
+        let enProb = hyps[.english] ?? 0.0
+        guard let top = hyps.max(by: { $0.value < $1.value }), top.key != .english else {
+            return false
+        }
+        let hasDiacritic = text.range(of: "[\\u{00C0}-\\u{00FF}]", options: .regularExpression) != nil
+        if hasDiacritic {
+            return top.value >= 0.65 && enProb <= 0.05
+        }
+        return words.count >= 3 && top.value >= 0.88 && enProb <= 0.02
     }
 }
 
@@ -205,11 +237,24 @@ struct ResolvedEpisodeMedia {
     let isNativePlayable: Bool
 }
 
+struct WeekDayActivity: Identifiable {
+    let id: String          // yyyy-MM-dd
+    let shortWeekday: String // 一..日
+    let headerTitle: String  // 今日精听 or 周六 · 12/26
+    let shortDate: String    // 12/26
+    let sentences: Int
+    let blindSentences: Int
+    let listeningSeconds: Double
+    let isToday: Bool
+    let isFuture: Bool
+}
+
 @MainActor
 final class MacLibraryStore: ObservableObject {
     @Published private(set) var pools: [PoolManifest] = []
     @Published var state: AppLearningState = AppLearningState()
     @Published private(set) var thumbnails: [String: NSImage] = [:]
+    @Published var activeFeedClipIndex: Int? = nil
     @Published private(set) var mediaMap: [String: ResolvedEpisodeMedia] = [:]
 
     let projectRootURL: URL
@@ -219,6 +264,7 @@ final class MacLibraryStore: ObservableObject {
     private let thumbCacheURL: URL
     private let activeMPVRecordURL: URL
     private var activeMPVProcess: Process? = nil
+    private var activeMPVPid: Int32? = nil
     private var activeMPVPoolId: String? = nil
     private var activeMPVEpisode: EpisodeManifest? = nil
     private var activeMPVEventsURL: URL? = nil
@@ -226,7 +272,37 @@ final class MacLibraryStore: ObservableObject {
     private var activeMPVParsedLines: Int = 0
     private var mpvSyncTimer: Timer? = nil
     private var mpvRightShiftGlobalMonitor: Any? = nil
+    private var mpvScrollGlobalMonitor: Any? = nil
+    private var mpvFeedSwipeGlobalMonitor: Any? = nil
     private var mpvRightShiftPollTimer: Timer? = nil
+    private final class ObservedMPVContext: @unchecked Sendable {
+        private let lock = NSLock()
+        private var _episode: EpisodeManifest
+        private var _sentences: [SentenceSegment]
+
+        init(episode: EpisodeManifest) {
+            self._episode = episode
+            self._sentences = episode.sentences
+        }
+
+        func update(episode: EpisodeManifest) {
+            lock.lock()
+            self._episode = episode
+            self._sentences = episode.sentences
+            lock.unlock()
+        }
+
+        func snapshot() -> (episode: EpisodeManifest, sentences: [SentenceSegment]) {
+            lock.lock()
+            let snap = (_episode, _sentences)
+            lock.unlock()
+            return snap
+        }
+    }
+
+    private var activeFeedPoolId: String? = nil
+    private var activeFeedClips: [FeedClip] = []
+    private var mpvObservedContext: ObservedMPVContext? = nil
     private var mpvRightShiftDown: Bool = false
     private var mpvIPCObserverFd: Int32 = -1
     private var mpvIPCObserverGeneration: Int = 0
@@ -234,13 +310,23 @@ final class MacLibraryStore: ObservableObject {
     private var mpvLivePaused: Bool = false
     private var mpvLiveSlow: Bool = false
     private var mpvLiveLocked: Bool = false
+    private var mpvLastCountedSentenceKey: String? = nil
+    private var mpvLastCountedAt: TimeInterval = 0
+    private var mpvLastPlayingTickAt: TimeInterval? = nil
+    private var mpvLastActivitySaveAt: TimeInterval = 0
+    private var dailySubViewedKeys: Set<String> = []
+    private var libraryWatcherFD: Int32 = -1
+    private var libraryWatcherSource: DispatchSourceFileSystemObject? = nil
+    private var libraryRescanWorkItem: DispatchWorkItem? = nil
     private var willTerminateObserver: NSObjectProtocol? = nil
+    private var lanSyncServer: MacLANSyncServer? = nil
 
     private struct ActiveMPVRecord: Codable {
         let pid: Int32
         let poolId: String
         let episodeId: String
         let eventsPath: String
+        let ipcSocketPath: String?
     }
 
     init(projectRoot: String = "/Users/neil/english-player") {
@@ -257,7 +343,16 @@ final class MacLibraryStore: ObservableObject {
 
         loadState()
         scanLocalLibrary()
+        startLibraryDirectoryWatcher()
         pruneStaleRuntimeFiles()
+        startLANSyncServer()
+        // Defer reattach until after SwiftUI finishes its initial @StateObject graph transaction
+        // (creating the Notch NSPanel's NSHostingView re-entrantly inside StateObject.init crashes AttributeGraph!)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+            Task { @MainActor in
+                self?.reattachSurvivingMPVIfNeeded()
+            }
+        }
 
         willTerminateObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification,
@@ -265,14 +360,123 @@ final class MacLibraryStore: ObservableObject {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
+                self?.lanSyncServer?.stop()
                 self?.stopActiveMPV()
             }
         }
     }
 
+    private func startLANSyncServer() {
+        let server = MacLANSyncServer { [weak self] remoteState in
+            guard let self else { return remoteState }
+            let merged = StateSyncMerger.merge(local: self.state, remote: remoteState)
+            self.state = merged
+            self.saveState()
+            return merged
+        }
+        server.start()
+        self.lanSyncServer = server
+    }
+
+    private var resolvedActiveMPVPid: Int32? {
+        if let proc = activeMPVProcess, proc.isRunning {
+            return proc.processIdentifier
+        }
+        if let pid = activeMPVPid, pid > 0, kill(pid, 0) == 0 {
+            return pid
+        }
+        return nil
+    }
+
     var hasTrackedMPV: Bool {
-        if activeMPVProcess?.isRunning == true { return true }
+        if resolvedActiveMPVPid != nil { return true }
         return FileManager.default.fileExists(atPath: activeMPVRecordURL.path)
+    }
+
+    private func ipcSocketPath(forMPVPid pid: Int32) -> String? {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/bin/ps")
+        proc.arguments = ["-p", "\(pid)", "-o", "args="]
+        let pipe = Pipe()
+        proc.standardOutput = pipe
+        proc.standardError = FileHandle.nullDevice
+        do {
+            try proc.run()
+        } catch {
+            return nil
+        }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        proc.waitUntilExit()
+        guard let line = String(data: data, encoding: .utf8) else { return nil }
+        let prefix = "--input-ipc-server="
+        guard let range = line.range(of: prefix) else { return nil }
+        let tail = line[range.upperBound...]
+        let sock = String(tail.prefix(while: { !$0.isWhitespace }))
+        return sock.isEmpty ? nil : sock
+    }
+
+    /// Seamlessly reattach the Notch progress bar, IME-proof keys, and live stats if mpv survived an app restart/upgrade.
+    private func reattachSurvivingMPVIfNeeded() {
+        guard activeMPVProcess == nil,
+              let rec = readPersistedMPVRecord(),
+              rec.pid > 0,
+              kill(rec.pid, 0) == 0
+        else { return }
+
+        guard let pool = pools.first(where: { $0.id == rec.poolId }),
+              let episode = pool.episodes.first(where: { $0.id == rec.episodeId })
+        else { return }
+
+        let sockPath = rec.ipcSocketPath ?? ipcSocketPath(forMPVPid: rec.pid)
+        guard let sockPath, FileManager.default.fileExists(atPath: sockPath) else { return }
+
+        self.activeMPVPid = rec.pid
+        self.activeMPVPoolId = rec.poolId
+        self.activeMPVEpisode = episode
+        self.activeMPVEventsURL = URL(fileURLWithPath: rec.eventsPath)
+        self.activeMPVIPCSocketURL = URL(fileURLWithPath: sockPath)
+        // Skip already-written lines in eventsPath so reattaching never double-counts historical replays
+        if let existing = try? String(contentsOfFile: rec.eventsPath, encoding: .utf8) {
+            self.activeMPVParsedLines = existing.components(separatedBy: .newlines).filter { !$0.isEmpty }.count
+        } else {
+            self.activeMPVParsedLines = 0
+        }
+        self.startMPVRightShiftMonitor()
+        self.startMPVIPCObserver(socketPath: sockPath, episode: episode)
+        self.mpvSyncTimer?.invalidate()
+        self.mpvSyncTimer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.syncActiveMPVProgress()
+            }
+        }
+    }
+
+    /// Zero-CPU kernel watcher on `/Users/neil/english-player/library`: automatically reloads pools whenever a new show/movie JSON is added or edited!
+    private func startLibraryDirectoryWatcher() {
+        let fd = open(libraryDirURL.path, O_EVTONLY)
+        guard fd >= 0 else { return }
+        libraryWatcherFD = fd
+        let source = DispatchSource.makeFileSystemObjectSource(
+            fileDescriptor: fd,
+            eventMask: [.write, .rename, .delete, .extend],
+            queue: .main
+        )
+        source.setEventHandler { [weak self] in
+            guard let self else { return }
+            self.libraryRescanWorkItem?.cancel()
+            let work = DispatchWorkItem { [weak self] in
+                Task { @MainActor in
+                    self?.scanLocalLibrary()
+                }
+            }
+            self.libraryRescanWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+        }
+        source.setCancelHandler { [fd] in
+            close(fd)
+        }
+        libraryWatcherSource = source
+        source.resume()
     }
 
     var currentPool: PoolManifest? {
@@ -682,6 +886,54 @@ final class MacLibraryStore: ObservableObject {
         state.lastFeedPositionByPool?[poolId]
     }
 
+    static let globalFeedKey = "__global__"
+
+    func poolTitle(for poolId: String) -> String {
+        pools.first(where: { $0.id == poolId })?.titleZh ?? poolId
+    }
+
+    func findEpisode(poolId: String, episodeId: String) -> EpisodeManifest? {
+        if let p = pools.first(where: { $0.id == poolId }),
+           let ep = p.episodes.first(where: { $0.id == episodeId }) {
+            return ep
+        }
+        for p in pools {
+            if let ep = p.episodes.first(where: { $0.id == episodeId }) {
+                return ep
+            }
+        }
+        return nil
+    }
+
+    func savedGlobalFeedClips() -> [FeedClip]? {
+        guard let specs = state.savedFeedClipsByPool?[Self.globalFeedKey], !specs.isEmpty else { return nil }
+        var epLookup: [String: (String, EpisodeManifest)] = [:]
+        for p in pools {
+            for ep in p.episodes { epLookup[ep.id] = (p.id, ep) }
+        }
+        let hydrated: [FeedClip] = specs.compactMap { s in
+            guard let (pid, ep) = epLookup[s.episodeId] else { return nil }
+            return FeedClip(
+                id: s.id,
+                poolId: pid,
+                episode: ep,
+                focusSentenceIdx: s.focusSentenceIdx,
+                startSentenceIdx: s.startSentenceIdx,
+                endSentenceIdx: s.endSentenceIdx,
+                startSec: s.startSec,
+                endSec: s.endSec,
+                reasonLabel: s.reasonLabel,
+                urgencyScore: 1.0,
+                isColdStart: s.isColdStart
+            )
+        }
+        return hydrated.isEmpty ? nil : hydrated
+    }
+
+    func saveGlobalFeedClips(_ clips: [FeedClip]) {
+        saveFeedClips(clips, for: Self.globalFeedKey)
+    }
+
     func savedFeedClips(for pool: PoolManifest) -> [FeedClip]? {
         guard let specs = state.savedFeedClipsByPool?[pool.id], !specs.isEmpty else { return nil }
         let epById = Dictionary(uniqueKeysWithValues: pool.episodes.map { ($0.id, $0) })
@@ -721,6 +973,7 @@ final class MacLibraryStore: ObservableObject {
         var map = state.savedFeedClipsByPool ?? [:]
         map[poolId] = specs
         state.savedFeedClipsByPool = map
+        state.feedUpdatedAt = Date()
         saveState()
     }
 
@@ -732,7 +985,55 @@ final class MacLibraryStore: ObservableObject {
         var posMap = state.lastFeedPositionByPool ?? [:]
         posMap[poolId] = positionSec
         state.lastFeedPositionByPool = posMap
+        state.feedUpdatedAt = Date()
         saveState()
+    }
+
+    func recordSubtitleViewed(poolId: String, episode: EpisodeManifest, sentenceIdx: Int) {
+        guard sentenceIdx >= 0 else { return }
+        if episode.sentences.indices.contains(sentenceIdx), episode.sentences[sentenceIdx].autoShow {
+            return
+        }
+        var dirty = false
+        var prog = progress(for: episode, poolId: poolId)
+        var epSet = Set(prog.subtitleViewedIndices ?? [])
+        if epSet.insert(sentenceIdx).inserted {
+            prog.subtitleViewedIndices = epSet.sorted()
+            prog.lastWatchedAt = Date()
+            state.episodeProgress[episode.id] = prog
+            dirty = true
+        }
+
+        // Record exact unique sentence key in today's DailyActivity (guarantees blind / total is always exact!)
+        let today = Self.dayKey()
+        let sentKey = "\(episode.id)#\(sentenceIdx)"
+        var act = state.dailyActivity[today] ?? DailyActivity(
+            dayKey: today,
+            sentencesTouched: 0,
+            replays: 0,
+            marks: 0,
+            trainingCompleted: 0,
+            listeningSeconds: 0,
+            subtitleViewedSentences: 0,
+            listenedSentenceKeys: [],
+            subtitleViewedSentenceKeys: []
+        )
+        var listenedSet = Set(act.listenedSentenceKeys ?? [])
+        var viewedSet = Set(act.subtitleViewedSentenceKeys ?? [])
+        let insertedListened = listenedSet.insert(sentKey).inserted
+        let insertedViewed = viewedSet.insert(sentKey).inserted
+        if insertedListened || insertedViewed {
+            act.listenedSentenceKeys = Array(listenedSet)
+            act.subtitleViewedSentenceKeys = Array(viewedSet)
+            act.sentencesTouched = listenedSet.union(viewedSet).count
+            act.subtitleViewedSentences = viewedSet.count
+            state.dailyActivity[today] = act
+            dirty = true
+        }
+
+        if dirty {
+            saveState()
+        }
     }
 
     func recordReplay(poolId: String, episode: EpisodeManifest, sentence: SentenceSegment) {
@@ -764,13 +1065,18 @@ final class MacLibraryStore: ObservableObject {
         rec.stabilityDays = max(0.5, rec.stabilityDays * 0.85)
         state.sentenceMemory[key] = rec
 
-        touchDailyActivity(replays: 1, marks: 0, sentences: 1)
+        if !sentence.autoShow {
+            touchDailyActivity(replays: 1, marks: 0, sentenceKey: key)
+        }
         saveState()
     }
 
     @discardableResult
-    func toggleMark(poolId: String, episode: EpisodeManifest, sentence: SentenceSegment) -> Bool {
+    func setSentenceMarked(poolId: String, episode: EpisodeManifest, sentence: SentenceSegment, marked: Bool) -> Bool {
         let key = "\(episode.id)#\(sentence.idx)"
+        let alreadyMarked = state.sentenceMemory[key]?.isMarked ?? false
+        if alreadyMarked == marked { return marked }
+
         var rec = state.sentenceMemory[key] ?? SentenceMemoryRecord(
             poolId: poolId,
             episodeId: episode.id,
@@ -788,7 +1094,7 @@ final class MacLibraryStore: ObservableObject {
             trainingAttempts: 0,
             trainingCorrect: 0
         )
-        rec.isMarked.toggle()
+        rec.isMarked = marked
         rec.lastReviewedAt = Date()
         state.sentenceMemory[key] = rec
 
@@ -796,11 +1102,17 @@ final class MacLibraryStore: ObservableObject {
         prog.markCount = state.sentenceMemory.values.filter { $0.episodeId == episode.id && $0.isMarked }.count
         state.episodeProgress[episode.id] = prog
 
-        if rec.isMarked {
-            touchDailyActivity(replays: 0, marks: 1, sentences: 1)
+        if marked {
+            touchDailyActivity(replays: 0, marks: 1, sentences: 0)
         }
         saveState()
         return rec.isMarked
+    }
+
+    @discardableResult
+    func toggleMark(poolId: String, episode: EpisodeManifest, sentence: SentenceSegment) -> Bool {
+        let currentlyMarked = isSentenceMarked(episodeId: episode.id, sentenceIdx: sentence.idx)
+        return setSentenceMarked(poolId: poolId, episode: episode, sentence: sentence, marked: !currentlyMarked)
     }
 
     func isSentenceMarked(episodeId: String, sentenceIdx: Int) -> Bool {
@@ -836,7 +1148,9 @@ final class MacLibraryStore: ObservableObject {
         }
         rec.lastReviewedAt = Date()
         state.sentenceMemory[key] = rec
-        touchDailyActivity(replays: 0, marks: 0, sentences: 1)
+        if !item.sentence.autoShow {
+            touchDailyActivity(replays: 0, marks: 0, sentenceKey: key)
+        }
         saveState()
     }
 
@@ -860,7 +1174,134 @@ final class MacLibraryStore: ObservableObject {
     }
 
     func todaySentencesCount() -> Int {
-        state.dailyActivity[Self.dayKey()]?.sentencesTouched ?? 0
+        state.dailyActivity[Self.dayKey()]?.totalUniqueSentences ?? 0
+    }
+
+    func todayBlindSentencesCount() -> Int {
+        state.dailyActivity[Self.dayKey()]?.blindSentencesCount ?? 0
+    }
+
+    /// Monday ("一") through Sunday ("日") of the current calendar week for the sidebar card.
+    func currentWeekActivity(now: Date = Date()) -> [WeekDayActivity] {
+        var cal = Calendar(identifier: .gregorian)
+        cal.firstWeekday = 2 // Monday
+        let todayStart = cal.startOfDay(for: now)
+        let weekdayComp = cal.component(.weekday, from: todayStart) // 1=Sun, 2=Mon .. 7=Sat
+        let daysSinceMonday = (weekdayComp + 5) % 7
+        guard let monday = cal.date(byAdding: .day, value: -daysSinceMonday, to: todayStart) else {
+            return []
+        }
+
+        let shortNames = ["一", "二", "三", "四", "五", "六", "日"]
+        let fullNames = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+        let mdFmt = DateFormatter()
+        mdFmt.locale = Locale(identifier: "en_US_POSIX")
+        mdFmt.dateFormat = "M/d"
+
+        let todayKey = Self.dayKey(for: todayStart)
+        return (0..<7).compactMap { offset in
+            guard let day = cal.date(byAdding: .day, value: offset, to: monday) else { return nil }
+            let key = Self.dayKey(for: day)
+            let isToday = (key == todayKey)
+            let isFuture = day > todayStart
+            let md = mdFmt.string(from: day)
+            let act = state.dailyActivity[key]
+            let count = act?.totalUniqueSentences ?? 0
+            let blindCount = act?.blindSentencesCount ?? 0
+            let listenSec = act?.totalListeningSeconds ?? 0
+            return WeekDayActivity(
+                id: key,
+                shortWeekday: shortNames[offset],
+                headerTitle: isToday ? "今日精听" : "\(fullNames[offset]) · \(md)",
+                shortDate: md,
+                sentences: count,
+                blindSentences: blindCount,
+                listeningSeconds: listenSec,
+                isToday: isToday,
+                isFuture: isFuture
+            )
+        }
+    }
+
+    func todayListeningSeconds() -> Double {
+        state.dailyActivity[Self.dayKey()]?.totalListeningSeconds ?? 0
+    }
+
+    /// Accumulates real wall-clock audio listening duration strictly while audio is playing (never while paused/idle).
+    /// Stored per-device ("mac") so Mac <-> iOS CRDT syncs never double-count.
+    private func recordLiveAudioTick() {
+        let now = ProcessInfo.processInfo.systemUptime
+        defer { mpvLastPlayingTickAt = now }
+        guard let prev = mpvLastPlayingTickAt else { return }
+        let dt = now - prev
+        // Only count contiguous active playback ticks (ignore pause/sleep/seek jumps > 1.5s)
+        guard dt > 0 && dt <= 1.5 else { return }
+
+        let key = Self.dayKey()
+        var act = state.dailyActivity[key] ?? DailyActivity(
+            dayKey: key,
+            sentencesTouched: 0,
+            replays: 0,
+            marks: 0,
+            trainingCompleted: 0,
+            listeningSeconds: 0
+        )
+        var byDev = act.listeningSecondsByDevice ?? [:]
+        if byDev["mac"] == nil && byDev.isEmpty, let legacy = act.listeningSeconds, legacy > 0 {
+            byDev["mac"] = legacy
+        }
+        byDev["mac"] = (byDev["mac"] ?? 0) + dt
+        act.listeningSecondsByDevice = byDev
+        act.listeningSeconds = byDev.values.reduce(0, +)
+        state.dailyActivity[key] = act
+
+        if (now - mpvLastActivitySaveAt) >= 5.0 {
+            mpvLastActivitySaveAt = now
+            saveState()
+        }
+    }
+
+    /// Real-time deduplicated sentence counter driven directly by live mpv IPC ticks (Board + Today Feed).
+    /// Counts each unique non-autoShow sentence at most ONCE per day (replaying the same sentence never inflates the sentence count!).
+    private func recordLiveSentenceListened(episodeId: String, sentenceIdx: Int, pos: Double, segStart: Double) {
+        let now = ProcessInfo.processInfo.systemUptime
+        let key = "\(episodeId)#\(sentenceIdx)"
+        let isNewSentence = (mpvLastCountedSentenceKey != key)
+        let isFreshLoopPass = !isNewSentence && (now - mpvLastCountedAt) >= 2.2 && (pos - segStart) <= 0.45
+        guard isNewSentence || isFreshLoopPass else { return }
+
+        mpvLastCountedSentenceKey = key
+        mpvLastCountedAt = now
+
+        let today = Self.dayKey()
+        var act = state.dailyActivity[today] ?? DailyActivity(
+            dayKey: today,
+            sentencesTouched: 0,
+            replays: 0,
+            marks: 0,
+            trainingCompleted: 0,
+            listeningSeconds: 0,
+            subtitleViewedSentences: 0,
+            listenedSentenceKeys: [],
+            subtitleViewedSentenceKeys: []
+        )
+        var listenedSet = Set(act.listenedSentenceKeys ?? [])
+        let inserted = listenedSet.insert(key).inserted
+        if inserted {
+            act.listenedSentenceKeys = Array(listenedSet)
+            let viewedSet = Set(act.subtitleViewedSentenceKeys ?? [])
+            act.sentencesTouched = listenedSet.union(viewedSet).count
+        }
+        if isFreshLoopPass {
+            act.replays += 1
+        }
+        state.dailyActivity[today] = act
+
+        // Throttle disk persistence to once every 5s so live counting costs ~0% I/O
+        if (now - mpvLastActivitySaveAt) >= 5.0 {
+            mpvLastActivitySaveAt = now
+            saveState()
+        }
     }
 
     func recent7DaysActivity() -> [DailyActivity] {
@@ -872,12 +1313,31 @@ final class MacLibraryStore: ObservableObject {
         }
     }
 
-    private func touchDailyActivity(replays: Int, marks: Int, sentences: Int) {
+    private func touchDailyActivity(replays: Int, marks: Int, sentences: Int = 0, sentenceKey: String? = nil) {
         let key = Self.dayKey()
-        var act = state.dailyActivity[key] ?? DailyActivity(dayKey: key, sentencesTouched: 0, replays: 0, marks: 0, trainingCompleted: 0)
+        var act = state.dailyActivity[key] ?? DailyActivity(
+            dayKey: key,
+            sentencesTouched: 0,
+            replays: 0,
+            marks: 0,
+            trainingCompleted: 0,
+            listeningSeconds: 0,
+            subtitleViewedSentences: 0,
+            listenedSentenceKeys: [],
+            subtitleViewedSentenceKeys: []
+        )
         act.replays += replays
         act.marks += marks
-        act.sentencesTouched += sentences
+        if let sKey = sentenceKey {
+            var listenedSet = Set(act.listenedSentenceKeys ?? [])
+            if listenedSet.insert(sKey).inserted {
+                act.listenedSentenceKeys = Array(listenedSet)
+            }
+            let viewedSet = Set(act.subtitleViewedSentenceKeys ?? [])
+            act.sentencesTouched = listenedSet.union(viewedSet).count
+        } else if sentences > 0 {
+            act.sentencesTouched += sentences
+        }
         state.dailyActivity[key] = act
     }
 
@@ -1025,6 +1485,7 @@ final class MacLibraryStore: ObservableObject {
         }
         clearPersistedMPVRecord()
         activeMPVProcess = nil
+        activeMPVPid = nil
         activeMPVPoolId = nil
         activeMPVEpisode = nil
         activeMPVEventsURL = nil
@@ -1072,9 +1533,7 @@ final class MacLibraryStore: ObservableObject {
     }
 
     private func handleMPVRightShiftState(isDown: Bool) {
-        guard let mpvPid = activeMPVProcess?.processIdentifier,
-              activeMPVProcess?.isRunning == true
-        else {
+        guard let mpvPid = resolvedActiveMPVPid else {
             mpvRightShiftDown = false
             return
         }
@@ -1091,11 +1550,147 @@ final class MacLibraryStore: ObservableObject {
         }
     }
 
+    private func handleMPVPhysicalKeyDown(_ scriptMessage: String) {
+        guard let mpvPid = resolvedActiveMPVPid else {
+            return
+        }
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == mpvPid else {
+            return
+        }
+        sendMPVScriptMessage([scriptMessage])
+    }
+
+    private func mpvWindowRectInAppKit(forPID pid: Int32) -> NSRect? {
+        guard let primaryScreen = NSScreen.screens.first else { return nil }
+        let primaryMaxY = primaryScreen.frame.maxY
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+            return nil
+        }
+        var bestRect: NSRect? = nil
+        var bestArea: CGFloat = 0
+        for item in list {
+            guard let ownerPid = item[kCGWindowOwnerPID as String] as? Int32, ownerPid == pid else { continue }
+            let layer = (item[kCGWindowLayer as String] as? Int) ?? -1
+            guard layer == 0, let boundsDict = item[kCGWindowBounds as String] as? NSDictionary else { continue }
+            var cgRect = CGRect.zero
+            guard CGRectMakeWithDictionaryRepresentation(boundsDict, &cgRect) else { continue }
+            let area = cgRect.width * cgRect.height
+            guard cgRect.width >= 160, cgRect.height >= 120, area > bestArea else { continue }
+            bestArea = area
+            bestRect = NSRect(
+                x: cgRect.origin.x,
+                y: primaryMaxY - cgRect.origin.y - cgRect.size.height,
+                width: cgRect.size.width,
+                height: cgRect.size.height
+            )
+        }
+        return bestRect
+    }
+
+    private func resolveSegmentsFilePath(for episode: EpisodeManifest, info: ResolvedEpisodeMedia) -> String? {
+        if let seg = info.segmentsURL, FileManager.default.fileExists(atPath: seg.path) {
+            return seg.path
+        }
+        guard !episode.sentences.isEmpty else { return nil }
+        let segDir = appDataDirURL.appendingPathComponent("mac-segments", isDirectory: true)
+        try? FileManager.default.createDirectory(at: segDir, withIntermediateDirectories: true)
+        let outURL = segDir.appendingPathComponent("\(episode.id).segments.json")
+        struct SegDump: Encodable { let sentences: [SentenceSegment] }
+        if let data = try? JSONEncoder().encode(SegDump(sentences: episode.sentences)) {
+            try? data.write(to: outURL, options: .atomic)
+            return outURL.path
+        }
+        return nil
+    }
+
+    /// Seamlessly switch Today Feed clip inside the ALREADY-OPEN mpv window (zero window close, zero fullscreen exit!).
+    private func switchFeedClipInPlace(poolId: String, clip: FeedClip, index: Int) -> Bool {
+        guard resolvedActiveMPVPid != nil,
+              activeMPVIPCSocketURL != nil,
+              let info = mediaMap[clip.episode.id],
+              FileManager.default.fileExists(atPath: info.videoURL.path)
+        else {
+            return false
+        }
+        let segPath = resolveSegmentsFilePath(for: clip.episode, info: info) ?? ""
+        let payloadObj: [String: Any] = [
+            "video": info.videoURL.path,
+            "segments_file": segPath,
+            "clip_start": clip.startSec,
+            "clip_end": clip.endSec,
+            "clip_loop": true,
+        ]
+        guard let jsonData = try? JSONSerialization.data(withJSONObject: payloadObj),
+              let jsonStr = String(data: jsonData, encoding: .utf8)
+        else {
+            return false
+        }
+
+        self.activeFeedPoolId = poolId
+        self.activeFeedClipIndex = index
+        self.activeMPVPoolId = poolId
+        self.activeMPVEpisode = clip.episode
+        self.mpvObservedContext?.update(episode: clip.episode)
+        self.mpvLiveLocked = false
+        self.mpvLastCountedSentenceKey = nil
+        saveFeedCheckpoint(poolId: Self.globalFeedKey, clipId: clip.id, positionSec: clip.startSec)
+        if let pid = resolvedActiveMPVPid,
+           let eventsPath = activeMPVEventsURL?.path,
+           let sockPath = activeMPVIPCSocketURL?.path {
+            writePersistedMPVRecord(ActiveMPVRecord(
+                pid: pid,
+                poolId: poolId,
+                episodeId: clip.episode.id,
+                eventsPath: eventsPath,
+                ipcSocketPath: sockPath
+            ))
+        }
+        sendMPVScriptMessage(["switch-feed-clip", jsonStr])
+        return true
+    }
+
+    /// Launch a Today Feed clip in mpv (or switch smoothly in-place across ANY show if mpv is already open in Feed mode!).
+    @discardableResult
+    func launchFeedInMPV(poolId: String, clips: [FeedClip], index: Int) -> Bool {
+        guard clips.indices.contains(index) else { return false }
+        let clip = clips[index]
+        let targetPoolId = clip.poolId.isEmpty ? poolId : clip.poolId
+        let wasAlreadyInFeed = !self.activeFeedClips.isEmpty && self.resolvedActiveMPVPid != nil
+        self.activeFeedPoolId = targetPoolId
+        self.activeFeedClips = clips
+        self.activeFeedClipIndex = index
+        if wasAlreadyInFeed, switchFeedClipInPlace(poolId: targetPoolId, clip: clip, index: index) {
+            return true
+        }
+        saveFeedCheckpoint(poolId: Self.globalFeedKey, clipId: clip.id, positionSec: clip.startSec)
+        return launchInMPV(
+            poolId: targetPoolId,
+            episode: clip.episode,
+            startAt: clip.startSec,
+            clipEnd: clip.endSec,
+            loopClip: true,
+            isFeedMode: true
+        )
+    }
+
+    func stepActiveFeedClip(delta: Int) {
+        guard let cur = activeFeedClipIndex,
+              !activeFeedClips.isEmpty
+        else { return }
+        let next = cur + delta
+        guard activeFeedClips.indices.contains(next) else { return }
+        let nextClip = activeFeedClips[next]
+        if switchFeedClipInPlace(poolId: nextClip.poolId, clip: nextClip, index: next) {
+            return
+        }
+        _ = launchFeedInMPV(poolId: nextClip.poolId, clips: activeFeedClips, index: next)
+    }
+
     private func startMPVRightShiftMonitor() {
         stopMPVRightShiftMonitor()
         mpvRightShiftDown = false
 
-        // 1. Event-driven global flagsChanged monitor (0ms latency for modifier keys)
+        // 1. Event-driven global flagsChanged monitor (0ms latency for Right Shift)
         mpvRightShiftGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
             guard event.keyCode == 60 else { return } // 0x3C = kVK_RightShift
             let isDown = event.modifierFlags.contains(.shift)
@@ -1104,14 +1699,208 @@ final class MacLibraryStore: ObservableObject {
             }
         }
 
-        // 2. Zero-permission HID keyState polling backup (runs ONLY while mpv is active; dispatches ONLY on state transition!)
-        var lastPolledDown = false
+        // 1b. Trackpad 4-way two-finger swipe monitor (strictly 1 action per physical touch, zero inertia!)
+        //   RIGHT => next sentence
+        //   LEFT  => previous sentence
+        //   UP    => toggle single-sentence loop lock
+        //   DOWN  => toggle unlocked subtitles
+        var swipeAccumX: CGFloat = 0
+        var swipeAccumY: CGFloat = 0
+        var swipeTriggered = false
+        var lastSwipeFiredAt: TimeInterval = 0
+
+        mpvScrollGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            // Only respond to physical MacBook trackpad touches (strictly ignore ALL momentum/inertia events!)
+            guard event.hasPreciseScrollingDeltas else { return }
+            guard event.momentumPhase.isEmpty else { return }
+
+            if event.phase == .began {
+                swipeAccumX = 0
+                swipeAccumY = 0
+                swipeTriggered = false
+                return
+            }
+
+            if event.phase == .ended || event.phase == .cancelled {
+                swipeAccumX = 0
+                swipeAccumY = 0
+                swipeTriggered = false
+                return
+            }
+
+            // Strictly ONE action per physical touch regardless of swipe length or duration until fingers lift!
+            guard !swipeTriggered else { return }
+
+            // Normalize to physical finger movement direction regardless of macOS Natural Scrolling setting:
+            //   fingerDeltaX > 0 => fingers moved RIGHT (next sentence)
+            //   fingerDeltaX < 0 => fingers moved LEFT  (previous sentence)
+            //   fingerDeltaY > 0 => fingers moved UP    (toggle loop lock)
+            //   fingerDeltaY < 0 => fingers moved DOWN  (toggle unlocked subtitles)
+            let fingerDeltaX = event.isDirectionInvertedFromDevice ? event.scrollingDeltaX : -event.scrollingDeltaX
+            let fingerDeltaY = event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY
+            swipeAccumX += fingerDeltaX
+            swipeAccumY += fingerDeltaY
+
+            var actionMsg: String? = nil
+            if abs(swipeAccumX) >= 38 && abs(swipeAccumX) > abs(swipeAccumY) * 1.5 {
+                actionMsg = swipeAccumX > 0 ? "next-sentence" : "prev-sentence"
+            } else if abs(swipeAccumY) >= 42 && abs(swipeAccumY) > abs(swipeAccumX) * 1.5 {
+                actionMsg = swipeAccumY > 0 ? "toggle-sentence-lock" : "toggle-unlocked-subtitles"
+            }
+
+            if let msg = actionMsg {
+                let now = ProcessInfo.processInfo.systemUptime
+                guard (now - lastSwipeFiredAt) >= 0.30 else { return }
+                swipeTriggered = true
+                lastSwipeFiredAt = now
+                Task { @MainActor in
+                    self?.handleMPVPhysicalKeyDown(msg)
+                }
+            }
+        }
+
+        // 1c. Today Feed 3-finger vertical swipe (UP => next clip, DOWN => previous clip; zero inertia!)
+        // Supports BOTH native macOS `.swipe` AND macOS Three-Finger Drag (`.leftMouseDown/.Dragged/.Up` on video canvas).
+        var feedDragTracking = false
+        var feedDragTriggered = false
+        var feedDragStart = NSPoint.zero
+        var lastFeedSwipeAt: TimeInterval = 0
+
+        mpvFeedSwipeGlobalMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.swipe, .leftMouseDown, .leftMouseDragged, .leftMouseUp]
+        ) { [weak self] event in
+            guard let self else { return }
+            let now = ProcessInfo.processInfo.systemUptime
+
+            if event.type == .swipe {
+                guard abs(event.deltaY) > 0, (now - lastFeedSwipeAt) >= 0.35 else { return }
+                let delta = event.deltaY > 0 ? 1 : -1 // UP => next clip, DOWN => previous clip
+                Task { @MainActor in
+                    guard let mpvPid = self.resolvedActiveMPVPid,
+                          NSWorkspace.shared.frontmostApplication?.processIdentifier == mpvPid,
+                          !self.activeFeedClips.isEmpty
+                    else { return }
+                    lastFeedSwipeAt = now
+                    self.stepActiveFeedClip(delta: delta)
+                }
+                return
+            }
+
+            if event.type == .leftMouseDown {
+                let loc = NSEvent.mouseLocation
+                Task { @MainActor in
+                    guard let mpvPid = self.resolvedActiveMPVPid,
+                          NSWorkspace.shared.frontmostApplication?.processIdentifier == mpvPid,
+                          !self.activeFeedClips.isEmpty,
+                          let winRect = self.mpvWindowRectInAppKit(forPID: mpvPid),
+                          winRect.contains(loc),
+                          loc.y <= winRect.maxY - 44,   // keep top titlebar draggable
+                          loc.y >= winRect.minY + 90    // keep bottom seekbar draggable
+                    else {
+                        feedDragTracking = false
+                        return
+                    }
+                    feedDragTracking = true
+                    feedDragTriggered = false
+                    feedDragStart = loc
+                }
+                return
+            }
+
+            if event.type == .leftMouseDragged {
+                guard feedDragTracking && !feedDragTriggered else { return }
+                let loc = NSEvent.mouseLocation
+                let dx = loc.x - feedDragStart.x
+                let dy = loc.y - feedDragStart.y // AppKit screen coords: +Y is UP!
+                if abs(dy) >= 65 && abs(dy) > abs(dx) * 1.5 {
+                    guard (now - lastFeedSwipeAt) >= 0.35 else { return }
+                    feedDragTriggered = true
+                    lastFeedSwipeAt = now
+                    let delta = dy > 0 ? 1 : -1 // UP => next clip, DOWN => previous clip
+                    Task { @MainActor in
+                        guard let mpvPid = self.resolvedActiveMPVPid,
+                              NSWorkspace.shared.frontmostApplication?.processIdentifier == mpvPid,
+                              !self.activeFeedClips.isEmpty
+                        else { return }
+                        self.stepActiveFeedClip(delta: delta)
+                    }
+                }
+                return
+            }
+
+            if event.type == .leftMouseUp {
+                feedDragTracking = false
+                feedDragTriggered = false
+            }
+        }
+
+        // 2. Zero-permission HID hardware keycode polling (completely immune to Chinese/English IME state!)
+        // Runs ONLY while mpv is active; dispatches ONLY on key-down edge when mpv is frontmost.
+        var lastRShiftDown = false
+        var lastSlashDown = false
+        var lastMDown = false
+        var lastKDown = false
+        var lastQuoteDown = false
+
         mpvRightShiftPollTimer = Timer.scheduledTimer(withTimeInterval: 0.025, repeats: true) { [weak self] _ in
-            let isDown = CGEventSource.keyState(.hidSystemState, key: 0x3C)
-            guard isDown != lastPolledDown else { return }
-            lastPolledDown = isDown
-            Task { @MainActor in
-                self?.handleMPVRightShiftState(isDown: isDown)
+            let rShiftDown = CGEventSource.keyState(.hidSystemState, key: 0x3C) // Right Shift -> lock loop
+            if rShiftDown != lastRShiftDown {
+                lastRShiftDown = rShiftDown
+                Task { @MainActor in
+                    self?.handleMPVRightShiftState(isDown: rShiftDown)
+                }
+            }
+
+            // Skip regular keys if Cmd / Ctrl / Option is held (avoid hijacking Cmd+M, Cmd+K, etc.)
+            let modHeld =
+                CGEventSource.keyState(.hidSystemState, key: 0x37) || // Left Cmd
+                CGEventSource.keyState(.hidSystemState, key: 0x36) || // Right Cmd
+                CGEventSource.keyState(.hidSystemState, key: 0x3B) || // Left Ctrl
+                CGEventSource.keyState(.hidSystemState, key: 0x3E) || // Right Ctrl
+                CGEventSource.keyState(.hidSystemState, key: 0x3A) || // Left Option
+                CGEventSource.keyState(.hidSystemState, key: 0x3D)    // Right Option
+            let shiftHeld =
+                rShiftDown ||
+                CGEventSource.keyState(.hidSystemState, key: 0x38)    // Left Shift
+
+            let slashDown = CGEventSource.keyState(.hidSystemState, key: 0x2C) // '/' left of Right Shift -> show/hide subtitles
+            if slashDown != lastSlashDown {
+                lastSlashDown = slashDown
+                if slashDown && !modHeld {
+                    Task { @MainActor in
+                        self?.handleMPVPhysicalKeyDown("toggle-unlocked-subtitles")
+                    }
+                }
+            }
+
+            let mDown = CGEventSource.keyState(.hidSystemState, key: 0x2E) // 'M' -> show/hide subtitles (unless Shift+M mark)
+            if mDown != lastMDown {
+                lastMDown = mDown
+                if mDown && !modHeld && !shiftHeld {
+                    Task { @MainActor in
+                        self?.handleMPVPhysicalKeyDown("toggle-unlocked-subtitles")
+                    }
+                }
+            }
+
+            let kDown = CGEventSource.keyState(.hidSystemState, key: 0x28) // 'K' -> 0.75x slow toggle
+            if kDown != lastKDown {
+                lastKDown = kDown
+                if kDown && !modHeld {
+                    Task { @MainActor in
+                        self?.handleMPVPhysicalKeyDown("toggle-slow-mode")
+                    }
+                }
+            }
+
+            let quoteDown = CGEventSource.keyState(.hidSystemState, key: 0x27) // "'" left of Enter -> 0.75x slow toggle
+            if quoteDown != lastQuoteDown {
+                lastQuoteDown = quoteDown
+                if quoteDown && !modHeld {
+                    Task { @MainActor in
+                        self?.handleMPVPhysicalKeyDown("toggle-slow-mode")
+                    }
+                }
             }
         }
     }
@@ -1120,6 +1909,14 @@ final class MacLibraryStore: ObservableObject {
         if let monitor = mpvRightShiftGlobalMonitor {
             NSEvent.removeMonitor(monitor)
             mpvRightShiftGlobalMonitor = nil
+        }
+        if let monitor = mpvScrollGlobalMonitor {
+            NSEvent.removeMonitor(monitor)
+            mpvScrollGlobalMonitor = nil
+        }
+        if let monitor = mpvFeedSwipeGlobalMonitor {
+            NSEvent.removeMonitor(monitor)
+            mpvFeedSwipeGlobalMonitor = nil
         }
         mpvRightShiftPollTimer?.invalidate()
         mpvRightShiftPollTimer = nil
@@ -1132,14 +1929,19 @@ final class MacLibraryStore: ObservableObject {
         stopMPVIPCObserver()
         mpvIPCObserverGeneration += 1
         let gen = mpvIPCObserverGeneration
-        let sentences = episode.sentences
+        let ctx = ObservedMPVContext(episode: episode)
+        self.mpvObservedContext = ctx
         mpvLivePos = 0
         mpvLivePaused = false
         mpvLiveSlow = false
         mpvLiveLocked = false
+        mpvLastCountedSentenceKey = nil
+        mpvLastCountedAt = 0
+        mpvLastPlayingTickAt = nil
 
         MacNotchIslandController.shared.update(
             source: .mpv,
+            mpvPid: resolvedActiveMPVPid,
             progress: 0,
             hasSentence: false,
             isLocked: false,
@@ -1148,9 +1950,9 @@ final class MacLibraryStore: ObservableObject {
         )
 
         DispatchQueue.global(qos: .userInteractive).async { [weak self] in
-            // Wait up to 2.0s for mpv to bind its Unix IPC socket
+            // Wait up to 6.0s for mpv to bind its Unix IPC socket (heavy 10GB MKVs can take > 2s on cold open!)
             var fd: Int32 = -1
-            for _ in 0..<40 {
+            for _ in 0..<120 {
                 let candidate = socket(AF_UNIX, SOCK_STREAM, 0)
                 if candidate < 0 { break }
                 var addr = sockaddr_un()
@@ -1197,7 +1999,9 @@ final class MacLibraryStore: ObservableObject {
                 "{\"command\":[\"observe_property\",1,\"time-pos\"]}\n" +
                 "{\"command\":[\"observe_property\",2,\"pause\"]}\n" +
                 "{\"command\":[\"observe_property\",3,\"speed\"]}\n" +
-                "{\"command\":[\"observe_property\",4,\"user-data/ep-locked\"]}\n"
+                "{\"command\":[\"observe_property\",4,\"user-data/ep-locked\"]}\n" +
+                "{\"command\":[\"observe_property\",5,\"user-data/ep-mark-event\"]}\n" +
+                "{\"command\":[\"observe_property\",6,\"user-data/ep-sub-viewed\"]}\n"
             subscribe.withCString { cstr in
                 _ = write(activeFd, cstr, strlen(cstr))
             }
@@ -1207,7 +2011,11 @@ final class MacLibraryStore: ObservableObject {
 
             while true {
                 let n = read(activeFd, &chunk, chunk.count)
-                if n <= 0 { break }
+                if n < 0 {
+                    if errno == EINTR { continue }
+                    break
+                }
+                if n == 0 { break }
                 buffer.append(chunk, count: n)
 
                 while let nlIdx = buffer.firstIndex(of: 0x0A) {
@@ -1221,9 +2029,15 @@ final class MacLibraryStore: ObservableObject {
                     else { continue }
 
                     let rawVal = obj["data"]
+                    let snap = ctx.snapshot()
+                    let curEpisode = snap.episode
+                    let sentences = snap.sentences
                     if name == "time-pos", let pos = rawVal as? Double, pos.isFinite {
                         var computedRatio: Double = 0
                         var computedHasSeg = false
+                        var computedInsideIdx: Int? = nil
+                        var computedSegStart: Double = 0
+                        var computedAutoShow = false
                         if !sentences.isEmpty,
                            let inside = SentenceEngine.context(at: pos, in: sentences).insideIndex,
                            sentences.indices.contains(inside) {
@@ -1231,25 +2045,59 @@ final class MacLibraryStore: ObservableObject {
                             let dur = max(0.15, seg.end - seg.start)
                             computedRatio = max(0.0, min(1.0, (pos - seg.start) / dur))
                             computedHasSeg = true
+                            computedInsideIdx = inside
+                            computedSegStart = seg.start
+                            computedAutoShow = seg.autoShow
                         }
                         let finalRatio = computedRatio
                         let finalHasSeg = computedHasSeg
+                        let finalInside = computedInsideIdx
+                        let finalSegStart = computedSegStart
+                        let finalAutoShow = computedAutoShow
+                        let epId = curEpisode.id
                         Task { @MainActor [weak self] in
                             guard let self, self.mpvIPCObserverGeneration == gen else { return }
                             self.mpvLivePos = pos
+                            if !self.mpvLivePaused {
+                                // Count all active audio playback time (whenever unpaused), regardless of subtitle state
+                                self.recordLiveAudioTick()
+                                // Exclude auto_show (non-English / jargon / slang) sentences from today's learned sentence count
+                                if !finalAutoShow, let idx = finalInside {
+                                    self.recordLiveSentenceListened(
+                                        episodeId: epId,
+                                        sentenceIdx: idx,
+                                        pos: pos,
+                                        segStart: finalSegStart
+                                    )
+                                }
+                            } else {
+                                self.mpvLastPlayingTickAt = nil
+                            }
+                            let markedNow: Bool = {
+                                guard let idx = finalInside, sentences.indices.contains(idx) else { return false }
+                                return self.isSentenceMarked(episodeId: epId, sentenceIdx: sentences[idx].idx)
+                            }()
                             MacNotchIslandController.shared.update(
                                 source: .mpv,
+                                mpvPid: self.resolvedActiveMPVPid,
                                 progress: finalRatio,
                                 hasSentence: finalHasSeg,
                                 isLocked: self.mpvLiveLocked,
                                 isSlow: self.mpvLiveSlow,
-                                isPaused: self.mpvLivePaused
+                                isPaused: self.mpvLivePaused,
+                                isMarked: markedNow
                             )
                         }
                     } else if name == "pause", let paused = rawVal as? Bool {
                         Task { @MainActor [weak self] in
                             guard let self, self.mpvIPCObserverGeneration == gen else { return }
                             self.mpvLivePaused = paused
+                            if paused {
+                                self.mpvLastPlayingTickAt = nil
+                                self.saveState()
+                            } else {
+                                self.mpvLastPlayingTickAt = ProcessInfo.processInfo.systemUptime
+                            }
                             self.pushLiveNotchState(sentences: sentences)
                         }
                     } else if name == "speed", let spd = rawVal as? Double {
@@ -1265,6 +2113,39 @@ final class MacLibraryStore: ObservableObject {
                             self.mpvLiveLocked = locked
                             self.pushLiveNotchState(sentences: sentences)
                         }
+                    } else if name == "user-data/ep-mark-event", let rawStr = rawVal as? String {
+                        let parts = rawStr.split(separator: ":")
+                        if parts.count >= 2, let idx0 = Int(parts[1]) {
+                            let shouldMark = (parts[0] == "mark")
+                            Task { @MainActor [weak self] in
+                                guard let self, self.mpvIPCObserverGeneration == gen,
+                                      let poolId = self.activeMPVPoolId
+                                else { return }
+                                let targetIdx: Int? = {
+                                    if sentences.indices.contains(idx0) { return idx0 }
+                                    return SentenceEngine.replayTargetIndex(at: self.mpvLivePos, pendingTargetIndex: nil, in: sentences)
+                                }()
+                                if let tIdx = targetIdx, sentences.indices.contains(tIdx) {
+                                    self.setSentenceMarked(
+                                        poolId: poolId,
+                                        episode: curEpisode,
+                                        sentence: sentences[tIdx],
+                                        marked: shouldMark
+                                    )
+                                    self.pushLiveNotchState(sentences: sentences)
+                                }
+                            }
+                        }
+                    } else if name == "user-data/ep-sub-viewed", let rawStr = rawVal as? String {
+                        let parts = rawStr.split(separator: ":")
+                        if let first = parts.first, let idx0 = Int(first), idx0 >= 0 {
+                            Task { @MainActor [weak self] in
+                                guard let self, self.mpvIPCObserverGeneration == gen,
+                                      let poolId = self.activeMPVPoolId
+                                else { return }
+                                self.recordSubtitleViewed(poolId: poolId, episode: curEpisode, sentenceIdx: idx0)
+                            }
+                        }
                     }
                 }
             }
@@ -1275,6 +2156,22 @@ final class MacLibraryStore: ObservableObject {
                 if self.mpvIPCObserverFd == activeFd {
                     self.mpvIPCObserverFd = -1
                 }
+                // If we were reattached to a surviving mpv PID (activeMPVProcess == nil) and it exited, clean up cleanly!
+                if self.activeMPVProcess == nil,
+                   let pid = self.activeMPVPid,
+                   kill(pid, 0) != 0 {
+                    self.stopMPVRightShiftMonitor()
+                    MacNotchIslandController.shared.deactivate(source: .mpv)
+                    self.syncActiveMPVProgress()
+                    self.mpvSyncTimer?.invalidate()
+                    self.mpvSyncTimer = nil
+                    self.activeMPVPid = nil
+                    if let sock = self.activeMPVIPCSocketURL {
+                        try? FileManager.default.removeItem(at: sock)
+                    }
+                    self.activeMPVIPCSocketURL = nil
+                    self.clearPersistedMPVRecord()
+                }
             }
         }
     }
@@ -1282,6 +2179,7 @@ final class MacLibraryStore: ObservableObject {
     private func pushLiveNotchState(sentences: [SentenceSegment]) {
         var ratio: Double = 0
         var hasSeg = false
+        var markedNow = false
         if !sentences.isEmpty,
            let inside = SentenceEngine.context(at: mpvLivePos, in: sentences).insideIndex,
            sentences.indices.contains(inside) {
@@ -1289,19 +2187,25 @@ final class MacLibraryStore: ObservableObject {
             let dur = max(0.15, seg.end - seg.start)
             ratio = max(0.0, min(1.0, (mpvLivePos - seg.start) / dur))
             hasSeg = true
+            if let epId = activeMPVEpisode?.id {
+                markedNow = isSentenceMarked(episodeId: epId, sentenceIdx: seg.idx)
+            }
         }
         MacNotchIslandController.shared.update(
             source: .mpv,
+            mpvPid: resolvedActiveMPVPid,
             progress: ratio,
             hasSentence: hasSeg,
             isLocked: mpvLiveLocked,
             isSlow: mpvLiveSlow,
-            isPaused: mpvLivePaused
+            isPaused: mpvLivePaused,
+            isMarked: markedNow
         )
     }
 
     private func stopMPVIPCObserver() {
         mpvIPCObserverGeneration += 1
+        mpvLastPlayingTickAt = nil
         if mpvIPCObserverFd >= 0 {
             let fd = mpvIPCObserverFd
             mpvIPCObserverFd = -1
@@ -1321,11 +2225,13 @@ final class MacLibraryStore: ObservableObject {
             let type: String?
             let timePos: Double?
             let pos: Double?
+            let sentenceIdx: Int?
 
             enum CodingKeys: String, CodingKey {
                 case type
                 case timePos = "time_pos"
                 case pos
+                case sentenceIdx = "sentence_idx"
             }
         }
 
@@ -1334,6 +2240,7 @@ final class MacLibraryStore: ObservableObject {
 
         var latestPos: Double? = nil
         var newReplays = 0
+        var newSubViewed: [Int] = []
         let decoder = JSONDecoder()
 
         for line in lines[activeMPVParsedLines...] {
@@ -1345,6 +2252,8 @@ final class MacLibraryStore: ObservableObject {
             }
             if ev.type == "replay" {
                 newReplays += 1
+            } else if ev.type == "sub_viewed", let sIdx = ev.sentenceIdx, sIdx >= 0 {
+                newSubViewed.append(sIdx)
             }
         }
         activeMPVParsedLines = lines.count
@@ -1352,12 +2261,14 @@ final class MacLibraryStore: ObservableObject {
         if let pos = latestPos {
             updatePlaybackPosition(poolId: poolId, episode: ep, positionSec: pos)
         }
+        for sIdx in newSubViewed {
+            recordSubtitleViewed(poolId: poolId, episode: ep, sentenceIdx: sIdx)
+        }
         if newReplays > 0 {
             var prog = progress(for: ep, poolId: poolId)
             prog.replayCount += newReplays
             prog.lastWatchedAt = Date()
             state.episodeProgress[ep.id] = prog
-            touchDailyActivity(replays: newReplays, marks: 0, sentences: newReplays)
             saveState()
         }
     }
@@ -1367,7 +2278,8 @@ final class MacLibraryStore: ObservableObject {
         episode: EpisodeManifest,
         startAt: Double? = nil,
         clipEnd: Double? = nil,
-        loopClip: Bool = false
+        loopClip: Bool = false,
+        isFeedMode: Bool = false
     ) -> Bool {
         guard let info = mediaMap[episode.id], FileManager.default.fileExists(atPath: info.videoURL.path) else {
             return false
@@ -1375,6 +2287,12 @@ final class MacLibraryStore: ObservableObject {
         let mpvCandidates = ["/opt/homebrew/bin/mpv", "/usr/local/bin/mpv"]
         guard let mpvPath = mpvCandidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else {
             return false
+        }
+
+        if !isFeedMode {
+            self.activeFeedPoolId = nil
+            self.activeFeedClips = []
+            self.activeFeedClipIndex = nil
         }
 
         // Single-player rule: stop any native AVPlayer AND cleanly close every previous mpv window (saving its progress first!)
@@ -1399,7 +2317,7 @@ final class MacLibraryStore: ObservableObject {
         let eventsURL = eventsDir.appendingPathComponent("\(episode.id)-\(Int(Date().timeIntervalSince1970)).jsonl")
         try? "".write(to: eventsURL, atomically: true, encoding: .utf8)
 
-        let ipcSocketURL = URL(fileURLWithPath: "/tmp/english-player-mpv-\(Int(Date().timeIntervalSince1970)).sock")
+        let ipcSocketURL = URL(fileURLWithPath: "/tmp/english-player-mpv-\(UUID().uuidString.prefix(8)).sock")
         try? FileManager.default.removeItem(at: ipcSocketURL)
 
         var args: [String] = [
@@ -1418,20 +2336,23 @@ final class MacLibraryStore: ObservableObject {
             "--demuxer-max-back-bytes=200MiB",
             "--hr-seek=yes",
             "--hr-seek-framedrop=yes",
+            "--volume=100",
+            "--sid=no",
             "--sub-auto=no",
             "--no-sub-visibility",
             "--osd-font=Hiragino Sans GB",
             "--sub-font=Hiragino Sans GB",
         ]
+        if isFeedMode {
+            // Prevent macOS Three-Finger Drag on video canvas from dragging the mpv window so 3-finger UP/DOWN switches feed clips cleanly
+            args.append("--no-window-dragging")
+        }
         if effectiveStart > 0.5 {
             args.append(String(format: "--start=%.2f", effectiveStart))
         }
         let luaScript = projectRootURL.appendingPathComponent("tools/player.lua")
         if FileManager.default.fileExists(atPath: luaScript.path) {
             args.append("--script=\(luaScript.path)")
-        }
-        if let ass = info.assURL, FileManager.default.fileExists(atPath: ass.path) {
-            args.append("--sub-file=\(ass.path)")
         }
         var resolvedSegPath: String? = nil
         if let seg = info.segmentsURL, FileManager.default.fileExists(atPath: seg.path) {
@@ -1474,6 +2395,7 @@ final class MacLibraryStore: ObservableObject {
                 self.mpvSyncTimer?.invalidate()
                 self.mpvSyncTimer = nil
                 self.activeMPVProcess = nil
+                self.activeMPVPid = nil
                 if let sock = self.activeMPVIPCSocketURL {
                     try? FileManager.default.removeItem(at: sock)
                 }
@@ -1484,6 +2406,7 @@ final class MacLibraryStore: ObservableObject {
         do {
             try proc.run()
             self.activeMPVProcess = proc
+            self.activeMPVPid = proc.processIdentifier
             self.activeMPVPoolId = poolId
             self.activeMPVEpisode = episode
             self.activeMPVEventsURL = eventsURL
@@ -1495,7 +2418,8 @@ final class MacLibraryStore: ObservableObject {
                 pid: proc.processIdentifier,
                 poolId: poolId,
                 episodeId: episode.id,
-                eventsPath: eventsURL.path
+                eventsPath: eventsURL.path,
+                ipcSocketPath: ipcSocketURL.path
             ))
             self.mpvSyncTimer?.invalidate()
             self.mpvSyncTimer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: true) { [weak self] _ in

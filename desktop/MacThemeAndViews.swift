@@ -255,61 +255,39 @@ struct MacRootView: View {
     }
 
     private func launch(_ mode: PlayerLaunchMode) {
-        if case .episode(let poolId, let ep, let startAt) = mode {
-            if !store.isNativePlayable(for: ep) {
-                activeEpisodeLaunch = nil
-                _ = store.launchInMPV(poolId: poolId, episode: ep, startAt: startAt)
-                return
+        activeEpisodeLaunch = nil
+        switch mode {
+        case .episode(let poolId, let ep, let startAt):
+            _ = store.launchInMPV(poolId: poolId, episode: ep, startAt: startAt)
+        case .feed(let poolId, let clips, let idx):
+            if clips.indices.contains(idx) {
+                _ = store.launchFeedInMPV(poolId: poolId, clips: clips, index: idx)
             }
         }
-        store.stopActiveMPV()
-        activeEpisodeLaunch = mode
     }
 
     private var sidebarView: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Minimal Workspace / Show Switcher (Linear / Things style)
-            if !store.pools.isEmpty {
-                Menu {
-                    ForEach(store.pools) { pool in
-                        Button {
-                            activeEpisodeLaunch = nil
-                            store.selectPool(pool.id)
-                        } label: {
-                            if pool.id == store.currentPool?.id {
-                                Label(pool.titleZh, systemImage: "checkmark")
-                            } else {
-                                Text(pool.titleZh)
-                            }
-                        }
-                    }
-                    Divider()
-                    Button("刷新片库") { store.scanLocalLibrary() }
-                    Button("打开项目目录") { NSWorkspace.shared.open(store.projectRootURL) }
-                } label: {
-                    HStack(spacing: 8) {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(store.currentPool?.titleZh ?? "English Player")
-                                .font(.system(size: 14, weight: .medium, design: .serif))
-                                .foregroundStyle(MacTheme.textPrimary)
-                                .lineLimit(1)
-                            Text(store.currentPool?.title ?? "")
-                                .font(.system(size: 11))
-                                .foregroundStyle(MacTheme.textTertiary)
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 4)
-                    }
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 9)
-                    .background(MacTheme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(MacTheme.border, lineWidth: 0.8))
-                    .shadow(color: MacTheme.textPrimary.opacity(0.03), radius: 3, x: 0, y: 1)
+            // Minimal Global Brand Header (show picker now lives inside 播放看板 only)
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("English Player")
+                        .font(.system(size: 16, weight: .medium, design: .serif))
+                        .foregroundStyle(MacTheme.textPrimary)
+                        .lineLimit(1)
+                    Text("盲听精听 · \(store.pools.count) 部片库")
+                        .font(.system(size: 11))
+                        .foregroundStyle(MacTheme.textTertiary)
+                        .lineLimit(1)
                 }
-                .menuStyle(.borderlessButton)
-                .padding(.horizontal, 12)
-                .padding(.top, 16)
-                .padding(.bottom, 16)
+                Spacer(minLength: 4)
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 18)
+            .padding(.bottom, 16)
+            .contextMenu {
+                Button("刷新片库") { store.scanLocalLibrary() }
+                Button("打开项目目录") { NSWorkspace.shared.open(store.projectRootURL) }
             }
 
             // Claude-style Quiet Warm Navigation List
@@ -344,40 +322,137 @@ struct MacRootView: View {
 
             Spacer()
 
-            // Whisper-Minimal Footer Progress
-            let done = store.todaySentencesCount()
-            let goal = max(5, store.state.dailyGoal)
-            VStack(alignment: .leading, spacing: 7) {
-                HStack {
-                    Text("今日 \(done) / \(goal) 句")
-                        .font(.system(size: 11.5).monospacedDigit())
-                        .foregroundStyle(MacTheme.textSecondary)
-                    Spacer()
-                    Button {
-                        store.scanLocalLibrary()
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 11))
-                            .foregroundStyle(MacTheme.textTertiary)
-                    }
-                    .buttonStyle(.plain)
-                    .help("刷新片库")
-                }
-
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.black.opacity(0.08))
-                        Capsule()
-                            .fill(done >= goal ? MacTheme.green : MacTheme.primary)
-                            .frame(width: geo.size.width * min(1.0, Double(done) / Double(goal)))
-                    }
-                }
-                .frame(height: 2.5)
-            }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 16)
+            // Live Weekly Activity Card (Today's real-time sentence count + Mon-Sun check-in tiles)
+            MacSidebarActivityCard(store: store)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 14)
         }
         .background(MacTheme.sidebar)
+    }
+}
+
+/// Bottom-left sidebar real-time learning card (pure hover preview, zero buttons, Claude warm paper style).
+private struct MacSidebarActivityCard: View {
+    @ObservedObject var store: MacLibraryStore
+    @State private var hoveredDayId: String? = nil
+
+    private var weekDays: [WeekDayActivity] {
+        store.currentWeekActivity()
+    }
+
+    private var displayedDay: WeekDayActivity? {
+        if let hid = hoveredDayId, let match = weekDays.first(where: { $0.id == hid }) {
+            return match
+        }
+        return weekDays.first(where: { $0.isToday }) ?? weekDays.last
+    }
+
+    private func tileFill(for day: WeekDayActivity) -> Color {
+        if day.sentences <= 0 && day.listeningSeconds < 1 {
+            return day.isFuture ? MacTheme.cardElevated.opacity(0.65) : MacTheme.sidebarSelected.opacity(0.75)
+        }
+        if day.sentences >= 100 || day.listeningSeconds >= 1800 {
+            return MacTheme.primary
+        }
+        if day.sentences >= 30 || day.listeningSeconds >= 600 {
+            return MacTheme.primary.opacity(0.84)
+        }
+        return MacTheme.primary.opacity(0.66)
+    }
+
+    private func listeningMinutes(_ sec: Double) -> Int {
+        max(0, Int((sec / 60.0).rounded(.down)))
+    }
+
+    var body: some View {
+        let active = displayedDay
+        let title = active?.headerTitle ?? "今日精听"
+        let totalCount = active?.sentences ?? store.todaySentencesCount()
+        let blindCount = active?.blindSentences ?? store.todayBlindSentencesCount()
+        let listenMins = listeningMinutes(active?.listeningSeconds ?? store.todayListeningSeconds())
+
+        VStack(alignment: .leading, spacing: 11) {
+            Text(title)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(MacTheme.textSecondary)
+                .lineLimit(1)
+
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text("\(listenMins)")
+                    .font(.system(size: 26, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(MacTheme.textPrimary)
+                    .contentTransition(.numericText())
+                    .animation(.easeOut(duration: 0.16), value: listenMins)
+                Text("min")
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(MacTheme.textSecondary)
+
+                Spacer(minLength: 6)
+
+                let blindPct = totalCount > 0 ? Int((Double(blindCount) / Double(totalCount) * 100.0).rounded()) : 0
+                HStack(spacing: 3) {
+                    Text("\(blindCount) 句")
+                        .foregroundStyle(MacTheme.textSecondary)
+                    Text("·")
+                        .foregroundStyle(MacTheme.textTertiary)
+                    Text("\(blindPct)%")
+                        .foregroundStyle(totalCount > 0 ? MacTheme.primary : MacTheme.textTertiary)
+                }
+                .font(.system(size: 11.5, weight: .medium).monospacedDigit())
+                .lineLimit(1)
+                .help("未看字幕 \(blindCount) 句 / 共听 \(totalCount) 句（盲听占比 \(blindPct)%）")
+            }
+
+            HStack(spacing: 4) {
+                ForEach(weekDays) { day in
+                    let isHovered = (hoveredDayId == day.id)
+                    let studied = day.sentences > 0 || day.listeningSeconds >= 1
+                    Text(day.shortWeekday)
+                        .font(.system(size: 10.5, weight: studied || day.isToday ? .semibold : .regular))
+                        .foregroundStyle(
+                            studied
+                                ? Color.white
+                                : (day.isFuture ? MacTheme.textTertiary.opacity(0.6) : MacTheme.textSecondary)
+                        )
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 24)
+                        .background(
+                            tileFill(for: day),
+                            in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .stroke(
+                                    isHovered
+                                        ? MacTheme.textPrimary.opacity(studied ? 0.55 : 0.35)
+                                        : (day.isToday ? MacTheme.primary.opacity(0.55) : Color.clear),
+                                    lineWidth: isHovered ? 1.2 : 1.0
+                                )
+                        )
+                        .contentShape(Rectangle())
+                        .onHover { hovering in
+                            if hovering {
+                                hoveredDayId = day.id
+                            } else if hoveredDayId == day.id {
+                                hoveredDayId = nil
+                            }
+                        }
+                }
+            }
+            .onHover { hovering in
+                if !hovering {
+                    hoveredDayId = nil
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 12)
+        .background(MacTheme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(MacTheme.border, lineWidth: 0.8)
+        )
+        .shadow(color: MacTheme.textPrimary.opacity(0.035), radius: 5, x: 0, y: 2)
     }
 }
 
@@ -397,7 +472,36 @@ struct MacBoardView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 26) {
+                // Show Switcher lives strictly inside 播放看板 (does not affect 今日推荐 / 精听训练 / 标记与数据)
+                if store.pools.count > 1 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(store.pools) { p in
+                                let isSelected = (p.id == pool?.id)
+                                Button {
+                                    store.selectPool(p.id)
+                                } label: {
+                                    Text(p.titleZh)
+                                        .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
+                                        .padding(.horizontal, 13)
+                                        .padding(.vertical, 6.5)
+                                        .background(
+                                            isSelected ? MacTheme.primary : MacTheme.card,
+                                            in: Capsule()
+                                        )
+                                        .overlay(
+                                            Capsule().stroke(isSelected ? Color.clear : MacTheme.border, lineWidth: 0.8)
+                                        )
+                                        .foregroundStyle(isSelected ? MacTheme.primaryInk : MacTheme.textSecondary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+
                 if let pool {
                     let progresses = pool.episodes.map { store.progress(for: $0, poolId: pool.id) }
                     let startedCount = progresses.filter { $0.status != .unwatched }.count
@@ -529,10 +633,11 @@ struct MacBoardView: View {
                     .foregroundStyle(MacTheme.textPrimary)
                     .lineLimit(1)
 
+                let subPct = progress.subtitleViewedPercent(for: episode)
                 Text(
                     hasHistory
-                    ? "\(MacTimeFmt.mmss(progress.lastPositionSec)) / \(MacTimeFmt.mmss(episode.durationSec)) · \(Int((progress.progressRatio * 100).rounded()))%"
-                    : "\(MacTimeFmt.mmss(episode.durationSec)) · \(episode.sentenceCount) 句"
+                    ? "\(MacTimeFmt.mmss(progress.lastPositionSec)) / \(MacTimeFmt.mmss(episode.durationSec)) · \(Int((progress.progressRatio * 100).rounded()))% · 看字幕 \(subPct)%"
+                    : "\(MacTimeFmt.mmss(episode.durationSec)) · \(episode.sentenceCount) 句 · 看字幕 \(subPct)%"
                 )
                 .font(.system(size: 12.5).monospacedDigit())
                 .foregroundStyle(MacTheme.textSecondary)
@@ -690,6 +795,8 @@ private struct MacEpisodeShelfItem: View {
                     }
                 }
 
+                let subPct = progress.subtitleViewedPercent(for: episode)
+                let blindTotal = max(1, episode.sentences.filter { !$0.autoShow }.count)
                 HStack(spacing: 6) {
                     if progress.status == .completed {
                         Image(systemName: "checkmark")
@@ -704,6 +811,12 @@ private struct MacEpisodeShelfItem: View {
                         Text("\(episode.sentenceCount) 句")
                             .foregroundStyle(MacTheme.textTertiary)
                     }
+
+                    Text("·")
+                        .foregroundStyle(MacTheme.textTertiary)
+                    Text("看字幕 \(subPct)%")
+                        .foregroundStyle(subPct > 0 ? MacTheme.primary : MacTheme.textTertiary)
+                        .help("本集已查看字幕 \(progress.subtitleViewedCount) / \(blindTotal) 句")
 
                     if progress.replayCount > 0 {
                         Text("·")
@@ -1368,31 +1481,10 @@ struct MacTodayFeedView: View {
     @State private var clips: [FeedClip] = []
     @State private var currentIdx: Int = 0
 
-    private var pool: PoolManifest? { store.currentPool }
-
     var body: some View {
         Group {
             if !clips.isEmpty, clips.indices.contains(currentIdx) {
-                let clip = clips[currentIdx]
-                if store.isNativePlayable(for: clip.episode) {
-                    MacCinemaStageView(
-                        controller: controller,
-                        store: store,
-                        topLeftAction: nil,
-                        topLeftIcon: "",
-                        subtitleBadgeText: "\(currentIdx + 1)/\(clips.count)",
-                        onPrevMedia: { stepClip(-1) },
-                        onNextMedia: { stepClip(1) },
-                        onOpenPrep: onOpenPrep,
-                        onJumpFullEpisode: {
-                            let start = max(0, controller.currentTime - 0.5)
-                            onLaunchFullEpisode(.episode(poolId: clip.poolId, episode: clip.episode, startAt: start))
-                        },
-                        onShuffleFeed: { rebuildFeed(shuffle: true) }
-                    )
-                } else {
-                    mkvFeedGalleryView
-                }
+                mkvFeedGalleryView
             } else {
                 VStack(spacing: 12) {
                     Image(systemName: "play.square.stack")
@@ -1410,12 +1502,17 @@ struct MacTodayFeedView: View {
         .onDisappear {
             controller.tearDown()
         }
-        .onChange(of: store.state.selectedPoolId) { _, _ in
-            rebuildFeed(shuffle: false, restoreSaved: true)
+        .onChange(of: store.pools.count) { _, _ in
+            if clips.isEmpty { rebuildFeed(shuffle: false, restoreSaved: true) }
+        }
+        .onChange(of: store.activeFeedClipIndex) { _, newIdx in
+            if let newIdx, clips.indices.contains(newIdx), newIdx != currentIdx {
+                currentIdx = newIdx
+            }
         }
     }
 
-    /// Clean sunlit gallery queue for MKV pools (e.g. Better Call Saul) — 100% aligned with Board & mpv controls!
+    /// Global cross-show Today Feed queue (completely independent of which show is selected in 播放看板!)
     private var mkvFeedGalleryView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
@@ -1424,7 +1521,7 @@ struct MacTodayFeedView: View {
                         Text("今日推荐")
                             .font(.system(size: 30, weight: .regular, design: .serif))
                             .foregroundStyle(MacTheme.textPrimary)
-                        Text("\(pool?.titleZh ?? "") · 精选 \(clips.count) 段 · 自动循环精听，快捷键与全集播放一致")
+                        Text("跨全部 \(store.pools.count) 部片库综合推荐 · 精选 \(clips.count) 段 · 三指上下滑无缝切段")
                             .font(.system(size: 13))
                             .foregroundStyle(MacTheme.textSecondary)
                     }
@@ -1477,7 +1574,7 @@ struct MacTodayFeedView: View {
                         .buttonStyle(.plain)
 
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("当前推荐 · 第 \(currentIdx + 1) / \(clips.count) 段 · \(activeClip.reasonLabel)")
+                            Text("\(store.poolTitle(for: activeClip.poolId)) · 第 \(currentIdx + 1) / \(clips.count) 段 · \(activeClip.reasonLabel)")
                                 .font(.system(size: 11.5, weight: .medium))
                                 .foregroundStyle(MacTheme.primary)
 
@@ -1594,8 +1691,8 @@ struct MacTodayFeedView: View {
                                     Text("#\(idx + 1)")
                                         .font(.system(size: 11.5, weight: .medium).monospacedDigit())
                                         .foregroundStyle(isSelected ? MacTheme.textPrimary : MacTheme.textTertiary)
-                                    Text("\(clip.episode.code) · \(clip.episode.title)")
-                                        .font(.system(size: 13.5, weight: .semibold))
+                                    Text("\(store.poolTitle(for: clip.poolId)) · \(clip.episode.code)")
+                                        .font(.system(size: 13, weight: .semibold))
                                         .foregroundStyle(MacTheme.textPrimary)
                                         .lineLimit(1)
                                     Spacer()
@@ -1619,14 +1716,7 @@ struct MacTodayFeedView: View {
         guard clips.indices.contains(idx) else { return }
         currentIdx = idx
         let clip = clips[idx]
-        store.saveFeedCheckpoint(poolId: clip.poolId, clipId: clip.id, positionSec: clip.startSec)
-        _ = store.launchInMPV(
-            poolId: clip.poolId,
-            episode: clip.episode,
-            startAt: clip.startSec,
-            clipEnd: clip.endSec,
-            loopClip: true
-        )
+        _ = store.launchFeedInMPV(poolId: clip.poolId, clips: clips, index: idx)
     }
 
     private func stepClip(_ delta: Int) {
@@ -1637,43 +1727,34 @@ struct MacTodayFeedView: View {
     }
 
     private func rebuildFeed(shuffle: Bool, restoreSaved: Bool = false) {
-        guard let pool else {
+        guard !store.pools.isEmpty else {
             clips = []
             return
         }
         if shuffle {
-            var built = RecommenderEngine.buildDailyFeed(pool: pool, state: store.state, maxClips: 24)
+            var built = RecommenderEngine.buildGlobalDailyFeed(pools: store.pools, state: store.state, maxClips: 24)
             built.shuffle()
-            store.saveFeedClips(built, for: pool.id)
+            store.saveGlobalFeedClips(built)
             clips = built
             currentIdx = 0
-            if let first = built.first, store.isNativePlayable(for: first.episode) {
-                controller.loadClip(first, store: store)
-            }
             return
         }
 
         let resolved: [FeedClip]
-        if restoreSaved, let saved = store.savedFeedClips(for: pool), !saved.isEmpty {
+        if restoreSaved, let saved = store.savedGlobalFeedClips(), !saved.isEmpty {
             resolved = saved
         } else {
-            let built = RecommenderEngine.buildDailyFeed(pool: pool, state: store.state, maxClips: 24)
-            store.saveFeedClips(built, for: pool.id)
+            let built = RecommenderEngine.buildGlobalDailyFeed(pools: store.pools, state: store.state, maxClips: 24)
+            store.saveGlobalFeedClips(built)
             resolved = built
         }
         clips = resolved
         if restoreSaved,
-           let savedId = store.savedFeedClipId(for: pool.id),
+           let savedId = store.savedFeedClipId(for: MacLibraryStore.globalFeedKey),
            let idx = resolved.firstIndex(where: { $0.id == savedId }) {
             currentIdx = idx
-            if store.isNativePlayable(for: resolved[idx].episode) {
-                controller.loadClip(resolved[idx], startAt: store.savedFeedPosition(for: pool.id), store: store)
-            }
         } else {
             currentIdx = 0
-            if let first = resolved.first, store.isNativePlayable(for: first.episode) {
-                controller.loadClip(first, store: store)
-            }
         }
     }
 }
@@ -1706,8 +1787,7 @@ struct MacTrainingView: View {
     @State private var playerInstanceId = UUID()
     @State private var timeObserver: Any? = nil
     @State private var activeClipEnd: Double = 0
-
-    private var pool: PoolManifest? { store.currentPool }
+    @State private var filterPoolId: String? = nil
 
     var body: some View {
         ScrollView {
@@ -1717,11 +1797,23 @@ struct MacTrainingView: View {
                         Text("精听训练")
                             .font(.system(size: 30, weight: .regular, design: .serif))
                             .foregroundStyle(MacTheme.textPrimary)
-                        Text("原片盲听 5 题关卡 · 连续 \(store.state.trainingStats.streak) 天 · \(store.state.trainingStats.xp) XP")
+                        Text("跨全片库盲听 5 题关卡 · 连续 \(store.state.trainingStats.streak) 天 · \(store.state.trainingStats.xp) XP")
                             .font(.system(size: 13))
                             .foregroundStyle(MacTheme.textSecondary)
                     }
                     Spacer()
+                }
+
+                // Optional per-show filter (defaults to All Shows)
+                if store.pools.count > 1 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            filterChip(title: "全部剧集", poolId: nil)
+                            ForEach(store.pools) { p in
+                                filterChip(title: p.titleZh, poolId: p.id)
+                            }
+                        }
+                    }
                 }
 
                 if finished {
@@ -1733,7 +1825,7 @@ struct MacTrainingView: View {
                         Image(systemName: "waveform")
                             .font(.system(size: 36, weight: .light))
                             .foregroundStyle(MacTheme.textSecondary)
-                        Text("从当前片库生成 5 道真实语境听力题")
+                        Text(filterPoolId == nil ? "从全部片库生成 5 道真实语境听力题" : "从《\(store.poolTitle(for: filterPoolId!))》生成 5 道听力题")
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(MacTheme.textPrimary)
                         Button {
@@ -2012,9 +2104,31 @@ struct MacTrainingView: View {
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(MacTheme.border, lineWidth: 0.8))
     }
 
+    private func filterChip(title: String, poolId: String?) -> some View {
+        let selected = (filterPoolId == poolId)
+        return Button {
+            filterPoolId = poolId
+            if !session.isEmpty { startSession() }
+        } label: {
+            Text(title)
+                .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5.5)
+                .background(selected ? MacTheme.primary : MacTheme.card, in: Capsule())
+                .overlay(Capsule().stroke(selected ? Color.clear : MacTheme.border, lineWidth: 0.8))
+                .foregroundStyle(selected ? MacTheme.primaryInk : MacTheme.textSecondary)
+        }
+        .buttonStyle(.plain)
+    }
+
     private func startSession() {
-        guard let pool else { return }
-        session = RecommenderEngine.buildTrainingSession(pool: pool, state: store.state, count: 5)
+        guard !store.pools.isEmpty else { return }
+        session = RecommenderEngine.buildGlobalTrainingSession(
+            pools: store.pools,
+            state: store.state,
+            filterPoolId: filterPoolId,
+            count: 5
+        )
         currentIdx = 0
         hearts = 3
         sessionXP = 0
@@ -2033,7 +2147,11 @@ struct MacTrainingView: View {
         orderBank = []
 
         let words = item.sentence.textEn.split(separator: " ").map(String.init)
-        let poolSentences = pool?.episodes.flatMap(\.sentences).map(\.textEn).filter { $0 != item.sentence.textEn && $0.count >= 8 } ?? []
+        let itemPool = store.pools.first(where: { $0.id == item.poolId })
+        let poolSentences = (itemPool?.episodes ?? store.pools.flatMap(\.episodes))
+            .flatMap(\.sentences)
+            .filter { !$0.autoShow && $0.textEn != item.sentence.textEn && $0.textEn.count >= 8 }
+            .map(\.textEn)
 
         if item.questionType == .order {
             if words.count <= 6 {
@@ -2132,14 +2250,17 @@ struct MacVaultStatsView: View {
     @EnvironmentObject var store: MacLibraryStore
     let onLaunch: (PlayerLaunchMode) -> Void
     @State private var showStats: Bool = false
+    @State private var filterPoolId: String? = nil
 
-    private var pool: PoolManifest? { store.currentPool }
+    private var allMarkedRecords: [SentenceMemoryRecord] {
+        store.state.sentenceMemory.values
+            .filter { $0.isMarked }
+            .sorted { $0.lastReviewedAt > $1.lastReviewedAt }
+    }
 
     private var markedRecords: [SentenceMemoryRecord] {
-        guard let pool else { return [] }
-        return store.state.sentenceMemory.values
-            .filter { $0.poolId == pool.id && $0.isMarked }
-            .sorted { $0.lastReviewedAt > $1.lastReviewedAt }
+        guard let filterPoolId else { return allMarkedRecords }
+        return allMarkedRecords.filter { $0.poolId == filterPoolId }
     }
 
     var body: some View {
@@ -2151,7 +2272,7 @@ struct MacVaultStatsView: View {
                         .foregroundStyle(MacTheme.textPrimary)
                     Spacer()
                     Picker("", selection: $showStats) {
-                        Text("重要标记 (\(markedRecords.count))").tag(false)
+                        Text("重要标记 (\(allMarkedRecords.count))").tag(false)
                         Text("学习数据").tag(true)
                     }
                     .pickerStyle(.segmented)
@@ -2159,6 +2280,19 @@ struct MacVaultStatsView: View {
                 }
 
                 if !showStats {
+                    let poolsWithMarks = store.pools.filter { p in allMarkedRecords.contains(where: { $0.poolId == p.id }) }
+                    if poolsWithMarks.count > 1 {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                vaultFilterChip(title: "全部 (\(allMarkedRecords.count))", poolId: nil)
+                                ForEach(poolsWithMarks) { p in
+                                    let cnt = allMarkedRecords.filter { $0.poolId == p.id }.count
+                                    vaultFilterChip(title: "\(p.titleZh) (\(cnt))", poolId: p.id)
+                                }
+                            }
+                        }
+                    }
+
                     if markedRecords.isEmpty {
                         VStack(spacing: 10) {
                             Image(systemName: "bookmark")
@@ -2167,7 +2301,7 @@ struct MacVaultStatsView: View {
                             Text("还没有标记重要句")
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(MacTheme.textPrimary)
-                            Text("精听时按 B 或点击书签，没听懂的句子会汇总到这里。")
+                            Text("精听时按 ↓ 键，没听懂的句子会自动汇总到这里。")
                                 .font(.caption)
                                 .foregroundStyle(MacTheme.textSecondary)
                         }
@@ -2179,13 +2313,13 @@ struct MacVaultStatsView: View {
                         LazyVStack(spacing: 10) {
                             ForEach(markedRecords) { rec in
                                 Button {
-                                    if let pool, let ep = pool.episodes.first(where: { $0.id == rec.episodeId }) {
-                                        onLaunch(.episode(poolId: pool.id, episode: ep, startAt: max(0, rec.startSec - 0.1)))
+                                    if let ep = store.findEpisode(poolId: rec.poolId, episodeId: rec.episodeId) {
+                                        onLaunch(.episode(poolId: rec.poolId, episode: ep, startAt: max(0, rec.startSec - 0.1)))
                                     }
                                 } label: {
                                     VStack(alignment: .leading, spacing: 5) {
                                         HStack {
-                                            Text(String(format: "E%02d · %@", rec.episodeNum, MacTimeFmt.mmss(rec.startSec)))
+                                            Text(String(format: "%@ · E%02d · %@", store.poolTitle(for: rec.poolId), rec.episodeNum, MacTimeFmt.mmss(rec.startSec)))
                                                 .font(.caption.weight(.medium).monospacedDigit())
                                                 .foregroundStyle(MacTheme.accent)
                                             Spacer()
@@ -2246,13 +2380,15 @@ struct MacVaultStatsView: View {
 
                 HStack(alignment: .bottom, spacing: 16) {
                     ForEach(days, id: \.dayKey) { day in
+                        let tot = day.totalUniqueSentences
+                        let blind = day.blindSentencesCount
                         VStack(spacing: 6) {
-                            Text("\(day.sentencesTouched)")
+                            Text("\(blind)/\(tot)")
                                 .font(.caption2.monospacedDigit())
                                 .foregroundStyle(MacTheme.textTertiary)
                             RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(day.sentencesTouched > 0 ? MacTheme.primary : Color.black.opacity(0.07))
-                                .frame(height: max(6, CGFloat(day.sentencesTouched) / CGFloat(maxVal) * 140))
+                                .fill(tot > 0 ? MacTheme.primary : Color.black.opacity(0.07))
+                                .frame(height: max(6, CGFloat(tot) / CGFloat(maxVal) * 140))
                             Text(String(day.dayKey.suffix(5)))
                                 .font(.caption2.monospacedDigit())
                                 .foregroundStyle(MacTheme.textTertiary)
@@ -2266,6 +2402,22 @@ struct MacVaultStatsView: View {
             .background(MacTheme.card, in: RoundedRectangle(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(MacTheme.border, lineWidth: 0.8))
         }
+    }
+
+    private func vaultFilterChip(title: String, poolId: String?) -> some View {
+        let selected = (filterPoolId == poolId)
+        return Button {
+            filterPoolId = poolId
+        } label: {
+            Text(title)
+                .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5.5)
+                .background(selected ? MacTheme.primary : MacTheme.card, in: Capsule())
+                .overlay(Capsule().stroke(selected ? Color.clear : MacTheme.border, lineWidth: 0.8))
+                .foregroundStyle(selected ? MacTheme.primaryInk : MacTheme.textSecondary)
+        }
+        .buttonStyle(.plain)
     }
 
     private func minimalStat(_ title: String, _ value: String) -> some View {

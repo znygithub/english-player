@@ -153,7 +153,8 @@ struct BoardView: View {
                         }
                         .frame(height: 4)
 
-                        Text("\(progress.lastPositionSec > 1 ? TimeFmt.mmss(progress.lastPositionSec) : "00:00") / \(TimeFmt.mmss(episode.durationSec))")
+                        let subPct = progress.subtitleViewedPercent(for: episode)
+                        Text("\(progress.lastPositionSec > 1 ? TimeFmt.mmss(progress.lastPositionSec) : "00:00") / \(TimeFmt.mmss(episode.durationSec)) · 看字幕 \(subPct)%")
                             .font(.system(size: 11).monospacedDigit())
                             .foregroundStyle(EPTheme.textSecondary)
                             .fixedSize()
@@ -306,7 +307,10 @@ struct BoardView: View {
                         .foregroundStyle(EPTheme.textSecondary)
                 }
 
+                let subPct = prog.subtitleViewedPercent(for: episode)
                 HStack(spacing: 14) {
+                    Label("看字幕 \(subPct)%", systemImage: "captions.bubble")
+                        .foregroundStyle(subPct > 0 ? EPTheme.primary : EPTheme.textSecondary)
                     Label("\(prog.replayCount) 重听", systemImage: "arrow.counterclockwise")
                     Label("\(prog.markCount) 标记", systemImage: "bookmark")
                     Spacer()
@@ -315,7 +319,7 @@ struct BoardView: View {
                             .foregroundStyle(EPTheme.gold)
                     }
                 }
-                .font(.caption2)
+                .font(.caption2.monospacedDigit())
                 .foregroundStyle(EPTheme.textSecondary)
             }
 

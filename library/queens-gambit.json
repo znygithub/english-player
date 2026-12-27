@@ -1,0 +1,51 @@
+{
+  "id": "queens-gambit",
+  "title": "The Queen's Gambit",
+  "title_zh": "后翼弃兵",
+  "video_dir": "/Users/neil/后裔弃兵",
+  "ass_dir": "/Users/neil/后裔弃兵/subs",
+  "episodes": [
+    {
+      "num": 1,
+      "title": "Openings · 开局",
+      "video": "The.Queens.Gambit.S01E01.2020.NF.WEB-DL.2160p.HEVC.HDR.DDP-Xiaomi.mkv",
+      "ass": "The.Queens.Gambit.S01E01.2020.NF.WEB-DL.2160p.HEVC.HDR.DDP-Xiaomi.ass"
+    },
+    {
+      "num": 2,
+      "title": "Exchanges · 兑子",
+      "video": "The.Queens.Gambit.S01E02.2020.NF.WEB-DL.2160p.HEVC.HDR.DDP-Xiaomi.mkv",
+      "ass": "The.Queens.Gambit.S01E02.2020.NF.WEB-DL.2160p.HEVC.HDR.DDP-Xiaomi.ass"
+    },
+    {
+      "num": 3,
+      "title": "Doubled Pawns · 叠兵",
+      "video": "The.Queens.Gambit.S01E03.2020.NF.WEB-DL.2160p.HEVC.HDR.DDP-Xiaomi.mkv",
+      "ass": "The.Queens.Gambit.S01E03.2020.NF.WEB-DL.2160p.HEVC.HDR.DDP-Xiaomi.ass"
+    },
+    {
+      "num": 4,
+      "title": "Middle Game · 中局",
+      "video": "The.Queens.Gambit.S01E04.2020.NF.WEB-DL.2160p.HEVC.HDR.DDP-Xiaomi.mkv",
+      "ass": "The.Queens.Gambit.S01E04.2020.NF.WEB-DL.2160p.HEVC.HDR.DDP-Xiaomi.ass"
+    },
+    {
+      "num": 5,
+      "title": "Fork · 捉双",
+      "video": "The.Queens.Gambit.S01E05.2020.NF.WEB-DL.2160p.HEVC.HDR.DDP-Xiaomi.mkv",
+      "ass": "The.Queens.Gambit.S01E05.2020.NF.WEB-DL.2160p.HEVC.HDR.DDP-Xiaomi.ass"
+    },
+    {
+      "num": 6,
+      "title": "Adjournment · 封棋",
+      "video": "The.Queens.Gambit.S01E06.2020.NF.WEB-DL.2160p.HEVC.HDR.DDP-Xiaomi.mkv",
+      "ass": "The.Queens.Gambit.S01E06.2020.NF.WEB-DL.2160p.HEVC.HDR.DDP-Xiaomi.ass"
+    },
+    {
+      "num": 7,
+      "title": "End Game · 残局",
+      "video": "The.Queens.Gambit.S01E07.2020.NF.WEB-DL.2160p.HEVC.HDR.DDP-Xiaomi.mkv",
+      "ass": "The.Queens.Gambit.S01E07.2020.NF.WEB-DL.2160p.HEVC.HDR.DDP-Xiaomi.ass"
+    }
+  ]
+}

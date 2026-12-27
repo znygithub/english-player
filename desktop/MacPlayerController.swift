@@ -409,10 +409,11 @@ final class MacPlayerController: ObservableObject {
             let seg = sentences[idx]
             activeSentence = seg
             let st = unlockEngine.state(for: idx)
-            englishUnlocked = st.enUnlocked
-            englishVisible = st.enVisible
-            chineseUnlocked = st.zhUnlocked
-            chineseVisible = st.zhVisible
+            let isAuto = seg.autoShow
+            englishUnlocked = isAuto || st.enUnlocked
+            englishVisible = isAuto || st.enVisible
+            chineseUnlocked = isAuto || st.zhUnlocked
+            chineseVisible = isAuto || st.zhVisible
             blindListenCount = unlockEngine.recentListenCount(for: idx, now: now)
             if let ep = episode {
                 isCurrentMarked = store?.isSentenceMarked(episodeId: ep.id, sentenceIdx: seg.idx) ?? false

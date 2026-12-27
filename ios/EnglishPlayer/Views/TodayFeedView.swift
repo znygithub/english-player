@@ -44,6 +44,7 @@ final class FeedClipPlayerController: ObservableObject {
 
     private let lightHaptic = UIImpactFeedbackGenerator(style: .light)
     private let mediumHaptic = UIImpactFeedbackGenerator(style: .medium)
+    private var lastAudioTickUptime: TimeInterval? = nil
 
     init() {
         player.automaticallyWaitsToMinimizeStalling = false
@@ -173,7 +174,7 @@ final class FeedClipPlayerController: ObservableObject {
 
     func saveCheckpointNow() {
         guard let clip = currentClip, currentTime > 0 else { return }
-        store?.saveFeedCheckpoint(poolId: clip.poolId, clipId: clip.id, positionSec: currentTime)
+        store?.saveFeedCheckpoint(poolId: LibraryStore.globalFeedKey, clipId: clip.id, positionSec: currentTime)
     }
 
     private func detectAspectRatio(for url: URL, expectedEpisodeId: String) {
@@ -258,6 +259,18 @@ final class FeedClipPlayerController: ObservableObject {
                 showToast(msg, duration: 2.3)
             }
         }
+        if isPlaying {
+            let uptime = ProcessInfo.processInfo.systemUptime
+            if let prev = lastAudioTickUptime {
+                let dt = uptime - prev
+                if dt > 0 && dt <= 1.5 {
+                    store?.recordLiveAudioTick(dt: dt)
+                }
+            }
+            lastAudioTickUptime = uptime
+        } else {
+            lastAudioTickUptime = nil
+        }
         syncState(now: now)
 
         if (now - lastSavedAt) >= 3.0 {
@@ -286,13 +299,21 @@ final class FeedClipPlayerController: ObservableObject {
             let seg = sentences[idx]
             activeSentence = seg
             let st = unlockEngine.state(for: idx)
-            englishUnlocked = st.enUnlocked
-            englishVisible = st.enVisible
-            chineseUnlocked = st.zhUnlocked
-            chineseVisible = st.zhVisible
+            let isAuto = seg.autoShow
+            englishUnlocked = isAuto || st.enUnlocked
+            englishVisible = isAuto || st.enVisible
+            chineseUnlocked = isAuto || st.zhUnlocked
+            chineseVisible = isAuto || st.zhVisible
             blindListenCount = unlockEngine.recentListenCount(for: idx, now: now)
-            if let ep = currentClip?.episode {
+            if let clip = currentClip {
+                let ep = clip.episode
                 isCurrentMarked = store?.isSentenceMarked(episodeId: ep.id, sentenceIdx: seg.idx) ?? false
+                if isPlaying && liveInsideIdx == idx {
+                    store?.recordLiveSentenceListened(episodeId: ep.id, sentenceIdx: idx, autoShow: isAuto)
+                }
+                if !isAuto && (st.enVisible || st.zhVisible) {
+                    store?.recordSubtitleViewed(poolId: clip.poolId, episode: ep, sentenceIdx: idx)
+                }
             }
         } else {
             activeSentence = nil
@@ -538,8 +559,6 @@ struct TodayFeedView: View {
     @State private var isRestoringScroll: Bool = false
     @State private var scrollTargetToRestore: String? = nil
 
-    private var pool: PoolManifest? { store.currentPool }
-
     private var currentClipPosition: Int {
         guard let id = scrolledClipId, let idx = clips.firstIndex(where: { $0.id == id }) else { return 0 }
         return idx
@@ -553,7 +572,7 @@ struct TodayFeedView: View {
         ZStack {
             Color(red: 0.027, green: 0.035, blue: 0.055).ignoresSafeArea()
 
-            if let pool, !clips.isEmpty {
+            if !clips.isEmpty {
                 GeometryReader { viewportGeo in
                     let pageW = viewportGeo.size.width
                     let pageH = viewportGeo.size.height
@@ -563,7 +582,7 @@ struct TodayFeedView: View {
                             // Eager VStack (<=24 lightweight clip slots) keeps paging & scrollTo 100% pixel-exact!
                             VStack(spacing: 0) {
                                 ForEach(clips) { clip in
-                                    feedCard(pool: pool, clip: clip, w: pageW, h: pageH)
+                                    feedCard(clip: clip, w: pageW, h: pageH)
                                         .frame(width: pageW, height: pageH)
                                         .id(clip.id)
                                 }
@@ -605,9 +624,9 @@ struct TodayFeedView: View {
                 // Dynamic Island flush sentence progress bar (zero backdrop, zero labels)
                 currentSentenceTopBar
 
-                // Top Floating Minimal HUD (Daily Progress)
+                // Top Floating Minimal HUD (Global Today Feed)
                 VStack(spacing: 8) {
-                    topHUD(pool: pool)
+                    topHUD()
                         .padding(.top, 6)
                     if let toast = feedPlayer.toastText {
                         Text(toast)
@@ -658,9 +677,6 @@ struct TodayFeedView: View {
                 feedPlayer.saveCheckpointNow()
             }
         }
-        .onChange(of: store.state.selectedPoolId) { _, _ in
-            rebuildFeed(shuffle: false, restoreSaved: true)
-        }
         .onChange(of: store.pools.count) { _, _ in
             if clips.isEmpty { rebuildFeed(shuffle: false, restoreSaved: true) }
         }
@@ -676,7 +692,7 @@ struct TodayFeedView: View {
 
     // MARK: - Single Vertical Full-Screen Card (Douyin Layout)
 
-    private func feedCard(pool: PoolManifest, clip: FeedClip, w: CGFloat, h: CGFloat) -> some View {
+    private func feedCard(clip: FeedClip, w: CGFloat, h: CGFloat) -> some View {
         let isActive = (scrolledClipId == clip.id)
         let rawAspect = (isActive ? feedPlayer.videoAspectRatio : nil) ?? store.aspectRatio(for: clip.episode)
         let aspect = min(max(rawAspect, 0.75), 2.55)
@@ -1052,22 +1068,14 @@ struct TodayFeedView: View {
         .buttonStyle(.plain)
     }
 
-    private func topHUD(pool: PoolManifest) -> some View {
+    private func topHUD() -> some View {
         let activeClip = clips.indices.contains(currentClipPosition) ? clips[currentClipPosition] : clips.first
-        let titleText = activeClip.map { "\($0.episode.code) · \($0.episode.title)" } ?? pool.titleZh
+        let titleText = activeClip.map { "\(store.poolTitle(for: $0.poolId)) · \($0.episode.code)" } ?? "今日推荐"
 
         return HStack(spacing: 10) {
             Menu {
-                ForEach(store.pools) { p in
-                    Button {
-                        store.selectPool(p.id)
-                    } label: {
-                        if p.id == pool.id {
-                            Label(p.titleZh, systemImage: "checkmark")
-                        } else {
-                            Text(p.titleZh)
-                        }
-                    }
+                Button("换一批推荐") {
+                    rebuildFeed(shuffle: true)
                 }
                 Divider()
                 ForEach([15, 30, 50, 80], id: \.self) { g in
@@ -1142,17 +1150,20 @@ struct TodayFeedView: View {
     }
 
     private func rebuildFeed(shuffle: Bool = false, restoreSaved: Bool = false) {
-        guard let pool else {
+        let playablePools = store.pools.filter { p in
+            p.episodes.contains { store.hasLocalVideo(for: $0, in: p.id) }
+        }
+        guard !playablePools.isEmpty else {
             clips = []
             scrolledClipId = nil
             return
         }
 
         if shuffle {
-            var built = RecommenderEngine.buildDailyFeed(pool: pool, state: store.state, maxClips: 24)
+            var built = RecommenderEngine.buildGlobalDailyFeed(pools: playablePools, state: store.state, maxClips: 24)
             built.shuffle()
-            store.saveFeedClips(built, for: pool.id)
-            store.saveFeedOrder(built.map(\.id), for: pool.id)
+            store.saveGlobalFeedClips(built)
+            store.saveFeedOrder(built.map(\.id), for: LibraryStore.globalFeedKey)
             pendingResumePosition = nil
             isRestoringScroll = false
             scrollTargetToRestore = nil
@@ -1163,29 +1174,28 @@ struct TodayFeedView: View {
         }
 
         let resolvedClips: [FeedClip]
-        if restoreSaved, let savedBatch = store.savedFeedClips(for: pool), !savedBatch.isEmpty {
+        if restoreSaved, let savedBatch = store.savedGlobalFeedClips(), !savedBatch.isEmpty {
             resolvedClips = savedBatch
         } else {
-            let built = RecommenderEngine.buildDailyFeed(pool: pool, state: store.state, maxClips: 24)
-            store.saveFeedClips(built, for: pool.id)
-            store.saveFeedOrder(built.map(\.id), for: pool.id)
+            let built = RecommenderEngine.buildGlobalDailyFeed(pools: playablePools, state: store.state, maxClips: 24)
+            store.saveGlobalFeedClips(built)
+            store.saveFeedOrder(built.map(\.id), for: LibraryStore.globalFeedKey)
             resolvedClips = built
         }
 
         clips = resolvedClips
         if restoreSaved,
-           let savedId = store.savedFeedClipId(for: pool.id),
+           let savedId = store.savedFeedClipId(for: LibraryStore.globalFeedKey),
            resolvedClips.contains(where: { $0.id == savedId }),
            savedId != resolvedClips.first?.id {
-            // Protect against LazyVStack emitting clips[0].id during initial layout!
             isRestoringScroll = true
-            pendingResumePosition = store.savedFeedPosition(for: pool.id)
+            pendingResumePosition = store.savedFeedPosition(for: LibraryStore.globalFeedKey)
             scrollTargetToRestore = savedId
             scrolledClipId = savedId
         } else {
             isRestoringScroll = false
             scrollTargetToRestore = nil
-            pendingResumePosition = restoreSaved ? store.savedFeedPosition(for: pool.id) : nil
+            pendingResumePosition = restoreSaved ? store.savedFeedPosition(for: LibraryStore.globalFeedKey) : nil
             scrolledClipId = resolvedClips.first?.id
             activateScrolledClipIfActive()
         }

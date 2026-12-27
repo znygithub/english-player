@@ -6,18 +6,21 @@ struct VaultStatsView: View {
     @Binding var activeLaunch: PlayerLaunchMode?
 
     @State private var section: Section = .marks
+    @State private var filterPoolId: String? = nil
     enum Section: String, CaseIterable {
         case marks = "重要标记"
         case stats = "学习数据"
     }
 
-    private var pool: PoolManifest? { store.currentPool }
+    private var allMarkedRecords: [SentenceMemoryRecord] {
+        store.state.sentenceMemory.values
+            .filter { $0.isMarked }
+            .sorted { $0.lastReviewedAt > $1.lastReviewedAt }
+    }
 
     private var markedRecords: [SentenceMemoryRecord] {
-        guard let pool else { return [] }
-        return store.state.sentenceMemory.values
-            .filter { $0.poolId == pool.id && $0.isMarked }
-            .sorted { $0.lastReviewedAt > $1.lastReviewedAt }
+        guard let filterPoolId else { return allMarkedRecords }
+        return allMarkedRecords.filter { $0.poolId == filterPoolId }
     }
 
     var body: some View {
@@ -70,16 +73,48 @@ struct VaultStatsView: View {
             .frame(maxWidth: .infinity)
             .background(EPTheme.card, in: RoundedRectangle(cornerRadius: 16))
         } else {
+            let poolsWithMarks = store.pools.filter { p in allMarkedRecords.contains(where: { $0.poolId == p.id }) }
+            if poolsWithMarks.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        Button {
+                            filterPoolId = nil
+                        } label: {
+                            Text("全部 (\(allMarkedRecords.count))")
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(filterPoolId == nil ? EPTheme.primary : EPTheme.card, in: Capsule())
+                                .foregroundStyle(filterPoolId == nil ? .white : EPTheme.textSecondary)
+                        }
+                        .buttonStyle(.plain)
+                        ForEach(poolsWithMarks) { p in
+                            let cnt = allMarkedRecords.filter { $0.poolId == p.id }.count
+                            Button {
+                                filterPoolId = p.id
+                            } label: {
+                                Text("\(p.titleZh) (\(cnt))")
+                                    .font(.caption.weight(.semibold))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(filterPoolId == p.id ? EPTheme.primary : EPTheme.card, in: Capsule())
+                                    .foregroundStyle(filterPoolId == p.id ? .white : EPTheme.textSecondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
             LazyVStack(spacing: 12) {
                 ForEach(markedRecords) { rec in
                     Button {
-                        if let pool, let ep = pool.episodes.first(where: { $0.id == rec.episodeId }) {
-                            activeLaunch = .episode(poolId: pool.id, episode: ep, startAt: max(0, rec.startSec - 0.1))
+                        if let ep = store.findEpisode(poolId: rec.poolId, episodeId: rec.episodeId) {
+                            activeLaunch = .episode(poolId: rec.poolId, episode: ep, startAt: max(0, rec.startSec - 0.1))
                         }
                     } label: {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Text(String(format: "E%02d · %@", rec.episodeNum, TimeFmt.mmss(rec.startSec)))
+                                Text(String(format: "%@ · E%02d · %@", store.poolTitle(for: rec.poolId), rec.episodeNum, TimeFmt.mmss(rec.startSec)))
                                     .font(.caption.bold().monospacedDigit())
                                     .foregroundStyle(EPTheme.gold)
                                 Spacer()
@@ -111,33 +146,39 @@ struct VaultStatsView: View {
 
     private var statsContent: some View {
         let days = store.recent7DaysActivity()
-        let maxVal = max(1, days.map(\.sentencesTouched).max() ?? 1)
-        let totalReplays = store.state.episodeProgress.values.reduce(0) { $0 + $1.replayCount }
+        let maxVal = max(1, days.map(\.totalUniqueSentences).max() ?? 1)
+        let todayMins = max(0, Int((store.todayListeningSeconds() / 60.0).rounded(.down)))
+        let todayBlind = store.todayBlindSentencesCount()
+        let todayTotal = store.todaySentencesCount()
+        let todayBlindPct = todayTotal > 0 ? Int((Double(todayBlind) / Double(todayTotal) * 100.0).rounded()) : 0
         let totalMarks = store.state.sentenceMemory.values.filter(\.isMarked).count
-        let totalTouched = store.state.sentenceMemory.count
 
         return VStack(spacing: 16) {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                statCard("累计接触句数", "\(totalTouched)", EPTheme.primary)
-                statCard("累计重听次数", "\(totalReplays)", EPTheme.green)
+                statCard("今日精听时长", "\(todayMins) min", EPTheme.primary)
+                statCard("今日纯盲听", "\(todayBlind) 句 · \(todayBlindPct)%", EPTheme.green)
                 statCard("重点标记句", "\(totalMarks)", EPTheme.gold)
                 statCard("训练连续天数", "\(store.state.trainingStats.streak) 天", EPTheme.textPrimary)
             }
 
             VStack(alignment: .leading, spacing: 14) {
-                Text("近 7 天精听句数")
+                Text("近 7 天精听（未看字幕 / 总听句数）")
                     .font(.headline)
                     .foregroundStyle(EPTheme.textPrimary)
 
                 HStack(alignment: .bottom, spacing: 10) {
                     ForEach(days, id: \.dayKey) { day in
+                        let tot = day.totalUniqueSentences
+                        let blind = day.blindSentencesCount
                         VStack(spacing: 6) {
-                            Text("\(day.sentencesTouched)")
-                                .font(.caption2.monospacedDigit())
-                                .foregroundStyle(day.sentencesTouched > 0 ? EPTheme.textPrimary : EPTheme.textSecondary.opacity(0.5))
+                            Text("\(blind)/\(tot)")
+                                .font(.system(size: 10).monospacedDigit())
+                                .foregroundStyle(tot > 0 ? EPTheme.textPrimary : EPTheme.textSecondary.opacity(0.5))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(day.sentencesTouched > 0 ? EPTheme.primary : EPTheme.cardElevated)
-                                .frame(height: max(8, CGFloat(day.sentencesTouched) / CGFloat(maxVal) * 110))
+                                .fill(tot > 0 ? EPTheme.primary : EPTheme.cardElevated)
+                                .frame(height: max(8, CGFloat(tot) / CGFloat(maxVal) * 110))
                             Text(String(day.dayKey.suffix(5)))
                                 .font(.caption2.monospacedDigit())
                                 .foregroundStyle(EPTheme.textSecondary)

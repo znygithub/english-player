@@ -69,13 +69,16 @@ local slow_mode_active = false
 local unlock_btn_en = nil
 local unlock_btn_zh = nil
 local last_bar_sig = nil
-local seekbar_visible = false
-local seekbar_dragging = false
-local seekbar_drag_ratio = nil
-local seekbar_last_seek_at = 0
-local seekbar_hide_timer = nil
-local seekbar_rect = nil
-local last_seekbar_sig = nil
+local current_sentence_idx_for_unlock
+local sb = {
+  visible = false,
+  dragging = false,
+  drag_ratio = nil,
+  last_seek_at = 0,
+  hide_timer = nil,
+  rect = nil,
+  last_sig = nil,
+}
 local get_unlock_state, record_recent_listen, render_unlock_overlay, render_sentence_bar, render_minimal_seekbar
 
 local BLOCK_MIN_PCT = 0.03
@@ -290,6 +293,7 @@ local function load_sentence_segments(path)
         ["end"] = item["end"],
         text_en = type(item.text_en) == "string" and item.text_en or "",
         text_zh = type(item.text_zh) == "string" and item.text_zh or "",
+        auto_show = (item.auto_show == true),
       }
     end
   end
@@ -496,8 +500,19 @@ local function seek_previous_sentence_start()
 end
 
 local function mark_sentence()
-  append_event("manual_mark", nil, ',"important":true,"ai_note":"user_marked_important"')
-  toast("已标记 · 重要句", 2.0)
+  local idx = current_sentence_idx_for_unlock and current_sentence_idx_for_unlock() or nil
+  local seg_idx0 = idx and (idx - 1) or -1
+  local pos = mp.get_property_number("time-pos") or 0
+  append_event("manual_mark", pos, string.format(',"sentence_idx":%d,"important":true', seg_idx0))
+  mp.set_property("user-data/ep-mark-event", string.format("mark:%d:%d", seg_idx0, math.floor(mp.get_time() * 1000)))
+end
+
+local function unmark_sentence()
+  local idx = current_sentence_idx_for_unlock and current_sentence_idx_for_unlock() or nil
+  local seg_idx0 = idx and (idx - 1) or -1
+  local pos = mp.get_property_number("time-pos") or 0
+  append_event("manual_unmark", pos, string.format(',"sentence_idx":%d,"important":false', seg_idx0))
+  mp.set_property("user-data/ep-mark-event", string.format("unmark:%d:%d", seg_idx0, math.floor(mp.get_time() * 1000)))
 end
 
 local function feed_mode()
@@ -1094,6 +1109,7 @@ record_recent_listen = function(idx, from_replay)
     st.en_shown_at = now
     st.en_relisten_count = 0
     changed = true
+    if sb.report_sub_viewed then sb.report_sub_viewed(idx) end
     append_event("replay")
   elseif st.en_unlocked and not st.zh_unlocked and not st.en_manually_hidden then
     local elapsed = st.en_shown_at and (now - st.en_shown_at) or 999
@@ -1101,6 +1117,7 @@ record_recent_listen = function(idx, from_replay)
       st.en_relisten_count = (st.en_relisten_count or 0) + 1
       st.en_visible = true
       changed = true
+      if sb.report_sub_viewed then sb.report_sub_viewed(idx) end
       append_event("replay")
       if st.en_relisten_count >= UNLOCK_ZH_REQUIRED_RELISTENS then
         st.zh_unlocked = true
@@ -1116,7 +1133,7 @@ record_recent_listen = function(idx, from_replay)
   return true, changed
 end
 
-local function current_sentence_idx_for_unlock()
+current_sentence_idx_for_unlock = function()
   if #sentence_segments == 0 then
     return nil
   end
@@ -1201,11 +1218,13 @@ render_unlock_overlay = function()
   unlock_btn_en = nil
   unlock_btn_zh = nil
   local st = idx and sentence_segments[idx] and get_unlock_state(idx) or nil
+  local seg = idx and sentence_segments[idx] or nil
   local show_pills = script_opt("hide_top_bar") ~= "yes"
   local is_locked = show_pills and (idx ~= nil and locked_sentence_idx == idx)
   local is_slow = show_pills and (slow_mode_active or ((mp.get_property_number("speed") or 1.0) < 0.95))
+  local is_auto = (seg ~= nil and seg.auto_show == true)
 
-  if (not st or not st.en_unlocked) and not is_locked and not is_slow then
+  if (not st or not st.en_unlocked) and not is_auto and not is_locked and not is_slow then
     unlock_overlay:remove()
     return
   end
@@ -1215,7 +1234,6 @@ render_unlock_overlay = function()
     return
   end
 
-  local seg = idx and sentence_segments[idx] or nil
   local parts = {}
   local cx = math.floor(osd_w / 2)
   local en_size = math.max(30, math.min(64, math.floor(osd_h * 0.062 + 0.5)))
@@ -1239,12 +1257,13 @@ render_unlock_overlay = function()
   end
 
   -- Fixed slots: English stays anchored on the upper line; Chinese always appears directly underneath.
-  -- When unlocked but not yet revealed, render heavily blurred (unreadable) so user knows pressing M reveals it!
+  -- Auto-show segments (e.g. Russian/foreign lines & chess jargon in Queen's Gambit) show cleanly right away;
+  -- regular English sentences strictly follow blind-listening progressive unlock + Gaussian blur on revisit.
   local zh_y = osd_h - bottom_margin
   local en_y = zh_y - math.floor(zh_size * 1.28 + 0.5)
 
-  if seg and st and st.en_unlocked and seg.text_en ~= "" then
-    if st.en_visible then
+  if seg and (is_auto or (st and st.en_unlocked)) and seg.text_en ~= "" then
+    if is_auto or (st and st.en_visible) then
       parts[#parts + 1] = cinema_sub_line(
         cx,
         en_y,
@@ -1261,8 +1280,8 @@ render_unlock_overlay = function()
     end
   end
 
-  if seg and st and st.zh_unlocked and seg.text_zh ~= "" then
-    if st.zh_visible then
+  if seg and (is_auto or (st and st.zh_unlocked)) and seg.text_zh ~= "" then
+    if is_auto or (st and st.zh_visible) then
       parts[#parts + 1] = cinema_sub_line(
         cx,
         zh_y,
@@ -1345,11 +1364,17 @@ local function toggle_unlocked_zh()
   st.zh_visible = not st.zh_visible
   if st.zh_visible then
     st.en_visible = true
+    if sb.report_sub_viewed then sb.report_sub_viewed(idx) end
   end
   render_unlock_overlay()
 end
 
 local function toggle_all_unlocked_subtitles()
+  local now = mp.get_time()
+  if sb.last_sub_toggle_at and (now - sb.last_sub_toggle_at) < 0.18 then
+    return
+  end
+  sb.last_sub_toggle_at = now
   local idx = current_sentence_idx_for_unlock()
   if not idx then
     return
@@ -1370,6 +1395,7 @@ local function toggle_all_unlocked_subtitles()
       st.zh_visible = true
       st.en_manually_hidden = false
       if not st.en_shown_at then st.en_shown_at = mp.get_time() end
+      if sb.report_sub_viewed then sb.report_sub_viewed(idx) end
     end
   else
     if st.en_visible then
@@ -1380,12 +1406,18 @@ local function toggle_all_unlocked_subtitles()
       st.en_visible = true
       st.en_manually_hidden = false
       if not st.en_shown_at then st.en_shown_at = mp.get_time() end
+      if sb.report_sub_viewed then sb.report_sub_viewed(idx) end
     end
   end
   render_unlock_overlay()
 end
 
 local function toggle_slow_mode()
+  local now = mp.get_time()
+  if sb.last_slow_toggle_at and (now - sb.last_slow_toggle_at) < 0.18 then
+    return
+  end
+  sb.last_slow_toggle_at = now
   slow_mode_active = not slow_mode_active
   slow_replay_end_sec = nil
   if slow_mode_active then
@@ -1493,6 +1525,11 @@ local function slow_replay_current_sentence()
 end
 
 local function toggle_sentence_lock()
+  local now = mp.get_time()
+  if sb.last_lock_toggle_at and (now - sb.last_lock_toggle_at) < 0.18 then
+    return
+  end
+  sb.last_lock_toggle_at = now
   if #sentence_segments == 0 then
     return
   end
@@ -1567,6 +1604,20 @@ local function update_progressive_unlock(pos_override)
   end
   local inside_idx = sentence_context(pos)
   if not inside_idx then
+    -- Clear subtitle overlay once playback leaves a sentence into a silent gap (unless locked, or paused right after it to read)
+    if active_unlock_idx and not locked_sentence_idx then
+      local prev_seg = sentence_segments[active_unlock_idx]
+      local is_paused = mp.get_property_bool("pause")
+      local grace = (prev_seg and prev_seg.auto_show) and 0.05 or (is_paused and 1.50 or 0.30)
+      if not prev_seg or pos > (prev_seg["end"] + grace) or pos < (prev_seg.start - 0.10) then
+        if unlock_states[active_unlock_idx] then
+          unlock_states[active_unlock_idx].en_visible = false
+          unlock_states[active_unlock_idx].zh_visible = false
+        end
+        active_unlock_idx = nil
+        render_unlock_overlay()
+      end
+    end
     return nil
   end
 
@@ -1610,7 +1661,70 @@ local function update_progressive_unlock(pos_override)
   return inside_idx
 end
 
-local function fmt_clock(sec)
+function sb.switch_feed_clip(payload)
+  local ok, data = pcall(utils.parse_json, payload or "")
+  if not ok or type(data) ~= "table" then
+    return
+  end
+  local video = data.video or ""
+  local seg_path = data.segments_file or ""
+  local c_start = tonumber(data.clip_start) or 0
+  local c_end = tonumber(data.clip_end)
+
+  locked_sentence_idx = nil
+  mp.set_property_bool("user-data/ep-locked", false)
+  active_unlock_idx = nil
+  pending_seek_target_idx = nil
+  pending_seek_until = 0
+  clip_start_sec = c_start
+  clip_end_sec = c_end
+  clip_loop_enabled = (data.clip_loop ~= false)
+  clip_end_fired = false
+  last_bar_sig = ""
+  unlock_overlay:remove()
+  render_sentence_bar()
+
+  local cur_path = mp.get_property("path") or ""
+  if video == "" or cur_path == video then
+    mp.commandv("seek", c_start, "absolute+exact")
+    mp.set_property_bool("pause", false)
+    return
+  end
+
+  if seg_path ~= "" then
+    load_sentence_segments(seg_path)
+  end
+  unlock_states = {}
+  mp.command_native({
+    "loadfile",
+    video,
+    "replace",
+    -1,
+    { start = string.format("%.3f", c_start) },
+  })
+  mp.set_property_bool("pause", false)
+end
+
+function sb.report_sub_viewed(idx)
+  if not idx or not sentence_segments[idx] then
+    return
+  end
+  local seg = sentence_segments[idx]
+  if seg.auto_show then
+    return
+  end
+  local st = get_unlock_state(idx)
+  if st.sub_viewed_reported then
+    return
+  end
+  st.sub_viewed_reported = true
+  local idx0 = idx - 1
+  local pos = mp.get_property_number("time-pos") or seg.start or 0
+  append_event("sub_viewed", pos, string.format(',"sentence_idx":%d', idx0))
+  mp.set_property("user-data/ep-sub-viewed", string.format("%d:%d", idx0, math.floor(mp.get_time() * 1000)))
+end
+
+function sb.fmt_clock(sec)
   if not sec or sec < 0 then
     return "00:00"
   end
@@ -1624,7 +1738,7 @@ local function fmt_clock(sec)
   return string.format("%02d:%02d", m, s)
 end
 
-local function ass_rounded_rect(x, y, w, h, r, color_bgr, alpha_hex)
+function sb.rounded_rect(x, y, w, h, r, color_bgr, alpha_hex)
   if w <= 0 or h <= 0 then
     return ""
   end
@@ -1641,49 +1755,49 @@ local function ass_rounded_rect(x, y, w, h, r, color_bgr, alpha_hex)
   )
 end
 
-local function hide_minimal_seekbar()
-  seekbar_visible = false
-  if seekbar_hide_timer then
-    seekbar_hide_timer:kill()
-    seekbar_hide_timer = nil
+function sb.hide()
+  sb.visible = false
+  if sb.hide_timer then
+    sb.hide_timer:kill()
+    sb.hide_timer = nil
   end
-  if last_seekbar_sig ~= "" then
-    last_seekbar_sig = ""
+  if sb.last_sig ~= "" then
+    sb.last_sig = ""
     seekbar_overlay:remove()
   end
-  seekbar_rect = nil
+  sb.rect = nil
 end
 
-local function schedule_seekbar_autohide()
-  if seekbar_hide_timer then
-    seekbar_hide_timer:kill()
-    seekbar_hide_timer = nil
+function sb.schedule_autohide()
+  if sb.hide_timer then
+    sb.hide_timer:kill()
+    sb.hide_timer = nil
   end
-  if seekbar_dragging or mp.get_property_bool("pause") then
+  if sb.dragging or mp.get_property_bool("pause") then
     return
   end
-  seekbar_hide_timer = mp.add_timeout(1.6, function()
-    seekbar_hide_timer = nil
-    if not seekbar_dragging and not mp.get_property_bool("pause") then
-      hide_minimal_seekbar()
+  sb.hide_timer = mp.add_timeout(1.6, function()
+    sb.hide_timer = nil
+    if not sb.dragging and not mp.get_property_bool("pause") then
+      sb.hide()
     end
   end)
 end
 
 render_minimal_seekbar = function(pos_override)
   if script_opt("minimal_osc") ~= "yes" or block_edit_mode then
-    if last_seekbar_sig and last_seekbar_sig ~= "" then
-      hide_minimal_seekbar()
+    if sb.last_sig and sb.last_sig ~= "" then
+      sb.hide()
     end
     return
   end
 
   local is_paused = mp.get_property_bool("pause")
-  if not seekbar_visible and not seekbar_dragging and not is_paused then
-    if last_seekbar_sig and last_seekbar_sig ~= "" then
-      last_seekbar_sig = ""
+  if not sb.visible and not sb.dragging and not is_paused then
+    if sb.last_sig and sb.last_sig ~= "" then
+      sb.last_sig = ""
       seekbar_overlay:remove()
-      seekbar_rect = nil
+      sb.rect = nil
     end
     return
   end
@@ -1695,10 +1809,10 @@ render_minimal_seekbar = function(pos_override)
     return
   end
 
-  local ratio = seekbar_drag_ratio or math.max(0.0, math.min(1.0, pos / dur))
-  local shown_pos = seekbar_drag_ratio and (seekbar_drag_ratio * dur) or pos
-  local left_str = fmt_clock(shown_pos)
-  local right_str = fmt_clock(dur)
+  local ratio = sb.drag_ratio or math.max(0.0, math.min(1.0, pos / dur))
+  local shown_pos = sb.drag_ratio and (sb.drag_ratio * dur) or pos
+  local left_str = sb.fmt_clock(shown_pos)
+  local right_str = sb.fmt_clock(dur)
 
   local font_size = math.max(15, math.min(22, math.floor(osd_h * 0.024 + 0.5)))
   local pad_x = math.max(24, math.floor(osd_w * 0.025))
@@ -1713,11 +1827,11 @@ render_minimal_seekbar = function(pos_override)
   if bar_w < 80 then
     return
   end
-  local bar_h = seekbar_dragging and 6 or 4
+  local bar_h = sb.dragging and 6 or 4
   local bar_y = center_y - math.floor(bar_h / 2)
   local fill_w = math.max(bar_h, math.floor(bar_w * ratio + 0.5))
 
-  seekbar_rect = {
+  sb.rect = {
     x = bar_x,
     y = bar_y,
     w = bar_w,
@@ -1726,26 +1840,21 @@ render_minimal_seekbar = function(pos_override)
     hit_y2 = osd_h,
   }
 
-  local sig = string.format("%d:%d:%s:%s:%d:%d", osd_w, osd_h, left_str, right_str, fill_w, seekbar_dragging and 1 or 0)
-  if sig == last_seekbar_sig then
+  local sig = string.format("%d:%d:%s:%s:%d:%d", osd_w, osd_h, left_str, right_str, fill_w, sb.dragging and 1 or 0)
+  if sig == sb.last_sig then
     return
   end
-  last_seekbar_sig = sig
+  sb.last_sig = sig
 
   local parts = {}
-  -- Subtle floating dark translucent capsule behind time + bar ONLY
-  parts[#parts + 1] = ass_rounded_rect(pad_x - 14, strip_y, osd_w - (pad_x - 14) * 2, strip_h, math.floor(strip_h / 2), "101012", "58")
-  -- Track
-  parts[#parts + 1] = ass_rounded_rect(bar_x, bar_y, bar_w, bar_h, bar_h / 2, "FFFFFF", "C4")
-  -- Fill
-  parts[#parts + 1] = ass_rounded_rect(bar_x, bar_y, fill_w, bar_h, bar_h / 2, "F5F7FA", "08")
-  -- Clean round handle dot
-  local knob = seekbar_dragging and 12 or 9
+  parts[#parts + 1] = sb.rounded_rect(pad_x - 14, strip_y, osd_w - (pad_x - 14) * 2, strip_h, math.floor(strip_h / 2), "101012", "58")
+  parts[#parts + 1] = sb.rounded_rect(bar_x, bar_y, bar_w, bar_h, bar_h / 2, "FFFFFF", "C4")
+  parts[#parts + 1] = sb.rounded_rect(bar_x, bar_y, fill_w, bar_h, bar_h / 2, "F5F7FA", "08")
+  local knob = sb.dragging and 12 or 9
   local kx = math.max(bar_x, math.min(bar_x + bar_w - knob, bar_x + fill_w - math.floor(knob / 2)))
   local ky = center_y - math.floor(knob / 2)
-  parts[#parts + 1] = ass_rounded_rect(kx, ky, knob, knob, knob / 2, "FFFFFF", "00")
+  parts[#parts + 1] = sb.rounded_rect(kx, ky, knob, knob, knob / 2, "FFFFFF", "00")
 
-  -- Elapsed time (left)
   parts[#parts + 1] = string.format(
     "{\\an4\\pos(%d,%d)\\fnHelvetica Neue\\fs%d\\b0\\1c&HF4F5F7&\\1a&H0A&\\bord0\\shad0}%s",
     pad_x,
@@ -1753,7 +1862,6 @@ render_minimal_seekbar = function(pos_override)
     font_size,
     left_str
   )
-  -- Total time (right)
   parts[#parts + 1] = string.format(
     "{\\an6\\pos(%d,%d)\\fnHelvetica Neue\\fs%d\\b0\\1c&HB8BCC2&\\1a&H14&\\bord0\\shad0}%s",
     osd_w - pad_x,
@@ -1768,24 +1876,24 @@ render_minimal_seekbar = function(pos_override)
   seekbar_overlay:update()
 end
 
-local function apply_seekbar_scrub(mx, exact)
-  if not seekbar_rect then
+function sb.scrub(mx, exact)
+  if not sb.rect then
     return
   end
   local dur = mp.get_property_number("duration")
   if not dur or dur <= 0 then
     return
   end
-  local ratio = math.max(0.0, math.min(1.0, (mx - seekbar_rect.x) / math.max(1, seekbar_rect.w)))
-  seekbar_drag_ratio = ratio
+  local ratio = math.max(0.0, math.min(1.0, (mx - sb.rect.x) / math.max(1, sb.rect.w)))
+  sb.drag_ratio = ratio
   if locked_sentence_idx then
     locked_sentence_idx = nil
     mp.set_property_bool("user-data/ep-locked", false)
     render_unlock_overlay()
   end
   local now = mp.get_time()
-  if exact or (now - seekbar_last_seek_at) >= 0.08 then
-    seekbar_last_seek_at = now
+  if exact or (now - sb.last_seek_at) >= 0.08 then
+    sb.last_seek_at = now
     mp.commandv("seek", ratio * dur, exact and "absolute+exact" or "absolute+keyframes")
   end
   render_minimal_seekbar(ratio * dur)
@@ -1795,22 +1903,22 @@ local function on_block_slider_mouse(event)
   local mx, my = mp.get_mouse_pos()
   if not block_edit_mode then
     if script_opt("minimal_osc") == "yes" then
-      if event.event == "down" and seekbar_rect
-        and mx >= seekbar_rect.x - 10 and mx <= seekbar_rect.x + seekbar_rect.w + 10
-        and my >= seekbar_rect.hit_y1 and my <= seekbar_rect.hit_y2 then
-        seekbar_dragging = true
-        seekbar_visible = true
-        if seekbar_hide_timer then
-          seekbar_hide_timer:kill()
-          seekbar_hide_timer = nil
+      if event.event == "down" and sb.rect
+        and mx >= sb.rect.x - 10 and mx <= sb.rect.x + sb.rect.w + 10
+        and my >= sb.rect.hit_y1 and my <= sb.rect.hit_y2 then
+        sb.dragging = true
+        sb.visible = true
+        if sb.hide_timer then
+          sb.hide_timer:kill()
+          sb.hide_timer = nil
         end
-        apply_seekbar_scrub(mx, false)
+        sb.scrub(mx, false)
         return
-      elseif event.event == "up" and seekbar_dragging then
-        apply_seekbar_scrub(mx, true)
-        seekbar_dragging = false
-        seekbar_drag_ratio = nil
-        schedule_seekbar_autohide()
+      elseif event.event == "up" and sb.dragging then
+        sb.scrub(mx, true)
+        sb.dragging = false
+        sb.drag_ratio = nil
+        sb.schedule_autohide()
         render_minimal_seekbar()
         return
       end
@@ -1854,19 +1962,19 @@ local function on_block_slider_mouse_move(_, pos)
   if script_opt("minimal_osc") ~= "yes" or not pos then
     return
   end
-  if seekbar_dragging then
-    apply_seekbar_scrub(pos.x, false)
+  if sb.dragging then
+    sb.scrub(pos.x, false)
     return
   end
   if pos.hover == false then
     if not mp.get_property_bool("pause") then
-      hide_minimal_seekbar()
+      sb.hide()
     end
     return
   end
-  seekbar_visible = true
+  sb.visible = true
   render_minimal_seekbar()
-  schedule_seekbar_autohide()
+  sb.schedule_autohide()
 end
 
 local function block_status_text()
@@ -1942,55 +2050,27 @@ local function stop_subtitle_hold_timer()
 end
 
 local function subtitle_default_visible()
-  local value = script_opt("subtitle_default_visible")
-  return value == "yes" or value == "true" or value == "1"
+  -- Strict blind-listening rule: subtitles are ALWAYS off by default; unlock only after 3 blind listens.
+  return false
 end
 
 local function apply_subtitle_default()
-  mp.set_property_bool("sub-visibility", subtitle_default_visible())
+  mp.set_property("sid", "no")
+  mp.set_property_bool("sub-visibility", false)
 end
 
 local function toggle_subtitles()
-  stop_subtitle_hold_timer()
-  subtitle_hold_restore_visible = nil
-  if not subtitle_default_visible() and #sentence_segments > 0 then
-    toggle_unlocked_en()
-    return
-  end
-  local visible = mp.get_property_bool("sub-visibility")
-  mp.set_property_bool("sub-visibility", not visible)
-  toast(visible and "字幕已关闭" or "字幕已打开", 1.2)
+  -- Disabled: no separate EN/ZH/raw-subtitle modes exist; strictly blind-first progressive unlock + M toggle.
 end
 
 local function restore_subtitle_hold()
   subtitle_hold_timer = nil
-  if subtitle_hold_restore_visible ~= nil then
-    mp.set_property_bool("sub-visibility", subtitle_hold_restore_visible)
-    subtitle_hold_restore_visible = nil
-  else
-    apply_subtitle_default()
-  end
+  subtitle_hold_restore_visible = nil
+  apply_subtitle_default()
 end
 
-local function on_subtitle_hold_key(event)
-  local event_name = type(event) == "table" and event.event or "press"
-  if #sentence_segments > 0 and not subtitle_default_visible() then
-    if event_name == "down" or event_name == "press" then
-      toggle_unlocked_en()
-    end
-    return
-  end
-  if event_name == "down" or event_name == "press" then
-    stop_subtitle_hold_timer()
-    subtitle_hold_restore_visible = mp.get_property_bool("sub-visibility")
-    mp.set_property_bool("sub-visibility", true)
-    subtitle_hold_timer = mp.add_timeout(SUBTITLE_HOLD_MAX_SEC, restore_subtitle_hold)
-    return
-  end
-  if event_name == "up" then
-    stop_subtitle_hold_timer()
-    restore_subtitle_hold()
-  end
+local function on_subtitle_hold_key(_)
+  -- Disabled: strictly blind-first progressive unlock.
 end
 
 local function ignore_down_key()
@@ -2105,7 +2185,7 @@ local function help_text()
   if feed_mode() then
     return "推荐: ESC=下一段 | ESC×2=删除 | Cmd+ESC=退出"
   end
-  return "Enter=重播 | K=0.75x慢速 | 右Shift=单句循环 | ←=上句 | →=下句 | M=显示/隐藏已解锁字幕 | Shift+M=标记"
+  return "Enter=重播 | '或K=0.75x慢速 | 右Shift=单句循环 | ←=上句 | →=下句 | ↓=标记 | ↑=取消标记 | /或M=显示/隐藏已解锁字幕"
 end
 
 local function on_enter()
@@ -2408,38 +2488,42 @@ end)
 
 mp.add_forced_key_binding("ENTER", "english-player-replay-forced", on_enter)
 mp.add_forced_key_binding("LEFT", "english-player-left-forced", on_left_key)
-mp.add_forced_key_binding("UP", "english-player-prev-sentence-up-forced", seek_previous_sentence_start)
-mp.add_forced_key_binding("Up", "english-player-prev-sentence-up-alias-forced", seek_previous_sentence_start)
+mp.add_forced_key_binding("UP", "english-player-unmark-up-forced", unmark_sentence)
+mp.add_forced_key_binding("Up", "english-player-unmark-up-alias-forced", unmark_sentence)
 mp.add_forced_key_binding("RIGHT", "english-player-next-forced", seek_next_sentence)
 mp.add_forced_key_binding("Right", "english-player-next-alias-forced", seek_next_sentence)
-mp.add_forced_key_binding(
-  "v",
-  "english-player-subtitle-toggle-forced",
-  toggle_subtitles
-)
-mp.add_forced_key_binding(
-  "V",
-  "english-player-subtitle-toggle-upper-forced",
-  toggle_subtitles
-)
-mp.add_forced_key_binding(
-  "f",
-  "english-player-subtitle-hold-forced",
-  on_subtitle_hold_key,
-  { complex = true, repeatable = false }
-)
-mp.add_forced_key_binding(
-  "F",
-  "english-player-subtitle-hold-upper-forced",
-  on_subtitle_hold_key,
-  { complex = true, repeatable = false }
-)
+-- Disable all legacy/native raw subtitle mode shortcuts (v/f/g/j) and mpv volume keys (/, *, 9, 0)
+mp.add_forced_key_binding("v", "english-player-subtitle-disabled-v", toggle_subtitles)
+mp.add_forced_key_binding("V", "english-player-subtitle-disabled-V", toggle_subtitles)
+mp.add_forced_key_binding("f", "english-player-subtitle-disabled-f", toggle_subtitles)
+mp.add_forced_key_binding("F", "english-player-subtitle-disabled-F", toggle_subtitles)
+mp.add_forced_key_binding("g", "english-player-subtitle-disabled-g", toggle_subtitles)
+mp.add_forced_key_binding("G", "english-player-subtitle-disabled-G", toggle_subtitles)
+mp.add_forced_key_binding("j", "english-player-subtitle-disabled-j", toggle_subtitles)
+mp.add_forced_key_binding("J", "english-player-subtitle-disabled-J", toggle_subtitles)
+-- Right-Shift-adjacent '/' key (and '?' / Chinese '、') toggles unlocked subtitles; other mpv volume keys (*, 9, 0) stay disabled
+mp.add_forced_key_binding("/", "english-player-merged-sub-slash-forced", toggle_all_unlocked_subtitles)
+mp.add_forced_key_binding("?", "english-player-merged-sub-qmark-forced", toggle_all_unlocked_subtitles)
+mp.add_forced_key_binding("*", "english-player-vol-disabled-star", toggle_subtitles)
+mp.add_forced_key_binding("9", "english-player-vol-disabled-9", toggle_subtitles)
+mp.add_forced_key_binding("0", "english-player-vol-disabled-0", toggle_subtitles)
+mp.add_forced_key_binding("KP_DIVIDE", "english-player-merged-sub-kpdiv-forced", toggle_all_unlocked_subtitles)
+mp.add_forced_key_binding("KP_MULTIPLY", "english-player-vol-disabled-kpmul", toggle_subtitles)
+-- Disable mpv's default trackpad/wheel seek & volume actions (horizontal swipe is handled via macOS trackpad IPC)
+mp.add_forced_key_binding("WHEEL_UP", "english-player-wheel-up-disabled", toggle_subtitles)
+mp.add_forced_key_binding("WHEEL_DOWN", "english-player-wheel-down-disabled", toggle_subtitles)
+mp.add_forced_key_binding("WHEEL_LEFT", "english-player-wheel-left-disabled", toggle_subtitles)
+mp.add_forced_key_binding("WHEEL_RIGHT", "english-player-wheel-right-disabled", toggle_subtitles)
+mp.add_forced_key_binding("AXIS_UP", "english-player-axis-up-disabled", toggle_subtitles)
+mp.add_forced_key_binding("AXIS_DOWN", "english-player-axis-down-disabled", toggle_subtitles)
+mp.add_forced_key_binding("AXIS_LEFT", "english-player-axis-left-disabled", toggle_subtitles)
+mp.add_forced_key_binding("AXIS_RIGHT", "english-player-axis-right-disabled", toggle_subtitles)
 mp.add_forced_key_binding("d", "english-player-slow-replay-forced", slow_replay_current_sentence)
 mp.add_forced_key_binding("D", "english-player-slow-replay-upper-forced", slow_replay_current_sentence)
 mp.add_forced_key_binding("k", "english-player-slow-toggle-forced", toggle_slow_mode)
 mp.add_forced_key_binding("K", "english-player-slow-toggle-upper-forced", toggle_slow_mode)
-mp.add_forced_key_binding("g", "english-player-zh-unlock-forced", toggle_unlocked_zh)
-mp.add_forced_key_binding("G", "english-player-zh-unlock-upper-forced", toggle_unlocked_zh)
+mp.add_forced_key_binding("'", "english-player-slow-toggle-quote-forced", toggle_slow_mode)
+mp.add_forced_key_binding('"', "english-player-slow-toggle-dquote-forced", toggle_slow_mode)
 mp.add_forced_key_binding("m", "english-player-merged-sub-forced", toggle_all_unlocked_subtitles)
 mp.add_forced_key_binding("M", "english-player-merged-sub-upper-forced", toggle_all_unlocked_subtitles)
 mp.add_forced_key_binding(
@@ -2448,6 +2532,9 @@ mp.add_forced_key_binding(
   on_block_slider_mouse,
   { complex = true, repeatable = false }
 )
+-- Two-finger tap/click (macOS right-click) equals Enter: replay current sentence (replaces mpv default right-click pause)
+mp.add_forced_key_binding("MBTN_RIGHT", "english-player-replay-mbtn-right-forced", on_enter, { repeatable = false })
+mp.add_forced_key_binding("MBTN_RIGHT_DBL", "english-player-mbtn-right-dbl-disabled", toggle_subtitles)
 mp.observe_property("mouse-pos", "native", on_block_slider_mouse_move)
 mp.add_forced_key_binding("b", "english-player-block-toggle-forced", toggle_block_enabled)
 mp.add_forced_key_binding("B", "english-player-block-toggle-upper-forced", toggle_block_enabled)
@@ -2470,7 +2557,13 @@ bind_right_shift_lock_key()
 mp.add_forced_key_binding("Shift+m", "english-player-mark-shiftm-forced", mark_sentence)
 
 mp.register_script_message("toggle-sentence-lock", toggle_sentence_lock)
+mp.register_script_message("toggle-unlocked-subtitles", toggle_all_unlocked_subtitles)
+mp.register_script_message("toggle-slow-mode", toggle_slow_mode)
+mp.register_script_message("prev-sentence", on_left_key)
+mp.register_script_message("next-sentence", seek_next_sentence)
+mp.register_script_message("switch-feed-clip", sb.switch_feed_clip)
 mp.register_script_message("mark-important", mark_sentence)
+mp.register_script_message("unmark-important", unmark_sentence)
 bind_forced_key("ESC", "english-player-feed-esc-forced", on_esc)
 bind_forced_key("Meta+ESC", "english-player-feed-quit-all-forced", on_esc_quit_all)
 if feed_mode() then
@@ -2481,8 +2574,8 @@ if feed_mode() then
   bind_forced_key("BS", "english-player-feed-bs-forced", on_feed_remove)
   bind_forced_key("Backspace", "english-player-feed-backspace-alias-forced", on_feed_remove)
 else
-  bind_forced_key("DOWN", "english-player-down-disabled-forced", ignore_down_key)
-  bind_forced_key("Down", "english-player-down-disabled-alias-forced", ignore_down_key)
+  bind_forced_key("DOWN", "english-player-mark-down-forced", mark_sentence)
+  bind_forced_key("Down", "english-player-mark-down-alias-forced", mark_sentence)
 end
 
 mp.register_event("file-loaded", function()
@@ -2531,14 +2624,14 @@ mp.observe_property("pause", "bool", function(_, paused)
   append_event("progress")
   if script_opt("minimal_osc") == "yes" then
     if paused then
-      seekbar_visible = true
-      if seekbar_hide_timer then
-        seekbar_hide_timer:kill()
-        seekbar_hide_timer = nil
+      sb.visible = true
+      if sb.hide_timer then
+        sb.hide_timer:kill()
+        sb.hide_timer = nil
       end
       render_minimal_seekbar()
     else
-      schedule_seekbar_autohide()
+      sb.schedule_autohide()
     end
   end
 end)
@@ -2571,9 +2664,9 @@ mp.register_event("shutdown", function()
   unlock_overlay:remove()
   sentence_bar_overlay:remove()
   seekbar_overlay:remove()
-  if seekbar_hide_timer then
-    seekbar_hide_timer:kill()
-    seekbar_hide_timer = nil
+  if sb.hide_timer then
+    sb.hide_timer:kill()
+    sb.hide_timer = nil
   end
   phrase_overlay:remove()
   clear_preload()

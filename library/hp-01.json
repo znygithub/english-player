@@ -1,0 +1,15 @@
+{
+  "id": "hp-01",
+  "title": "Harry Potter 1 (Philosopher's Stone)",
+  "title_zh": "哈利·波特与魔法石",
+  "video_dir": "/Users/neil/english-player/video/hp-01",
+  "ass_dir": "/Users/neil/english-player/video/hp-01/subs",
+  "episodes": [
+    {
+      "num": 1,
+      "title": "Harry Potter and the Philosopher's Stone (2001)",
+      "video": "Harry_Potter_01_Philosophers_Stone.mkv",
+      "ass": "Harry_Potter_01_Philosophers_Stone.ass"
+    }
+  ]
+}

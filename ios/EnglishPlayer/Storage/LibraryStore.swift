@@ -1,9 +1,15 @@
 import Foundation
 import AVFoundation
 import UIKit
+import Network
+import BackgroundTasks
 
 @MainActor
 final class LibraryStore: ObservableObject {
+    static let nightlySyncTaskId = "ai.areta.englishplayer.nightly-sync"
+    static weak var sharedForBackgroundSync: LibraryStore? = nil
+    private static var bgTaskRegistered = false
+
     @Published private(set) var pools: [PoolManifest] = []
     @Published var state: AppLearningState = AppLearningState()
     @Published private(set) var thumbnails: [String: UIImage] = [:]
@@ -16,6 +22,8 @@ final class LibraryStore: ObservableObject {
     let libraryRootURL: URL
     private let stateURL: URL
     private let thumbCacheURL: URL
+    private var lastActivitySaveAt: TimeInterval = 0
+    private var nightlyTimer: Timer? = nil
 
     init() {
         let fm = FileManager.default
@@ -258,6 +266,54 @@ final class LibraryStore: ObservableObject {
         state.feedOrderByPool?[poolId]
     }
 
+    static let globalFeedKey = "__global__"
+
+    func poolTitle(for poolId: String) -> String {
+        pools.first(where: { $0.id == poolId })?.titleZh ?? poolId
+    }
+
+    func findEpisode(poolId: String, episodeId: String) -> EpisodeManifest? {
+        if let p = pools.first(where: { $0.id == poolId }),
+           let ep = p.episodes.first(where: { $0.id == episodeId }) {
+            return ep
+        }
+        for p in pools {
+            if let ep = p.episodes.first(where: { $0.id == episodeId }) {
+                return ep
+            }
+        }
+        return nil
+    }
+
+    func savedGlobalFeedClips() -> [FeedClip]? {
+        guard let specs = state.savedFeedClipsByPool?[Self.globalFeedKey], !specs.isEmpty else { return nil }
+        var epLookup: [String: (String, EpisodeManifest)] = [:]
+        for p in pools {
+            for ep in p.episodes { epLookup[ep.id] = (p.id, ep) }
+        }
+        let hydrated: [FeedClip] = specs.compactMap { s in
+            guard let (pid, ep) = epLookup[s.episodeId], hasLocalVideo(for: ep, in: pid) else { return nil }
+            return FeedClip(
+                id: s.id,
+                poolId: pid,
+                episode: ep,
+                focusSentenceIdx: s.focusSentenceIdx,
+                startSentenceIdx: s.startSentenceIdx,
+                endSentenceIdx: s.endSentenceIdx,
+                startSec: s.startSec,
+                endSec: s.endSec,
+                reasonLabel: s.reasonLabel,
+                urgencyScore: 1.0,
+                isColdStart: s.isColdStart
+            )
+        }
+        return hydrated.isEmpty ? nil : hydrated
+    }
+
+    func saveGlobalFeedClips(_ clips: [FeedClip]) {
+        saveFeedClips(clips, for: Self.globalFeedKey)
+    }
+
     func savedFeedClips(for pool: PoolManifest) -> [FeedClip]? {
         guard let specs = state.savedFeedClipsByPool?[pool.id], !specs.isEmpty else { return nil }
         let epById = Dictionary(uniqueKeysWithValues: pool.episodes.map { ($0.id, $0) })
@@ -297,6 +353,7 @@ final class LibraryStore: ObservableObject {
         var map = state.savedFeedClipsByPool ?? [:]
         map[poolId] = specs
         state.savedFeedClipsByPool = map
+        state.feedUpdatedAt = Date()
         saveState()
     }
 
@@ -315,6 +372,7 @@ final class LibraryStore: ObservableObject {
         var posMap = state.lastFeedPositionByPool ?? [:]
         posMap[poolId] = positionSec
         state.lastFeedPositionByPool = posMap
+        state.feedUpdatedAt = Date()
         saveState()
     }
 
@@ -347,8 +405,120 @@ final class LibraryStore: ObservableObject {
         rec.stabilityDays = min(14.0, rec.stabilityDays * 1.15)
         state.sentenceMemory[key] = rec
 
-        bumpDailyActivity(sentences: 1, replays: 1, marks: 0, training: 0)
+        if !sentence.autoShow {
+            bumpDailyActivity(replays: 1, marks: 0, training: 0, sentenceKey: key)
+        }
         saveState()
+    }
+
+    /// Accumulate real active audio playback duration on iOS (counts whenever playing, never when paused).
+    func recordLiveAudioTick(dt: Double) {
+        guard dt > 0 && dt <= 1.5 else { return }
+        let key = Self.dayKey()
+        var day = state.dailyActivity[key] ?? DailyActivity(
+            dayKey: key,
+            sentencesTouched: 0,
+            replays: 0,
+            marks: 0,
+            trainingCompleted: 0,
+            listeningSeconds: 0,
+            listeningSecondsByDevice: [:],
+            subtitleViewedSentences: 0,
+            listenedSentenceKeys: [],
+            subtitleViewedSentenceKeys: []
+        )
+        var byDev = day.listeningSecondsByDevice ?? [:]
+        if byDev["ios"] == nil && byDev.isEmpty, let legacy = day.listeningSeconds, legacy > 0 {
+            byDev["ios"] = legacy
+        }
+        byDev["ios"] = (byDev["ios"] ?? 0) + dt
+        day.listeningSecondsByDevice = byDev
+        day.listeningSeconds = byDev.values.reduce(0, +)
+        state.dailyActivity[key] = day
+
+        let now = ProcessInfo.processInfo.systemUptime
+        if (now - lastActivitySaveAt) >= 5.0 {
+            lastActivitySaveAt = now
+            saveState()
+        }
+    }
+
+    /// Record unique regular (non-autoShow) sentence listened to today on iOS.
+    func recordLiveSentenceListened(episodeId: String, sentenceIdx: Int, autoShow: Bool) {
+        guard !autoShow, sentenceIdx >= 0 else { return }
+        let key = "\(episodeId)#\(sentenceIdx)"
+        let today = Self.dayKey()
+        var day = state.dailyActivity[today] ?? DailyActivity(
+            dayKey: today,
+            sentencesTouched: 0,
+            replays: 0,
+            marks: 0,
+            trainingCompleted: 0,
+            listeningSeconds: 0,
+            listeningSecondsByDevice: [:],
+            subtitleViewedSentences: 0,
+            listenedSentenceKeys: [],
+            subtitleViewedSentenceKeys: []
+        )
+        var listenedSet = Set(day.listenedSentenceKeys ?? [])
+        if listenedSet.insert(key).inserted {
+            day.listenedSentenceKeys = Array(listenedSet)
+            let viewedSet = Set(day.subtitleViewedSentenceKeys ?? [])
+            day.sentencesTouched = listenedSet.union(viewedSet).count
+            state.dailyActivity[today] = day
+            let now = ProcessInfo.processInfo.systemUptime
+            if (now - lastActivitySaveAt) >= 5.0 {
+                lastActivitySaveAt = now
+                saveState()
+            }
+        }
+    }
+
+    /// Record unique subtitle view for a regular (non-autoShow) sentence on iOS (per-episode % + daily blind/total).
+    func recordSubtitleViewed(poolId: String, episode: EpisodeManifest, sentenceIdx: Int) {
+        guard sentenceIdx >= 0 else { return }
+        if episode.sentences.indices.contains(sentenceIdx), episode.sentences[sentenceIdx].autoShow {
+            return
+        }
+        var dirty = false
+        var prog = progress(for: episode, poolId: poolId)
+        var epSet = Set(prog.subtitleViewedIndices ?? [])
+        if epSet.insert(sentenceIdx).inserted {
+            prog.subtitleViewedIndices = epSet.sorted()
+            prog.lastWatchedAt = Date()
+            state.episodeProgress[episode.id] = prog
+            dirty = true
+        }
+
+        let today = Self.dayKey()
+        let sentKey = "\(episode.id)#\(sentenceIdx)"
+        var day = state.dailyActivity[today] ?? DailyActivity(
+            dayKey: today,
+            sentencesTouched: 0,
+            replays: 0,
+            marks: 0,
+            trainingCompleted: 0,
+            listeningSeconds: 0,
+            listeningSecondsByDevice: [:],
+            subtitleViewedSentences: 0,
+            listenedSentenceKeys: [],
+            subtitleViewedSentenceKeys: []
+        )
+        var listenedSet = Set(day.listenedSentenceKeys ?? [])
+        var viewedSet = Set(day.subtitleViewedSentenceKeys ?? [])
+        let insL = listenedSet.insert(sentKey).inserted
+        let insV = viewedSet.insert(sentKey).inserted
+        if insL || insV {
+            day.listenedSentenceKeys = Array(listenedSet)
+            day.subtitleViewedSentenceKeys = Array(viewedSet)
+            day.sentencesTouched = listenedSet.union(viewedSet).count
+            day.subtitleViewedSentences = viewedSet.count
+            state.dailyActivity[today] = day
+            dirty = true
+        }
+        if dirty {
+            saveState()
+        }
     }
 
     @discardableResult
@@ -380,7 +550,7 @@ final class LibraryStore: ObservableObject {
         state.episodeProgress[episode.id] = prog
 
         if rec.isMarked {
-            bumpDailyActivity(sentences: 1, replays: 0, marks: 1, training: 0)
+            bumpDailyActivity(replays: 0, marks: 1, training: 0, sentenceKey: sentence.autoShow ? nil : key)
         }
         saveState()
         return rec.isMarked
@@ -422,7 +592,9 @@ final class LibraryStore: ObservableObject {
         if isCorrect {
             state.trainingStats.xp += 10
         }
-        bumpDailyActivity(sentences: 1, replays: 0, marks: 0, training: 1)
+        if !item.sentence.autoShow {
+            bumpDailyActivity(replays: 0, marks: 0, training: 1, sentenceKey: key)
+        }
         saveState()
     }
 
@@ -442,7 +614,15 @@ final class LibraryStore: ObservableObject {
     }
 
     func todaySentencesCount() -> Int {
-        state.dailyActivity[Self.dayKey()]?.sentencesTouched ?? 0
+        state.dailyActivity[Self.dayKey()]?.totalUniqueSentences ?? 0
+    }
+
+    func todayBlindSentencesCount() -> Int {
+        state.dailyActivity[Self.dayKey()]?.blindSentencesCount ?? 0
+    }
+
+    func todayListeningSeconds() -> Double {
+        state.dailyActivity[Self.dayKey()]?.totalListeningSeconds ?? 0
     }
 
     func recent7DaysActivity() -> [DailyActivity] {
@@ -454,14 +634,276 @@ final class LibraryStore: ObservableObject {
         }
     }
 
-    private func bumpDailyActivity(sentences: Int, replays: Int, marks: Int, training: Int) {
+    private func bumpDailyActivity(replays: Int, marks: Int, training: Int, sentenceKey: String? = nil) {
         let key = Self.dayKey()
-        var day = state.dailyActivity[key] ?? DailyActivity(dayKey: key, sentencesTouched: 0, replays: 0, marks: 0, trainingCompleted: 0)
-        day.sentencesTouched += sentences
+        var day = state.dailyActivity[key] ?? DailyActivity(
+            dayKey: key,
+            sentencesTouched: 0,
+            replays: 0,
+            marks: 0,
+            trainingCompleted: 0,
+            listeningSeconds: 0,
+            listeningSecondsByDevice: [:],
+            subtitleViewedSentences: 0,
+            listenedSentenceKeys: [],
+            subtitleViewedSentenceKeys: []
+        )
         day.replays += replays
         day.marks += marks
         day.trainingCompleted += training
+        if let sKey = sentenceKey {
+            var listenedSet = Set(day.listenedSentenceKeys ?? [])
+            if listenedSet.insert(sKey).inserted {
+                day.listenedSentenceKeys = Array(listenedSet)
+            }
+            let viewedSet = Set(day.subtitleViewedSentenceKeys ?? [])
+            day.sentencesTouched = listenedSet.union(viewedSet).count
+        }
         state.dailyActivity[key] = day
+    }
+
+    // MARK: - 23:30 Nightly & Auto LAN Bidirectional Sync (Bonjour + Direct Fallback)
+
+    static func registerNightlyBackgroundSync() {
+        guard !bgTaskRegistered else { return }
+        bgTaskRegistered = true
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: nightlySyncTaskId, using: nil) { task in
+            guard let refreshTask = task as? BGAppRefreshTask else {
+                task.setTaskCompleted(success: false)
+                return
+            }
+            Task { @MainActor in
+                let store = sharedForBackgroundSync ?? LibraryStore()
+                store.scheduleNextNightlySync()
+                let workTask = Task { @MainActor in
+                    let ok = await store.syncBidirectionalWithMac(silent: true)
+                    refreshTask.setTaskCompleted(success: ok)
+                }
+                refreshTask.expirationHandler = {
+                    workTask.cancel()
+                }
+            }
+        }
+    }
+
+    /// Next 23:30 local wall-clock time for automatic home Wi-Fi sync.
+    static func nextNightlySyncDate(from now: Date = Date()) -> Date {
+        let cal = Calendar.current
+        var comps = cal.dateComponents([.year, .month, .day], from: now)
+        comps.hour = 23
+        comps.minute = 30
+        comps.second = 0
+        if let tonight = cal.date(from: comps), tonight > now.addingTimeInterval(60) {
+            return tonight
+        }
+        let tomorrow = cal.date(byAdding: .day, value: 1, to: now) ?? now.addingTimeInterval(86400)
+        var tComps = cal.dateComponents([.year, .month, .day], from: tomorrow)
+        tComps.hour = 23
+        tComps.minute = 30
+        tComps.second = 0
+        return cal.date(from: tComps) ?? now.addingTimeInterval(86400)
+    }
+
+    func scheduleNextNightlySync() {
+        let req = BGAppRefreshTaskRequest(identifier: Self.nightlySyncTaskId)
+        req.earliestBeginDate = Self.nextNightlySyncDate()
+        try? BGTaskScheduler.shared.submit(req)
+    }
+
+    func startNightlyInAppTimer() {
+        nightlyTimer?.invalidate()
+        // Lightweight 60s check while app is active or playing background audio to fire right at 23:30
+        nightlyTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let now = Date()
+                let cal = Calendar.current
+                let hour = cal.component(.hour, from: now)
+                let minute = cal.component(.minute, from: now)
+                let todayKey = Self.dayKey(for: now)
+                if hour == 23 && minute >= 30 && self.state.lastSyncedDayKey != todayKey {
+                    _ = await self.syncBidirectionalWithMac(silent: true)
+                }
+            }
+        }
+    }
+
+    func syncIfNeededOnForeground() async {
+        let now = Date()
+        let cal = Calendar.current
+        let hour = cal.component(.hour, from: now)
+        let todayKey = Self.dayKey(for: now)
+        let lastSyncAge = state.lastSyncedAt.map { now.timeIntervalSince($0) } ?? .infinity
+        let needsNightly = (hour >= 23 && state.lastSyncedDayKey != todayKey)
+        let needsCatchUp = (state.lastSyncedDayKey != todayKey && lastSyncAge > 3600) || lastSyncAge > 1800
+        if needsNightly || needsCatchUp {
+            _ = await syncBidirectionalWithMac(silent: true)
+        }
+    }
+
+    /// Resolve Mac's native Swift LAN Sync endpoint (prefers Bonjour `_englishplayer._tcp` auto-discovery, falls back to saved IP:18765).
+    private func discoverMacSyncEndpoint(timeoutSec: Double = 2.0) async -> NWEndpoint? {
+        await withCheckedContinuation { cont in
+            let queue = DispatchQueue(label: "ai.areta.englishplayer.bonjour")
+            let params = NWParameters.tcp
+            let browser = NWBrowser(for: .bonjour(type: "_englishplayer._tcp", domain: nil), using: params)
+            var finished = false
+            let finish: (NWEndpoint?) -> Void = { ep in
+                guard !finished else { return }
+                finished = true
+                browser.cancel()
+                cont.resume(returning: ep)
+            }
+            browser.browseResultsChangedHandler = { results, _ in
+                if let first = results.first {
+                    finish(first.endpoint)
+                }
+            }
+            browser.stateUpdateHandler = { state in
+                if case .failed = state {
+                    finish(nil)
+                }
+            }
+            browser.start(queue: queue)
+            queue.asyncAfter(deadline: .now() + timeoutSec) {
+                finish(nil)
+            }
+        }
+    }
+
+    private func sendHTTPPostViaNWEndpoint(_ endpoint: NWEndpoint, path: String, body: Data) async throws -> Data {
+        try await withCheckedThrowingContinuation { cont in
+            let queue = DispatchQueue(label: "ai.areta.englishplayer.nw-sync")
+            let conn = NWConnection(to: endpoint, using: .tcp)
+            var finished = false
+            let finish: (Result<Data, Error>) -> Void = { result in
+                guard !finished else { return }
+                finished = true
+                conn.cancel()
+                cont.resume(with: result)
+            }
+
+            let reqHeader =
+                "POST \(path) HTTP/1.1\r\n" +
+                "Host: englishplayer.local\r\n" +
+                "Content-Type: application/json\r\n" +
+                "Content-Length: \(body.count)\r\n" +
+                "Connection: close\r\n\r\n"
+            var reqBytes = Data(reqHeader.utf8)
+            reqBytes.append(body)
+
+            var responseBuffer = Data()
+            func readLoop() {
+                conn.receive(minimumIncompleteLength: 1, maximumLength: 262_144) { data, _, isComplete, err in
+                    if let data, !data.isEmpty {
+                        responseBuffer.append(data)
+                    }
+                    if isComplete {
+                        let sep = Data("\r\n\r\n".utf8)
+                        if let range = responseBuffer.range(of: sep) {
+                            let bodyData = responseBuffer.subdata(in: range.upperBound..<responseBuffer.count)
+                            finish(.success(bodyData))
+                        } else {
+                            finish(.failure(URLError(.badServerResponse)))
+                        }
+                        return
+                    }
+                    if let err {
+                        finish(.failure(err))
+                        return
+                    }
+                    readLoop()
+                }
+            }
+
+            conn.stateUpdateHandler = { state in
+                switch state {
+                case .ready:
+                    conn.send(content: reqBytes, completion: .contentProcessed { err in
+                        if let err {
+                            finish(.failure(err))
+                        } else {
+                            readLoop()
+                        }
+                    })
+                case .failed(let err):
+                    finish(.failure(err))
+                default:
+                    break
+                }
+            }
+            conn.start(queue: queue)
+            queue.asyncAfter(deadline: .now() + 8.0) {
+                finish(.failure(URLError(.timedOut)))
+            }
+        }
+    }
+
+    private func fallbackSyncURL() -> URL? {
+        var raw = state.macServerURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        if raw.isEmpty { raw = "http://192.168.1.3:18765" }
+        if !raw.contains("://") { raw = "http://\(raw)" }
+        guard var comps = URLComponents(string: raw) else { return nil }
+        // Native Mac sync server listens on 18765 (upgrade legacy 8765 automatically for state sync)
+        if comps.port == nil || comps.port == 8765 {
+            comps.port = 18765
+        }
+        comps.path = "/api/sync/state"
+        return comps.url
+    }
+
+    /// Two-way CRDT sync with Mac over home LAN (auto-discovers via Bonjour, falls back to IP:18765).
+    @discardableResult
+    func syncBidirectionalWithMac(silent: Bool = false) async -> Bool {
+        if isSyncing { return false }
+        isSyncing = true
+        if !silent { syncStatusMessage = "正在局域网寻找 Mac 并双向同步…" }
+        defer { isSyncing = false }
+
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+
+        guard let payload = try? encoder.encode(state) else { return false }
+
+        var mergedBytes: Data? = nil
+
+        // 1. Prefer Bonjour auto-discovery (works even when Mac IP changes on Wi-Fi)
+        if let endpoint = await discoverMacSyncEndpoint(timeoutSec: 2.0) {
+            mergedBytes = try? await sendHTTPPostViaNWEndpoint(endpoint, path: "/api/sync/state", body: payload)
+        }
+
+        // 2. Fallback to configured Mac IP on port 18765
+        if mergedBytes == nil, let url = fallbackSyncURL() {
+            var req = URLRequest(url: url)
+            req.httpMethod = "POST"
+            req.timeoutInterval = 5
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = payload
+            if let (data, resp) = try? await URLSession.shared.data(for: req),
+               let http = resp as? HTTPURLResponse, http.statusCode == 200 {
+                mergedBytes = data
+            }
+        }
+
+        guard let respData = mergedBytes,
+              let remoteMerged = try? decoder.decode(AppLearningState.self, from: respData)
+        else {
+            if !silent {
+                syncStatusMessage = "未连接到 Mac（请确认与 Mac 在同一 Wi-Fi 且 Mac 端已打开）"
+            }
+            return false
+        }
+
+        self.state = StateSyncMerger.merge(local: self.state, remote: remoteMerged)
+        self.saveState()
+        self.scheduleNextNightlySync()
+
+        let fmt = DateFormatter()
+        fmt.dateFormat = "HH:mm"
+        syncStatusMessage = "双向同步成功（\(fmt.string(from: Date()))）· 已与 Mac 完全一致"
+        return true
     }
 
     // MARK: - Mac Wi-Fi Sync
@@ -551,33 +993,6 @@ final class LibraryStore: ObservableObject {
     }
 
     func pushProgressToMac() async {
-        let base = state.macServerURL.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        guard let url = URL(string: "\(base)/api/mobile/sync") else { return }
-        isSyncing = true
-        syncStatusMessage = "正在同步播放进度到 Mac…"
-        defer { isSyncing = false }
-
-        let payload: [String: Any] = [
-            "progress": state.episodeProgress.values.map { p in
-                [
-                    "episode_id": p.episodeId,
-                    "last_position_sec": p.lastPositionSec
-                ]
-            }
-        ]
-        do {
-            var req = URLRequest(url: url)
-            req.httpMethod = "POST"
-            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            req.httpBody = try JSONSerialization.data(withJSONObject: payload)
-            let (_, resp) = try await URLSession.shared.data(for: req)
-            if let http = resp as? HTTPURLResponse, http.statusCode == 200 {
-                syncStatusMessage = "已同步 \(state.episodeProgress.count) 集观看进度到 Mac"
-            } else {
-                syncStatusMessage = "同步失败，请检查 Mac 服务状态"
-            }
-        } catch {
-            syncStatusMessage = "同步出错：\(error.localizedDescription)"
-        }
+        _ = await syncBidirectionalWithMac(silent: false)
     }
 }

@@ -71,7 +71,8 @@ struct TrainingView: View {
     // MARK: - Welcome
 
     private func welcomeCard(pool: PoolManifest) -> some View {
-        let preview = RecommenderEngine.buildTrainingSession(pool: pool, state: store.state, count: 5)
+        let playablePools = store.pools.filter { p in p.episodes.contains { store.hasLocalVideo(for: $0, in: p.id) } }
+        let preview = RecommenderEngine.buildGlobalTrainingSession(pools: playablePools.isEmpty ? store.pools : playablePools, state: store.state, count: 5)
         let stats = store.state.trainingStats
 
         return VStack(alignment: .leading, spacing: 18) {
@@ -507,7 +508,12 @@ struct TrainingView: View {
     // MARK: - Session Logic
 
     private func startSession(pool: PoolManifest) {
-        session = RecommenderEngine.buildTrainingSession(pool: pool, state: store.state, count: 5)
+        let playablePools = store.pools.filter { p in p.episodes.contains { store.hasLocalVideo(for: $0, in: p.id) } }
+        session = RecommenderEngine.buildGlobalTrainingSession(
+            pools: playablePools.isEmpty ? store.pools : playablePools,
+            state: store.state,
+            count: 5
+        )
         guard !session.isEmpty else { return }
         currentIdx = 0
         hearts = 3
@@ -529,8 +535,9 @@ struct TrainingView: View {
         zhUnlocked = false
         zhShown = false
 
-        // Build choices
-        let allPoolSents = pool.episodes.flatMap(\.sentences).filter { $0.textEn != item.sentence.textEn && $0.textEn.split(separator: " ").count >= 4 }
+        // Build choices from item's own show (or all shows)
+        let itemPool = store.pools.first(where: { $0.id == item.poolId }) ?? pool
+        let allPoolSents = itemPool.episodes.flatMap(\.sentences).filter { !$0.autoShow && $0.textEn != item.sentence.textEn && $0.textEn.split(separator: " ").count >= 4 }
         switch item.questionType {
         case .listen:
             let distractors = allPoolSents.shuffled().prefix(2).map(\.textEn)

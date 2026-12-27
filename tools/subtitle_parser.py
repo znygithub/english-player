@@ -13,6 +13,7 @@ class Sentence:
     end: float
     text_en: str
     text_zh: str = ""
+    auto_show: bool = False
 
 
 _DIALOGUE_RE = re.compile(
@@ -163,15 +164,42 @@ def load_or_parse_sentences(ass_path: Path) -> list[Sentence]:
     cache = segments_cache_path(ass_path)
     if cache.exists() and cache.stat().st_mtime >= ass_path.stat().st_mtime:
         payload = json.loads(cache.read_text(encoding="utf-8"))
-        return [Sentence(**item) for item in payload["sentences"]]
+        return [
+            Sentence(
+                idx=item["idx"],
+                start=item["start"],
+                end=item["end"],
+                text_en=item["text_en"],
+                text_zh=item.get("text_zh", ""),
+                auto_show=bool(item.get("auto_show", False)),
+            )
+            for item in payload["sentences"]
+        ]
 
     sentences = parse_ass(ass_path)
+    raw_dicts = [asdict(s) for s in sentences]
+    try:
+        from tools.non_english_tagger import tag_segments_list
+
+        tag_segments_list(raw_dicts, mkv_path=None, include_chess=False, include_jargon_slang=True)
+        for s, d in zip(sentences, raw_dicts):
+            s.auto_show = bool(d.get("auto_show", False))
+    except Exception:
+        try:
+            from non_english_tagger import tag_segments_list
+
+            tag_segments_list(raw_dicts, mkv_path=None, include_chess=False, include_jargon_slang=True)
+            for s, d in zip(sentences, raw_dicts):
+                s.auto_show = bool(d.get("auto_show", False))
+        except Exception:
+            pass
+
     cache.write_text(
         json.dumps(
             {
                 "ass_path": str(ass_path),
                 "sentence_count": len(sentences),
-                "sentences": [asdict(s) for s in sentences],
+                "sentences": raw_dicts,
             },
             ensure_ascii=False,
             indent=2,

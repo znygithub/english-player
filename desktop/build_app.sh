@@ -68,12 +68,14 @@ swiftc -O -parse-as-library \
   -framework AVFoundation \
   -framework CoreMedia \
   -framework MediaPlayer \
+  -framework Network \
   -framework WebKit \
   "$PROJECT_ROOT/ios/EnglishPlayer/Models/Models.swift" \
   "$PROJECT_ROOT/ios/EnglishPlayer/Engine/SentenceEngine.swift" \
   "$PROJECT_ROOT/ios/EnglishPlayer/Engine/ProgressiveUnlockEngine.swift" \
   "$PROJECT_ROOT/ios/EnglishPlayer/Engine/RecommenderEngine.swift" \
   "$SCRIPT_DIR/MacNotchIsland.swift" \
+  "$SCRIPT_DIR/MacLANSyncServer.swift" \
   "$SCRIPT_DIR/MacLibraryStore.swift" \
   "$SCRIPT_DIR/MacPlayerController.swift" \
   "$SCRIPT_DIR/MacThemeAndViews.swift" \
@@ -84,8 +86,17 @@ swiftc -O -parse-as-library \
 codesign --force --deep --sign - "$APP_BUNDLE" >/dev/null 2>&1 || true
 
 echo "[4/4] Installing to $INSTALL_PATH..."
+SHOULD_RELAUNCH=0
+if pgrep -x EnglishPlayer >/dev/null 2>&1 || pgrep -f "english-player/tools/player.lua" >/dev/null 2>&1; then
+  SHOULD_RELAUNCH=1
+fi
 killall EnglishPlayer >/dev/null 2>&1 || true
 rm -rf "$INSTALL_PATH"
 cp -R "$APP_BUNDLE" "$INSTALL_PATH"
+
+if [ "$SHOULD_RELAUNCH" -eq 1 ]; then
+  echo "[5/5] Relaunching English Player in background to reattach active mpv & Notch bar..."
+  open -g -a "$INSTALL_PATH"
+fi
 
 echo "Built and installed pure native macOS app: $INSTALL_PATH"
