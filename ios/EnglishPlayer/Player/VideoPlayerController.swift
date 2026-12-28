@@ -48,6 +48,8 @@ final class VideoPlayerController: ObservableObject {
     private var toastTask: Task<Void, Never>? = nil
     private var lastSavedPosAt: TimeInterval = 0
     private var lastAudioTickUptime: TimeInterval? = nil
+    private var seekGeneration: Int = 0
+    private var isSeeking: Bool = false
     private weak var store: LibraryStore?
 
     private let lightHaptic = UIImpactFeedbackGenerator(style: .light)
@@ -326,6 +328,7 @@ final class VideoPlayerController: ObservableObject {
     }
 
     private func handleTick(time: CMTime) {
+        if isSeeking { return }
         let sec = time.seconds
         guard sec.isFinite else { return }
         currentTime = sec
@@ -525,13 +528,17 @@ final class VideoPlayerController: ObservableObject {
         mediumHaptic.impactOccurred()
         lockedSentenceIndex = idx
         lastLockLoopAt = now
-        let seg = sentences[idx]
-        if currentTime < seg.start - 0.06 || currentTime > seg.end + 0.02 {
-            seekToSentence(idx, rate: isSlowReplaying ? 0.75 : baseSpeed)
-        } else if !isPlaying {
-            play()
+        let rate: Float = isSlowReplaying ? 0.75 : baseSpeed
+        playbackRate = rate
+        let res = unlockEngine.handleExplicitSeek(to: idx, isReplay: true, isPreviousJump: false, now: now)
+        if let ep = episode {
+            store?.recordReplay(poolId: poolId, episode: ep, sentence: sentences[idx])
         }
+        seekToSentence(idx, rate: rate)
         syncPublishedSentenceState(now: now)
+        if let msg = res.toastMessage {
+            showToast(msg, duration: 2.4)
+        }
     }
 
     // MARK: - Sentence-level Precision Controls (Mirroring desktop Enter / D / ← / → / F / G / Mark)
@@ -691,14 +698,22 @@ final class VideoPlayerController: ObservableObject {
     private func seekToSentence(_ idx: Int, rate: Float) {
         let targetSec = SentenceEngine.seekPosition(for: idx, in: sentences)
         let cm = CMTime(seconds: targetSec, preferredTimescale: 600)
-        player.seek(to: cm, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+        seekGeneration += 1
+        let gen = seekGeneration
+        isSeeking = true
+        currentTime = targetSec
+        player.currentItem?.cancelPendingSeeks()
+        player.seek(to: cm, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
             Task { @MainActor in
-                self?.player.playImmediately(atRate: rate)
-                self?.isPlaying = true
-                self?.updateNowPlaying()
+                guard let self, self.seekGeneration == gen else { return }
+                self.isSeeking = false
+                guard finished else { return }
+                self.currentTime = targetSec
+                self.player.playImmediately(atRate: rate)
+                self.isPlaying = true
+                self.updateNowPlaying()
             }
         }
-        currentTime = targetSec
     }
 
     func savePositionNow() {

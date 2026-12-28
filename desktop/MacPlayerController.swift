@@ -45,6 +45,8 @@ final class MacPlayerController: ObservableObject {
     private var toastTask: Task<Void, Never>? = nil
     private var lastSavedAt: TimeInterval = 0
     private var loadedFilePath: String? = nil
+    private var seekGeneration: Int = 0
+    private var isSeeking: Bool = false
     private weak var store: MacLibraryStore?
     private let instanceId = UUID()
     private var stopNativeObserver: NSObjectProtocol? = nil
@@ -339,6 +341,7 @@ final class MacPlayerController: ObservableObject {
     }
 
     private func handleTick(time: CMTime) {
+        if isSeeking { return }
         let sec = time.seconds
         guard sec.isFinite else { return }
         currentTime = sec
@@ -585,12 +588,10 @@ final class MacPlayerController: ObservableObject {
         else { return }
         lockedSentenceIndex = idx
         lastLockLoopAt = now
-        let seg = sentences[idx]
-        if currentTime < seg.start - 0.06 || currentTime > seg.end + 0.02 {
-            seekToSentence(idx, rate: effectiveRate)
-        } else if !isPlaying {
-            play()
-        }
+        playbackRate = effectiveRate
+        _ = unlockEngine.handleExplicitSeek(to: idx, isReplay: true, isPreviousJump: false, now: now)
+        if let ep = episode { store?.recordReplay(poolId: poolId, episode: ep, sentence: sentences[idx]) }
+        seekToSentence(idx, rate: effectiveRate)
         syncState(now: now)
     }
 
@@ -637,15 +638,22 @@ final class MacPlayerController: ObservableObject {
     private func seekToSentence(_ idx: Int, rate: Float) {
         let targetSec = SentenceEngine.seekPosition(for: idx, in: sentences)
         let cm = CMTime(seconds: targetSec, preferredTimescale: 600)
+        seekGeneration += 1
+        let gen = seekGeneration
+        isSeeking = true
+        currentTime = targetSec
+        player.currentItem?.cancelPendingSeeks()
         player.seek(to: cm, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
-            guard finished else { return }
             Task { @MainActor in
-                self?.player.playImmediately(atRate: rate)
-                self?.isPlaying = true
-                self?.updateNowPlaying()
+                guard let self, self.seekGeneration == gen else { return }
+                self.isSeeking = false
+                guard finished else { return }
+                self.currentTime = targetSec
+                self.player.playImmediately(atRate: rate)
+                self.isPlaying = true
+                self.updateNowPlaying()
             }
         }
-        currentTime = targetSec
     }
 
     func savePositionNow() {

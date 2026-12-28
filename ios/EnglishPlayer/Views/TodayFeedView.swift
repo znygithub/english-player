@@ -45,6 +45,22 @@ final class FeedClipPlayerController: ObservableObject {
     private let lightHaptic = UIImpactFeedbackGenerator(style: .light)
     private let mediumHaptic = UIImpactFeedbackGenerator(style: .medium)
     private var lastAudioTickUptime: TimeInterval? = nil
+    private var clipActivatedAt: TimeInterval = 0
+    private var hadStruggleInClip: Bool = false
+    private var reportedExposureInClip: Bool = false
+    private var seekGeneration: Int = 0
+    private var isSeeking: Bool = false
+
+    private func flushExposureIfNeeded(forceCompletedCleanly: Bool? = nil) {
+        guard let clip = currentClip, let store, !reportedExposureInClip else { return }
+        let elapsed = ProcessInfo.processInfo.systemUptime - clipActivatedAt
+        if forceCompletedCleanly == nil && elapsed < 3.5 {
+            return
+        }
+        reportedExposureInClip = true
+        let clean = forceCompletedCleanly ?? !hadStruggleInClip
+        store.recordFeedClipExposure(clip: clip, completedCleanly: clean)
+    }
 
     init() {
         player.automaticallyWaitsToMinimizeStalling = false
@@ -106,6 +122,7 @@ final class FeedClipPlayerController: ObservableObject {
     }
 
     func tearDown() {
+        flushExposureIfNeeded()
         if let token = timeObserverToken {
             player.removeTimeObserver(token)
             timeObserverToken = nil
@@ -121,8 +138,12 @@ final class FeedClipPlayerController: ObservableObject {
             return
         }
 
+        flushExposureIfNeeded()
         self.currentClip = clip
         self.activeClipId = clip.id
+        self.clipActivatedAt = ProcessInfo.processInfo.systemUptime
+        self.hadStruggleInClip = false
+        self.reportedExposureInClip = false
         self.videoAspectRatio = store.aspectRatio(for: clip.episode)
         self.sentences = clip.episode.sentences
         self.loopCount = 0
@@ -206,6 +227,7 @@ final class FeedClipPlayerController: ObservableObject {
     }
 
     private func handleTick(time: CMTime) {
+        if isSeeking { return }
         guard let clip = currentClip else { return }
         let sec = time.seconds
         guard sec.isFinite else { return }
@@ -234,6 +256,7 @@ final class FeedClipPlayerController: ObservableObject {
         if sec >= clip.endSec && isPlaying && (now - lastClipLoopAt) >= 0.4 {
             lastClipLoopAt = now
             loopCount += 1
+            flushExposureIfNeeded(forceCompletedCleanly: !hadStruggleInClip)
             let rate: Float = isSlowReplaying ? 0.75 : 1.0
             let cm = CMTime(seconds: max(0, clip.startSec), preferredTimescale: 600)
             player.seek(to: cm, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
@@ -335,6 +358,7 @@ final class FeedClipPlayerController: ObservableObject {
     }
 
     func pause() {
+        flushExposureIfNeeded()
         player.pause()
         isPlaying = false
         saveCheckpointNow()
@@ -354,6 +378,7 @@ final class FeedClipPlayerController: ObservableObject {
             return
         }
         lightHaptic.impactOccurred()
+        hadStruggleInClip = true
         triggerReplayPulse()
         let rate: Float = isSlowReplaying ? 0.75 : 1.0
 
@@ -401,15 +426,19 @@ final class FeedClipPlayerController: ObservableObject {
               sentences.indices.contains(idx)
         else { return }
         mediumHaptic.impactOccurred()
+        hadStruggleInClip = true
         lockedSentenceIndex = idx
         lastLockLoopAt = now
-        let seg = sentences[idx]
-        if currentTime < seg.start - 0.06 || currentTime > seg.end + 0.02 {
-            seekToSentence(idx, rate: isSlowReplaying ? 0.75 : 1.0)
-        } else if !isPlaying {
-            play()
+        let rate: Float = isSlowReplaying ? 0.75 : 1.0
+        let res = unlockEngine.handleExplicitSeek(to: idx, isReplay: true, isPreviousJump: false, now: now)
+        if let clip = currentClip {
+            store?.recordReplay(poolId: clip.poolId, episode: clip.episode, sentence: sentences[idx])
         }
+        seekToSentence(idx, rate: rate)
         syncState(now: now)
+        if let msg = res.toastMessage {
+            showToast(msg, duration: 2.3)
+        }
     }
 
     func previousSentence() {
@@ -458,6 +487,7 @@ final class FeedClipPlayerController: ObservableObject {
         let pending = unlockEngine.activePendingSeekIndex(now: now)
         guard let idx = SentenceEngine.replayTargetIndex(at: currentTime, pendingTargetIndex: pending, in: sentences) else { return }
         lightHaptic.impactOccurred()
+        hadStruggleInClip = true
         if let hint = unlockEngine.toggleEnglish(for: idx, now: now) {
             showToast(hint, duration: 2.2)
         }
@@ -474,6 +504,7 @@ final class FeedClipPlayerController: ObservableObject {
         let pending = unlockEngine.activePendingSeekIndex(now: now)
         guard let idx = SentenceEngine.replayTargetIndex(at: currentTime, pendingTargetIndex: pending, in: sentences) else { return }
         lightHaptic.impactOccurred()
+        hadStruggleInClip = true
         if let hint = unlockEngine.toggleChinese(for: idx, now: now) {
             showToast(hint, duration: 2.2)
         }
@@ -490,6 +521,7 @@ final class FeedClipPlayerController: ObservableObject {
         let pending = unlockEngine.activePendingSeekIndex(now: now)
         guard let idx = SentenceEngine.replayTargetIndex(at: currentTime, pendingTargetIndex: pending, in: sentences) else { return }
         lightHaptic.impactOccurred()
+        hadStruggleInClip = true
         if let hint = unlockEngine.toggleAllUnlocked(for: idx, now: now) {
             showToast(hint, duration: 2.2)
         }
@@ -510,6 +542,7 @@ final class FeedClipPlayerController: ObservableObject {
         else { return }
         mediumHaptic.impactOccurred()
         let marked = store.toggleMark(poolId: clip.poolId, episode: clip.episode, sentence: sentences[idx])
+        if marked { hadStruggleInClip = true }
         isCurrentMarked = marked
         showToast(marked ? "已标记重要句 · 优先复习" : "已取消标记", duration: 1.7)
     }
@@ -517,13 +550,21 @@ final class FeedClipPlayerController: ObservableObject {
     private func seekToSentence(_ idx: Int, rate: Float) {
         let targetSec = SentenceEngine.seekPosition(for: idx, in: sentences)
         let cm = CMTime(seconds: targetSec, preferredTimescale: 600)
-        player.seek(to: cm, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+        seekGeneration += 1
+        let gen = seekGeneration
+        isSeeking = true
+        currentTime = targetSec
+        player.currentItem?.cancelPendingSeeks()
+        player.seek(to: cm, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
             Task { @MainActor in
-                self?.player.playImmediately(atRate: rate)
-                self?.isPlaying = true
+                guard let self, self.seekGeneration == gen else { return }
+                self.isSeeking = false
+                guard finished else { return }
+                self.currentTime = targetSec
+                self.player.playImmediately(atRate: rate)
+                self.isPlaying = true
             }
         }
-        currentTime = targetSec
     }
 
     private func triggerReplayPulse() {
@@ -675,6 +716,8 @@ struct TodayFeedView: View {
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .inactive || newPhase == .background {
                 feedPlayer.saveCheckpointNow()
+            } else if newPhase == .active && isTabActive && !store.isGlobalFeedFreshForToday() {
+                rebuildFeed(shuffle: false, restoreSaved: true)
             }
         }
         .onChange(of: store.pools.count) { _, _ in
@@ -1138,7 +1181,7 @@ struct TodayFeedView: View {
     // MARK: - Feed Lifecycle
 
     private func loadFeedIfNeeded() {
-        if clips.isEmpty {
+        if clips.isEmpty || !store.isGlobalFeedFreshForToday() {
             rebuildFeed(shuffle: false, restoreSaved: true)
         }
     }
@@ -1178,8 +1221,16 @@ struct TodayFeedView: View {
         }
 
         if shuffle {
-            var built = RecommenderEngine.buildGlobalDailyFeed(pools: playablePools, state: store.state, maxClips: 24)
-            built.shuffle()
+            let excludeIds = Set(clips.map(\.id))
+            let excludeKeys = Set(clips.map { "\($0.episode.id)#\($0.focusSentenceIdx)" })
+            let built = RecommenderEngine.buildGlobalDailyFeed(
+                pools: playablePools,
+                state: store.state,
+                maxClips: 24,
+                excludeClipIds: excludeIds,
+                excludeSentenceKeys: excludeKeys,
+                shuffleJitter: 0.35
+            )
             store.saveGlobalFeedClips(built)
             store.saveFeedOrder(built.map(\.id), for: LibraryStore.globalFeedKey)
             pendingResumePosition = nil

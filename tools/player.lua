@@ -1549,12 +1549,13 @@ local function toggle_sentence_lock()
   mp.set_property_bool("user-data/ep-locked", true)
   active_unlock_idx = idx
   last_lock_loop_at = mp.get_time()
-  local pos = mp.get_property_number("time-pos") or 0
-  if pos < seg.start - 0.06 or pos > seg["end"] + 0.02 then
-    pending_seek_target_idx = idx
-    pending_seek_until = mp.get_time() + 0.35
-    mp.commandv("seek", segment_seek_pos(idx), "absolute+exact")
+  local st = get_unlock_state(idx)
+  if st then
+    st.counted_this_pass = false
   end
+  pending_seek_target_idx = idx
+  pending_seek_until = mp.get_time() + 0.35
+  mp.commandv("seek", segment_seek_pos(idx), "absolute+exact")
   mp.set_property_bool("pause", false)
   render_unlock_overlay()
   render_sentence_bar()
