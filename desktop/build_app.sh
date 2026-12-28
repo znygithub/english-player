@@ -56,6 +56,8 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<'PLIST'
   <string>14.0</string>
   <key>NSHighResolutionCapable</key>
   <true/>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>用于在「今日开口」中录制你的英语跟读，并与原片演员原声自动对比。</string>
 </dict>
 </plist>
 PLIST
@@ -78,6 +80,7 @@ swiftc -O -parse-as-library \
   "$SCRIPT_DIR/MacLANSyncServer.swift" \
   "$SCRIPT_DIR/MacLibraryStore.swift" \
   "$SCRIPT_DIR/MacPlayerController.swift" \
+  "$SCRIPT_DIR/MacSpeakingView.swift" \
   "$SCRIPT_DIR/MacThemeAndViews.swift" \
   "$SCRIPT_DIR/EnglishPlayerApp.swift" \
   -o "$APP_BUNDLE/Contents/MacOS/EnglishPlayer"
@@ -91,12 +94,13 @@ if pgrep -x EnglishPlayer >/dev/null 2>&1 || pgrep -f "english-player/tools/play
   SHOULD_RELAUNCH=1
 fi
 killall EnglishPlayer >/dev/null 2>&1 || true
+sleep 0.6
 rm -rf "$INSTALL_PATH"
 cp -R "$APP_BUNDLE" "$INSTALL_PATH"
 
 if [ "$SHOULD_RELAUNCH" -eq 1 ]; then
   echo "[5/5] Relaunching English Player in background to reattach active mpv & Notch bar..."
-  open -g -a "$INSTALL_PATH"
+  open -a "$INSTALL_PATH" || true
 fi
 
 echo "Built and installed pure native macOS app: $INSTALL_PATH"

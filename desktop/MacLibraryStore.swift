@@ -256,6 +256,7 @@ final class MacLibraryStore: ObservableObject {
     @Published private(set) var thumbnails: [String: NSImage] = [:]
     @Published var activeFeedClipIndex: Int? = nil
     @Published private(set) var mediaMap: [String: ResolvedEpisodeMedia] = [:]
+    @Published private(set) var speakingNotes: [String: SpeakingCardNote] = [:]
 
     let projectRootURL: URL
     let libraryDirURL: URL
@@ -302,6 +303,8 @@ final class MacLibraryStore: ObservableObject {
 
     private var activeFeedPoolId: String? = nil
     private var activeFeedClips: [FeedClip] = []
+    private var activeFeedClipStartedAt: Date? = nil
+    private var activeFeedClipHadStruggle: Bool = false
     private var mpvObservedContext: ObservedMPVContext? = nil
     private var mpvRightShiftDown: Bool = false
     private var mpvIPCObserverFd: Int32 = -1
@@ -342,6 +345,7 @@ final class MacLibraryStore: ObservableObject {
         try? fm.createDirectory(at: thumbCacheURL, withIntermediateDirectories: true)
 
         loadState()
+        loadSpeakingNotes()
         scanLocalLibrary()
         startLibraryDirectoryWatcher()
         pruneStaleRuntimeFiles()
@@ -905,8 +909,15 @@ final class MacLibraryStore: ObservableObject {
         return nil
     }
 
+    func isGlobalFeedFreshForToday() -> Bool {
+        state.feedDayKeyByPool?[Self.globalFeedKey] == Self.dayKey()
+    }
+
     func savedGlobalFeedClips() -> [FeedClip]? {
-        guard let specs = state.savedFeedClipsByPool?[Self.globalFeedKey], !specs.isEmpty else { return nil }
+        guard isGlobalFeedFreshForToday(),
+              let specs = state.savedFeedClipsByPool?[Self.globalFeedKey],
+              !specs.isEmpty
+        else { return nil }
         var epLookup: [String: (String, EpisodeManifest)] = [:]
         for p in pools {
             for ep in p.episodes { epLookup[ep.id] = (p.id, ep) }
@@ -973,8 +984,54 @@ final class MacLibraryStore: ObservableObject {
         var map = state.savedFeedClipsByPool ?? [:]
         map[poolId] = specs
         state.savedFeedClipsByPool = map
+        var dayMap = state.feedDayKeyByPool ?? [:]
+        dayMap[poolId] = Self.dayKey()
+        state.feedDayKeyByPool = dayMap
         state.feedUpdatedAt = Date()
         saveState()
+    }
+
+    /// Record Today Feed exposure (and optional clean pass) so watched clips cool down and rotate naturally.
+    func recordFeedClipExposure(clip: FeedClip, completedCleanly: Bool, now: Date = Date()) {
+        let key = "\(clip.episode.id)#\(clip.focusSentenceIdx)"
+        var shownMap = state.recentFeedClipShownAt ?? [:]
+        shownMap[key] = now
+        let cutoff = now.addingTimeInterval(-86400 * 30)
+        if shownMap.count > 420 {
+            let pruned = shownMap
+                .filter { $0.value >= cutoff }
+                .sorted { $0.value > $1.value }
+                .prefix(400)
+            shownMap = Dictionary(uniqueKeysWithValues: pruned.map { ($0.key, $0.value) })
+        }
+        state.recentFeedClipShownAt = shownMap
+
+        if var rec = state.sentenceMemory[key] {
+            rec.lastFeedShownAt = now
+            rec.feedShownCount = (rec.feedShownCount ?? 0) + 1
+            if completedCleanly {
+                let passes = (rec.feedCleanPasses ?? 0) + 1
+                rec.feedCleanPasses = passes
+                var nextStability = min(30.0, max(rec.stabilityDays, 0.7) * 1.65)
+                if passes >= 2 {
+                    nextStability = max(nextStability, 7.0)
+                }
+                rec.stabilityDays = nextStability
+            }
+            state.sentenceMemory[key] = rec
+        }
+        saveState()
+    }
+
+    private func flushActiveFeedClipCleanPassIfEligible() {
+        guard let idx = activeFeedClipIndex,
+              activeFeedClips.indices.contains(idx),
+              let startedAt = activeFeedClipStartedAt
+        else { return }
+        activeFeedClipStartedAt = nil
+        if Date().timeIntervalSince(startedAt) >= 3.5 && !activeFeedClipHadStruggle {
+            recordFeedClipExposure(clip: activeFeedClips[idx], completedCleanly: true)
+        }
     }
 
     func saveFeedCheckpoint(poolId: String, clipId: String, positionSec: Double) {
@@ -991,6 +1048,9 @@ final class MacLibraryStore: ObservableObject {
 
     func recordSubtitleViewed(poolId: String, episode: EpisodeManifest, sentenceIdx: Int) {
         guard sentenceIdx >= 0 else { return }
+        if !activeFeedClips.isEmpty {
+            activeFeedClipHadStruggle = true
+        }
         if episode.sentences.indices.contains(sentenceIdx), episode.sentences[sentenceIdx].autoShow {
             return
         }
@@ -1063,7 +1123,11 @@ final class MacLibraryStore: ObservableObject {
         rec.replayCount += 1
         rec.lastReviewedAt = Date()
         rec.stabilityDays = max(0.5, rec.stabilityDays * 0.85)
+        rec.feedCleanPasses = 0
         state.sentenceMemory[key] = rec
+        if !activeFeedClips.isEmpty {
+            activeFeedClipHadStruggle = true
+        }
 
         if !sentence.autoShow {
             touchDailyActivity(replays: 1, marks: 0, sentenceKey: key)
@@ -1096,6 +1160,13 @@ final class MacLibraryStore: ObservableObject {
         )
         rec.isMarked = marked
         rec.lastReviewedAt = Date()
+        if marked {
+            rec.feedCleanPasses = 0
+            rec.stabilityDays = min(rec.stabilityDays, 1.0)
+            if !activeFeedClips.isEmpty {
+                activeFeedClipHadStruggle = true
+            }
+        }
         state.sentenceMemory[key] = rec
 
         var prog = progress(for: episode, poolId: poolId)
@@ -1170,6 +1241,82 @@ final class MacLibraryStore: ObservableObject {
         var act = state.dailyActivity[today] ?? DailyActivity(dayKey: today, sentencesTouched: 0, replays: 0, marks: 0, trainingCompleted: 0)
         act.trainingCompleted += 1
         state.dailyActivity[today] = act
+        saveState()
+    }
+
+    func loadSpeakingNotes() {
+        let notesURL = appDataDirURL.appendingPathComponent("speaking-notes.json")
+        guard let data = try? Data(contentsOf: notesURL),
+              let decoded = try? JSONDecoder().decode([String: SpeakingCardNote].self, from: data)
+        else { return }
+        speakingNotes = decoded
+    }
+
+    func todaySpeakingCount() -> Int {
+        state.dailyActivity[Self.dayKey()]?.trainingCompleted ?? 0
+    }
+
+    /// Record completion of a Daily Speaking card (今日开口) and advance its forgetting-curve stability.
+    func recordSpeakingComplete(
+        poolId: String,
+        episode: EpisodeManifest,
+        sentence: SentenceSegment,
+        usedSlow: Bool,
+        replayCount: Int
+    ) {
+        let now = Date()
+        let today = Self.dayKey(for: now)
+        let key = "\(episode.id)#\(sentence.idx)"
+        var rec = state.sentenceMemory[key] ?? SentenceMemoryRecord(
+            poolId: poolId,
+            episodeId: episode.id,
+            episodeNum: episode.num,
+            episodeTitle: episode.title,
+            sentenceIdx: sentence.idx,
+            startSec: sentence.start,
+            endSec: sentence.end,
+            textEn: sentence.textEn,
+            textZh: sentence.textZh,
+            replayCount: 0,
+            isMarked: false,
+            lastReviewedAt: now,
+            stabilityDays: 1.0,
+            trainingAttempts: 0,
+            trainingCorrect: 0
+        )
+
+        let prevCount = rec.speakingCount ?? 0
+        let prevStability = max(0.8, rec.speakingStabilityDays ?? 1.0)
+        let struggled = usedSlow || replayCount >= 3
+        let nextStability: Double
+        if prevCount == 0 {
+            nextStability = struggled ? 1.2 : 2.0
+        } else {
+            nextStability = min(45.0, prevStability * (struggled ? 1.4 : 2.4))
+        }
+
+        rec.speakingCount = prevCount + 1
+        rec.lastSpokenAt = now
+        rec.speakingStabilityDays = nextStability
+        rec.trainingAttempts += 1
+        rec.trainingCorrect += 1
+        rec.stabilityDays = min(60.0, max(rec.stabilityDays, nextStability))
+        rec.lastReviewedAt = now
+        state.sentenceMemory[key] = rec
+
+        // Streak & daily speaking count
+        state.trainingStats.xp += 15
+        if state.trainingStats.lastDayKey != today {
+            let yesterday = Self.dayKey(for: Calendar.current.date(byAdding: .day, value: -1, to: now) ?? now)
+            state.trainingStats.streak = (state.trainingStats.lastDayKey == yesterday) ? (state.trainingStats.streak + 1) : 1
+            state.trainingStats.lastDayKey = today
+        }
+        var act = state.dailyActivity[today] ?? DailyActivity(dayKey: today, sentencesTouched: 0, replays: 0, marks: 0, trainingCompleted: 0)
+        act.trainingCompleted += 1
+        state.dailyActivity[today] = act
+        if !sentence.autoShow {
+            touchDailyActivity(replays: 0, marks: 0, sentenceKey: key)
+        }
         saveState()
     }
 
@@ -1476,6 +1623,7 @@ final class MacLibraryStore: ObservableObject {
 
         // Flush final progress written on SIGTERM shutdown
         syncActiveMPVProgress()
+        flushActiveFeedClipCleanPassIfEligible()
         if let rec = persisted {
             flushPersistedMPVProgress(rec)
         }
@@ -1626,13 +1774,17 @@ final class MacLibraryStore: ObservableObject {
             return false
         }
 
+        flushActiveFeedClipCleanPassIfEligible()
         self.activeFeedPoolId = poolId
         self.activeFeedClipIndex = index
+        self.activeFeedClipStartedAt = Date()
+        self.activeFeedClipHadStruggle = false
         self.activeMPVPoolId = poolId
         self.activeMPVEpisode = clip.episode
         self.mpvObservedContext?.update(episode: clip.episode)
         self.mpvLiveLocked = false
         self.mpvLastCountedSentenceKey = nil
+        recordFeedClipExposure(clip: clip, completedCleanly: false)
         saveFeedCheckpoint(poolId: Self.globalFeedKey, clipId: clip.id, positionSec: clip.startSec)
         if let pid = resolvedActiveMPVPid,
            let eventsPath = activeMPVEventsURL?.path,
@@ -1662,8 +1814,9 @@ final class MacLibraryStore: ObservableObject {
         if wasAlreadyInFeed, switchFeedClipInPlace(poolId: targetPoolId, clip: clip, index: index) {
             return true
         }
+        flushActiveFeedClipCleanPassIfEligible()
         saveFeedCheckpoint(poolId: Self.globalFeedKey, clipId: clip.id, positionSec: clip.startSec)
-        return launchInMPV(
+        let ok = launchInMPV(
             poolId: targetPoolId,
             episode: clip.episode,
             startAt: clip.startSec,
@@ -1671,6 +1824,12 @@ final class MacLibraryStore: ObservableObject {
             loopClip: true,
             isFeedMode: true
         )
+        if ok {
+            self.activeFeedClipStartedAt = Date()
+            self.activeFeedClipHadStruggle = false
+            recordFeedClipExposure(clip: clip, completedCleanly: false)
+        }
+        return ok
     }
 
     func stepActiveFeedClip(delta: Int) {
@@ -2239,7 +2398,8 @@ final class MacLibraryStore: ObservableObject {
         guard lines.count > activeMPVParsedLines else { return }
 
         var latestPos: Double? = nil
-        var newReplays = 0
+        var unresolvedReplays = 0
+        var replayedSentenceIndices: [Int] = []
         var newSubViewed: [Int] = []
         let decoder = JSONDecoder()
 
@@ -2247,11 +2407,21 @@ final class MacLibraryStore: ObservableObject {
             guard let data = line.data(using: .utf8),
                   let ev = try? decoder.decode(MPVEvent.self, from: data)
             else { continue }
-            if let p = ev.timePos ?? ev.pos, p.isFinite, p > 0.5 {
+            let eventPos = ev.timePos ?? ev.pos
+            if let p = eventPos, p.isFinite, p > 0.5 {
                 latestPos = p
             }
-            if ev.type == "replay" {
-                newReplays += 1
+            if ev.type == "replay" || ev.type == "prev_sentence" {
+                if let sIdx = ev.sentenceIdx, ep.sentences.indices.contains(sIdx) {
+                    replayedSentenceIndices.append(sIdx)
+                } else if let p = eventPos,
+                          p.isFinite,
+                          let resolvedIdx = SentenceEngine.replayTargetIndex(at: p, pendingTargetIndex: nil, in: ep.sentences),
+                          ep.sentences.indices.contains(resolvedIdx) {
+                    replayedSentenceIndices.append(resolvedIdx)
+                } else {
+                    unresolvedReplays += 1
+                }
             } else if ev.type == "sub_viewed", let sIdx = ev.sentenceIdx, sIdx >= 0 {
                 newSubViewed.append(sIdx)
             }
@@ -2264,9 +2434,12 @@ final class MacLibraryStore: ObservableObject {
         for sIdx in newSubViewed {
             recordSubtitleViewed(poolId: poolId, episode: ep, sentenceIdx: sIdx)
         }
-        if newReplays > 0 {
+        for sIdx in replayedSentenceIndices {
+            recordReplay(poolId: poolId, episode: ep, sentence: ep.sentences[sIdx])
+        }
+        if unresolvedReplays > 0 {
             var prog = progress(for: ep, poolId: poolId)
-            prog.replayCount += newReplays
+            prog.replayCount += unresolvedReplays
             prog.lastWatchedAt = Date()
             state.episodeProgress[ep.id] = prog
             saveState()
@@ -2392,6 +2565,7 @@ final class MacLibraryStore: ObservableObject {
                 self.stopMPVRightShiftMonitor()
                 MacNotchIslandController.shared.deactivate(source: .mpv)
                 self.syncActiveMPVProgress()
+                self.flushActiveFeedClipCleanPassIfEligible()
                 self.mpvSyncTimer?.invalidate()
                 self.mpvSyncTimer = nil
                 self.activeMPVProcess = nil

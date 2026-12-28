@@ -171,6 +171,18 @@ struct SentenceMemoryRecord: Codable, Identifiable, Hashable {
     var stabilityDays: Double
     var trainingAttempts: Int
     var trainingCorrect: Int
+    /// Number of times this sentence was played in Today Feed.
+    var feedShownCount: Int? = nil
+    /// Most recent Today Feed exposure timestamp (drives cooldown & forgetting curve).
+    var lastFeedShownAt: Date? = nil
+    /// Consecutive clean Today Feed reviews without replay/mark/subtitle peek.
+    var feedCleanPasses: Int? = nil
+    /// Number of times practiced in Daily Speaking (今日开口).
+    var speakingCount: Int? = nil
+    /// Most recent Daily Speaking review timestamp.
+    var lastSpokenAt: Date? = nil
+    /// Independent forgetting-curve stability (in days) for Daily Speaking.
+    var speakingStabilityDays: Double? = nil
 }
 
 struct DailyActivity: Codable, Hashable {
@@ -244,6 +256,9 @@ struct AppLearningState: Codable {
     var lastFeedPositionByPool: [String: Double]? = [:]
     var feedOrderByPool: [String: [String]]? = [:]
     var savedFeedClipsByPool: [String: [SavedFeedClipSpec]]? = [:]
+    var feedDayKeyByPool: [String: String]? = [:]
+    /// Lightweight cooldown map (`episodeId#sentenceIdx` -> last shown Date) covering ALL feed sources.
+    var recentFeedClipShownAt: [String: Date]? = [:]
     var lastPlayedEpisodeIdByPool: [String: String]? = [:]
     var feedUpdatedAt: Date? = nil
     var lastSyncedAt: Date? = nil
@@ -257,11 +272,46 @@ enum StateSyncMerger {
     static func merge(local: AppLearningState, remote: AppLearningState, syncTime: Date = Date()) -> AppLearningState {
         var out = local
 
-        // 1. Merge sentenceMemory (newer lastReviewedAt wins for isMarked/stability; max for counts)
+        // 1. Merge sentenceMemory (newer lastReviewedAt wins for isMarked/stability; max for counts & feed cooldown)
         var mergedMemory = local.sentenceMemory
         for (key, rRec) in remote.sentenceMemory {
             if let lRec = mergedMemory[key] {
                 let newer = rRec.lastReviewedAt >= lRec.lastReviewedAt ? rRec : lRec
+                let lFeedAt = lRec.lastFeedShownAt
+                let rFeedAt = rRec.lastFeedShownAt
+                let mergedFeedAt: Date? = {
+                    switch (lFeedAt, rFeedAt) {
+                    case let (a?, b?): return max(a, b)
+                    case let (a?, nil): return a
+                    case let (nil, b?): return b
+                    case (nil, nil): return nil
+                    }
+                }()
+                let mergedFeedCount: Int? = {
+                    let lc = lRec.feedShownCount ?? 0
+                    let rc = rRec.feedShownCount ?? 0
+                    let m = max(lc, rc)
+                    return (lRec.feedShownCount == nil && rRec.feedShownCount == nil) ? nil : m
+                }()
+                let mergedSpokenAt: Date? = {
+                    switch (lRec.lastSpokenAt, rRec.lastSpokenAt) {
+                    case let (a?, b?): return max(a, b)
+                    case let (a?, nil): return a
+                    case let (nil, b?): return b
+                    case (nil, nil): return nil
+                    }
+                }()
+                let mergedSpeakingCount: Int? = {
+                    let lc = lRec.speakingCount ?? 0
+                    let rc = rRec.speakingCount ?? 0
+                    let m = max(lc, rc)
+                    return (lRec.speakingCount == nil && rRec.speakingCount == nil) ? nil : m
+                }()
+                let spokenNewer = (rRec.lastSpokenAt ?? .distantPast) >= (lRec.lastSpokenAt ?? .distantPast) ? rRec : lRec
+                let mergedSpeakingStability: Double? = spokenNewer.speakingStabilityDays ?? lRec.speakingStabilityDays ?? rRec.speakingStabilityDays
+                let lTouch = max(lRec.lastReviewedAt, lRec.lastFeedShownAt ?? .distantPast)
+                let rTouch = max(rRec.lastReviewedAt, rRec.lastFeedShownAt ?? .distantPast)
+                let touchNewer = rTouch >= lTouch ? rRec : lRec
                 mergedMemory[key] = SentenceMemoryRecord(
                     poolId: newer.poolId,
                     episodeId: newer.episodeId,
@@ -275,9 +325,15 @@ enum StateSyncMerger {
                     replayCount: max(lRec.replayCount, rRec.replayCount),
                     isMarked: newer.isMarked,
                     lastReviewedAt: max(lRec.lastReviewedAt, rRec.lastReviewedAt),
-                    stabilityDays: newer.stabilityDays,
+                    stabilityDays: touchNewer.stabilityDays,
                     trainingAttempts: max(lRec.trainingAttempts, rRec.trainingAttempts),
-                    trainingCorrect: max(lRec.trainingCorrect, rRec.trainingCorrect)
+                    trainingCorrect: max(lRec.trainingCorrect, rRec.trainingCorrect),
+                    feedShownCount: mergedFeedCount,
+                    lastFeedShownAt: mergedFeedAt,
+                    feedCleanPasses: touchNewer.feedCleanPasses,
+                    speakingCount: mergedSpeakingCount,
+                    lastSpokenAt: mergedSpokenAt,
+                    speakingStabilityDays: mergedSpeakingStability
                 )
             } else {
                 mergedMemory[key] = rRec
@@ -356,9 +412,26 @@ enum StateSyncMerger {
             return res
         }
         out.savedFeedClipsByPool = mergeDict(local.savedFeedClipsByPool, remote.savedFeedClipsByPool)
+        out.feedDayKeyByPool = mergeDict(local.feedDayKeyByPool, remote.feedDayKeyByPool)
         out.feedOrderByPool = mergeDict(local.feedOrderByPool, remote.feedOrderByPool)
         out.lastFeedClipIdByPool = mergeDict(local.lastFeedClipIdByPool, remote.lastFeedClipIdByPool)
         out.lastFeedPositionByPool = mergeDict(local.lastFeedPositionByPool, remote.lastFeedPositionByPool)
+        if local.recentFeedClipShownAt != nil || remote.recentFeedClipShownAt != nil {
+            var mergedShown = local.recentFeedClipShownAt ?? [:]
+            for (k, rDate) in (remote.recentFeedClipShownAt ?? [:]) {
+                if let lDate = mergedShown[k] {
+                    mergedShown[k] = max(lDate, rDate)
+                } else {
+                    mergedShown[k] = rDate
+                }
+            }
+            let cutoff = syncTime.addingTimeInterval(-86400 * 30)
+            let pruned = mergedShown
+                .filter { $0.value >= cutoff }
+                .sorted { $0.value > $1.value }
+                .prefix(400)
+            out.recentFeedClipShownAt = Dictionary(uniqueKeysWithValues: pruned.map { ($0.key, $0.value) })
+        }
         if local.feedUpdatedAt != nil || remote.feedUpdatedAt != nil {
             out.feedUpdatedAt = max(localFeedTime, remoteFeedTime)
         }
@@ -451,6 +524,63 @@ struct TrainingItem: Identifiable, Hashable {
     let priorityRank: Int
     let sourceLabel: String
     let questionType: TrainingQuestionType
+}
+
+// MARK: - Daily Speaking (今日开口) Models
+
+struct SpeakingVariation: Codable, Hashable, Identifiable {
+    var id: String { "\(scene):\(textEn)" }
+    let scene: String
+    let textEn: String
+    let highlight: String?
+}
+
+struct SpeakingCardNote: Codable, Hashable {
+    let phrase: String
+    let simpleEn: String
+    let zh: String?
+    let variations: [SpeakingVariation]
+    let echoNotes: [String: SpeakingEchoNote]?
+}
+
+struct SpeakingEchoNote: Codable, Hashable {
+    let simpleEn: String
+    let zh: String?
+}
+
+struct SpeakingEchoItem: Identifiable, Hashable {
+    let id: String // "\(episode.id)#\(sentence.idx)"
+    let poolId: String
+    let poolTitleZh: String
+    let episode: EpisodeManifest
+    let sentence: SentenceSegment
+    let matchedPhrase: String
+    let simpleEn: String?
+    let zh: String
+}
+
+enum SpeakingCardSource: String, Hashable {
+    case dueReview = "曲线复习"
+    case marked = "已标记"
+    case replayed = "高频重听"
+    case watchedFill = "已看补足"
+}
+
+struct SpeakingCardItem: Identifiable, Hashable {
+    let id: String // "\(episode.id)#\(sentence.idx)"
+    let poolId: String
+    let poolTitleZh: String
+    let episode: EpisodeManifest
+    let sentence: SentenceSegment
+    let source: SpeakingCardSource
+    let reasonBadge: String
+    let targetPhrase: String
+    let simpleEn: String?
+    let zh: String
+    let echoes: [SpeakingEchoItem]
+    let variations: [SpeakingVariation]
+    let speakingCount: Int
+    let stabilityDays: Double
 }
 
 // MARK: - Active Player Launch Request

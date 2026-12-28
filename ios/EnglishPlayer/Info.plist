@@ -31,6 +31,8 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>用于在局域网内连接你的 Mac 电脑，同步已切分好的英语精听视频、字幕与学习进度。</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>用于「每日说」跟读录音，并与原片原声进行对比纠音。</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_englishplayer._tcp</string>

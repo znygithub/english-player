@@ -184,17 +184,17 @@ struct MacPrepGuideSheetView: View {
 // MARK: - Root macOS Sidebar App Shell
 
 enum MacRootTab: String, CaseIterable, Identifiable {
-    case feed = "今日推荐"
+    case training = "今日开口"
+    case feed = "今日精听"
     case board = "播放看板"
-    case training = "精听训练"
     case vault = "标记与数据"
 
     var id: String { rawValue }
     var icon: String {
         switch self {
-        case .feed: return "play.square.stack"
+        case .training: return "mic"
+        case .feed: return "headphones"
         case .board: return "rectangle.grid.2x2"
-        case .training: return "waveform"
         case .vault: return "bookmark"
         }
     }
@@ -202,7 +202,7 @@ enum MacRootTab: String, CaseIterable, Identifiable {
 
 struct MacRootView: View {
     @EnvironmentObject var store: MacLibraryStore
-    @State private var selectedTab: MacRootTab = .board
+    @State private var selectedTab: MacRootTab = .training
     @State private var activeEpisodeLaunch: PlayerLaunchMode? = nil
     @State private var activePrep: MacPrepRequest? = nil
 
@@ -233,7 +233,7 @@ struct MacRootView: View {
                             onOpenPrep: { activePrep = $0 }
                         )
                     case .training:
-                        MacTrainingView()
+                        MacSpeakingView()
                     case .vault:
                         MacVaultStatsView(onLaunch: { launch($0) })
                     }
@@ -1497,7 +1497,9 @@ struct MacTodayFeedView: View {
             }
         }
         .onAppear {
-            if clips.isEmpty { rebuildFeed(shuffle: false, restoreSaved: true) }
+            if clips.isEmpty || !store.isGlobalFeedFreshForToday() {
+                rebuildFeed(shuffle: false, restoreSaved: true)
+            }
         }
         .onDisappear {
             controller.tearDown()
@@ -1518,7 +1520,7 @@ struct MacTodayFeedView: View {
             VStack(alignment: .leading, spacing: 26) {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text("今日推荐")
+                        Text("今日精听")
                             .font(.system(size: 30, weight: .regular, design: .serif))
                             .foregroundStyle(MacTheme.textPrimary)
                         Text("跨全部 \(store.pools.count) 部片库综合推荐 · 精选 \(clips.count) 段 · 三指上下滑无缝切段")
@@ -1732,8 +1734,16 @@ struct MacTodayFeedView: View {
             return
         }
         if shuffle {
-            var built = RecommenderEngine.buildGlobalDailyFeed(pools: store.pools, state: store.state, maxClips: 24)
-            built.shuffle()
+            let excludeIds = Set(clips.map(\.id))
+            let excludeKeys = Set(clips.map { "\($0.episode.id)#\($0.focusSentenceIdx)" })
+            let built = RecommenderEngine.buildGlobalDailyFeed(
+                pools: store.pools,
+                state: store.state,
+                maxClips: 24,
+                excludeClipIds: excludeIds,
+                excludeSentenceKeys: excludeKeys,
+                shuffleJitter: 0.35
+            )
             store.saveGlobalFeedClips(built)
             clips = built
             currentIdx = 0

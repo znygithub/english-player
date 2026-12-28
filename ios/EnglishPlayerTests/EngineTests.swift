@@ -150,4 +150,195 @@ final class EngineTests: XCTestCase {
         XCTAssertFalse(training.isEmpty)
         XCTAssertEqual(training.first?.sentence.idx, 3)
     }
+
+    private func makeTestEpisode(id: String, num: Int, sentenceCount: Int = 60) -> EpisodeManifest {
+        // Space sentences 12s apart so clips don't overlap each other during quota tests
+        let sents: [SentenceSegment] = (0..<sentenceCount).map { i in
+            let start = Double(i) * 12.0 + 1.0
+            return SentenceSegment(
+                idx: i,
+                start: start,
+                end: start + 2.5,
+                textEn: "This is test English dialogue line number \(i) here.",
+                textZh: "这是第 \(i) 句测试对白"
+            )
+        }
+        return EpisodeManifest(
+            id: id,
+            num: num,
+            title: "Episode \(num)",
+            video: "\(id).mp4",
+            fileSize: 1000,
+            durationSec: Double(sentenceCount) * 12.0 + 10.0,
+            lastPositionSec: 0,
+            sentenceCount: sents.count,
+            sentences: sents,
+            hasPrep: false,
+            prepFile: nil
+        )
+    }
+
+    func testGlobalFeedStratifiedMixNoUnwatchedSpoilersAndDiversityCaps() {
+        let epA1 = makeTestEpisode(id: "showA-e01", num: 1, sentenceCount: 60)
+        let epA2 = makeTestEpisode(id: "showA-e02", num: 2, sentenceCount: 60)
+        let epB1 = makeTestEpisode(id: "showB-e01", num: 1, sentenceCount: 60)
+        let epB2 = makeTestEpisode(id: "showB-e02", num: 2, sentenceCount: 60)
+        let epC1 = makeTestEpisode(id: "showC-e01", num: 1, sentenceCount: 60)
+        let epUnwatched = makeTestEpisode(id: "showD-e01", num: 1, sentenceCount: 60)
+
+        let pools = [
+            PoolManifest(version: 1, id: "showA", title: "A", titleZh: "剧A", episodes: [epA1, epA2]),
+            PoolManifest(version: 1, id: "showB", title: "B", titleZh: "剧B", episodes: [epB1, epB2]),
+            PoolManifest(version: 1, id: "showC", title: "C", titleZh: "剧C", episodes: [epC1]),
+            PoolManifest(version: 1, id: "showD", title: "D", titleZh: "未看剧D", episodes: [epUnwatched]),
+        ]
+
+        let now = Date()
+        var state = AppLearningState()
+
+        // 40 marked sentences all in showA (previously would monopolize 100% of the 24 clips!)
+        for i in 0..<20 {
+            let s1 = epA1.sentences[i]
+            state.sentenceMemory["\(epA1.id)#\(s1.idx)"] = SentenceMemoryRecord(
+                poolId: "showA", episodeId: epA1.id, episodeNum: 1, episodeTitle: epA1.title,
+                sentenceIdx: s1.idx, startSec: s1.start, endSec: s1.end,
+                textEn: s1.textEn, textZh: s1.textZh, replayCount: 0, isMarked: true,
+                lastReviewedAt: now.addingTimeInterval(-86400 * 2), stabilityDays: 1.0,
+                trainingAttempts: 0, trainingCorrect: 0
+            )
+            let s2 = epA2.sentences[i]
+            state.sentenceMemory["\(epA2.id)#\(s2.idx)"] = SentenceMemoryRecord(
+                poolId: "showA", episodeId: epA2.id, episodeNum: 2, episodeTitle: epA2.title,
+                sentenceIdx: s2.idx, startSec: s2.start, endSec: s2.end,
+                textEn: s2.textEn, textZh: s2.textZh, replayCount: 0, isMarked: true,
+                lastReviewedAt: now.addingTimeInterval(-86400 * 2), stabilityDays: 1.0,
+                trainingAttempts: 0, trainingCorrect: 0
+            )
+        }
+
+        // 30 replayed sentences in showB
+        for i in 0..<15 {
+            let s1 = epB1.sentences[i]
+            state.sentenceMemory["\(epB1.id)#\(s1.idx)"] = SentenceMemoryRecord(
+                poolId: "showB", episodeId: epB1.id, episodeNum: 1, episodeTitle: epB1.title,
+                sentenceIdx: s1.idx, startSec: s1.start, endSec: s1.end,
+                textEn: s1.textEn, textZh: s1.textZh, replayCount: 4, isMarked: false,
+                lastReviewedAt: now.addingTimeInterval(-86400 * 2), stabilityDays: 1.0,
+                trainingAttempts: 0, trainingCorrect: 0
+            )
+            let s2 = epB2.sentences[i]
+            state.sentenceMemory["\(epB2.id)#\(s2.idx)"] = SentenceMemoryRecord(
+                poolId: "showB", episodeId: epB2.id, episodeNum: 2, episodeTitle: epB2.title,
+                sentenceIdx: s2.idx, startSec: s2.start, endSec: s2.end,
+                textEn: s2.textEn, textZh: s2.textZh, replayCount: 5, isMarked: false,
+                lastReviewedAt: now.addingTimeInterval(-86400 * 2), stabilityDays: 1.0,
+                trainingAttempts: 0, trainingCorrect: 0
+            )
+        }
+
+        // Subtitle-viewed + partial watched progress on showC (watched only up to 240s = first ~20 sentences)
+        state.episodeProgress[epC1.id] = EpisodeProgress(
+            episodeId: epC1.id, poolId: "showC",
+            lastPositionSec: 240.0, maxPositionSec: 240.0, durationSec: epC1.durationSec,
+            replayCount: 2, markCount: 0, lastWatchedAt: now.addingTimeInterval(-86400),
+            subtitleViewedIndices: [2, 4, 6, 8, 10, 12, 14]
+        )
+        // Watched progress on showA & showB too
+        state.episodeProgress[epA1.id] = EpisodeProgress(
+            episodeId: epA1.id, poolId: "showA",
+            lastPositionSec: 500.0, maxPositionSec: 500.0, durationSec: epA1.durationSec,
+            replayCount: 0, markCount: 20, lastWatchedAt: now.addingTimeInterval(-3600 * 4),
+            subtitleViewedIndices: nil
+        )
+        state.episodeProgress[epB1.id] = EpisodeProgress(
+            episodeId: epB1.id, poolId: "showB",
+            lastPositionSec: 500.0, maxPositionSec: 500.0, durationSec: epB1.durationSec,
+            replayCount: 15, markCount: 0, lastWatchedAt: now.addingTimeInterval(-3600 * 8),
+            subtitleViewedIndices: nil
+        )
+
+        let feed = RecommenderEngine.buildGlobalDailyFeed(pools: pools, state: state, maxClips: 24, now: now)
+        XCTAssertEqual(feed.count, 24)
+
+        let markedCnt = feed.filter { $0.reasonLabel == "重要标记" }.count
+        let replayCnt = feed.filter { $0.reasonLabel.hasPrefix("高频重听") }.count
+        let subCnt = feed.filter { $0.reasonLabel == "看过字幕" }.count
+        let watchedCnt = feed.filter { $0.reasonLabel == "已看回顾" }.count
+
+        // Every bucket must be represented (marks must NOT monopolize!)
+        XCTAssertGreaterThan(markedCnt, 0)
+        XCTAssertLessThanOrEqual(markedCnt, 10)
+        XCTAssertGreaterThan(replayCnt, 0)
+        XCTAssertGreaterThan(subCnt, 0)
+        XCTAssertGreaterThan(watchedCnt, 0)
+
+        // Zero spoilers from unwatched showD
+        XCTAssertFalse(feed.contains { $0.poolId == "showD" })
+
+        // Zero spoilers beyond watched horizon (240 + 15s) in showC-e01
+        for clip in feed where clip.episode.id == epC1.id {
+            if let focus = clip.focusSentence {
+                XCTAssertLessThanOrEqual(focus.end, 255.0)
+            }
+        }
+
+        // Per-episode cap <= 5 and per-pool cap <= 11
+        let epCounts = Dictionary(grouping: feed, by: { $0.episode.id }).mapValues(\.count)
+        let poolCounts = Dictionary(grouping: feed, by: { $0.poolId }).mapValues(\.count)
+        XCTAssertLessThanOrEqual(epCounts.values.max() ?? 0, 5)
+        XCTAssertLessThanOrEqual(poolCounts.values.max() ?? 0, 11)
+
+        // True "换一批": excluding batch 1 must return genuinely new clips (0 overlap here!)
+        let batch2 = RecommenderEngine.buildGlobalDailyFeed(
+            pools: pools,
+            state: state,
+            maxClips: 24,
+            now: now,
+            excludeClipIds: Set(feed.map(\.id)),
+            excludeSentenceKeys: Set(feed.map { "\($0.episode.id)#\($0.focusSentenceIdx)" }),
+            shuffleJitter: 0.35
+        )
+        XCTAssertEqual(batch2.count, 24)
+        let overlap = Set(feed.map(\.id)).intersection(Set(batch2.map(\.id)))
+        XCTAssertTrue(overlap.isEmpty, "Shuffle batch should pick fresh clips instead of recycling batch 1")
+    }
+
+    func testFeedCooldownDemotesRecentlyShownSentence() {
+        let now = Date()
+        let freshRec = SentenceMemoryRecord(
+            poolId: "demo", episodeId: "demo-e01", episodeNum: 1, episodeTitle: "Ep1",
+            sentenceIdx: 1, startSec: 10, endSec: 12, textEn: "Hello there friend.", textZh: "你好",
+            replayCount: 2, isMarked: true, lastReviewedAt: now.addingTimeInterval(-86400 * 2),
+            stabilityDays: 1.0, trainingAttempts: 0, trainingCorrect: 0,
+            feedShownCount: nil, lastFeedShownAt: nil, feedCleanPasses: nil
+        )
+        var cooledRec = freshRec
+        cooledRec.lastFeedShownAt = now.addingTimeInterval(-1800) // shown 30 min ago
+        cooledRec.feedShownCount = 1
+        cooledRec.feedCleanPasses = 1
+
+        let freshScore = RecommenderEngine.urgencyScore(for: freshRec, now: now)
+        let cooledScore = RecommenderEngine.urgencyScore(for: cooledRec, now: now)
+        XCTAssertLessThan(cooledScore, freshScore * 0.2, "Recently shown clean-pass clip must cool down sharply")
+    }
+
+    func testStateSyncMergerPreservesFeedCooldownFields() {
+        let now = Date()
+        let older = now.addingTimeInterval(-7200)
+        var local = AppLearningState()
+        local.feedDayKeyByPool = ["__global__": "2026-12-27"]
+        local.feedUpdatedAt = older
+        local.recentFeedClipShownAt = ["ep1#1": older, "ep1#2": now]
+
+        var remote = AppLearningState()
+        remote.feedDayKeyByPool = ["__global__": "2026-12-28"]
+        remote.feedUpdatedAt = now
+        remote.recentFeedClipShownAt = ["ep1#1": now, "ep1#3": older]
+
+        let merged = StateSyncMerger.merge(local: local, remote: remote, syncTime: now)
+        XCTAssertEqual(merged.feedDayKeyByPool?["__global__"], "2026-12-28")
+        XCTAssertEqual(merged.recentFeedClipShownAt?["ep1#1"], now)
+        XCTAssertEqual(merged.recentFeedClipShownAt?["ep1#2"], now)
+        XCTAssertEqual(merged.recentFeedClipShownAt?["ep1#3"], older)
+    }
 }

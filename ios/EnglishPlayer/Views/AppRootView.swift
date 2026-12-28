@@ -16,15 +16,9 @@ struct AppRootView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            TodayFeedView(
-                isTabActive: selectedTab == .feed,
-                onLaunchFullEpisode: { mode in
-                    boardPlayerLaunch = mode
-                    selectedTab = .board
-                }
-            )
+            DailySpeakingView(isTabActive: selectedTab == .feed)
             .tabItem {
-                Label("今日推荐", systemImage: "sparkles")
+                Label("每日说", systemImage: "mic.fill")
             }
             .tag(RootTab.feed)
 

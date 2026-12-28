@@ -16,18 +16,18 @@ struct EnglishPlayerMacApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {}
             CommandMenu("前往") {
-                Button("今日推荐") {
-                    NotificationCenter.default.post(name: .macSelectTab, object: MacRootTab.feed)
+                Button("今日开口") {
+                    NotificationCenter.default.post(name: .macSelectTab, object: MacRootTab.training)
                 }
                 .keyboardShortcut("1", modifiers: .command)
 
-                Button("播放看板") {
-                    NotificationCenter.default.post(name: .macSelectTab, object: MacRootTab.board)
+                Button("今日精听") {
+                    NotificationCenter.default.post(name: .macSelectTab, object: MacRootTab.feed)
                 }
                 .keyboardShortcut("2", modifiers: .command)
 
-                Button("精听训练") {
-                    NotificationCenter.default.post(name: .macSelectTab, object: MacRootTab.training)
+                Button("播放看板") {
+                    NotificationCenter.default.post(name: .macSelectTab, object: MacRootTab.board)
                 }
                 .keyboardShortcut("3", modifiers: .command)
 

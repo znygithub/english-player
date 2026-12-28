@@ -13,6 +13,7 @@ final class LibraryStore: ObservableObject {
     @Published private(set) var pools: [PoolManifest] = []
     @Published var state: AppLearningState = AppLearningState()
     @Published private(set) var thumbnails: [String: UIImage] = [:]
+    @Published private(set) var speakingNotes: [String: SpeakingCardNote] = [:]
     @Published var syncStatusMessage: String = ""
     @Published var isSyncing: Bool = false
     @Published var downloadProgress: Double = 0
@@ -36,6 +37,7 @@ final class LibraryStore: ObservableObject {
         try? fm.createDirectory(at: thumbCacheURL, withIntermediateDirectories: true)
 
         loadState()
+        loadSpeakingNotes()
         scanLocalLibrary()
     }
 
@@ -78,6 +80,7 @@ final class LibraryStore: ObservableObject {
 
         loaded.sort { $0.id < $1.id }
         self.pools = loaded
+        loadSpeakingNotes()
 
         if !loaded.isEmpty && !loaded.contains(where: { $0.id == state.selectedPoolId }) {
             state.selectedPoolId = loaded.first!.id
@@ -285,8 +288,15 @@ final class LibraryStore: ObservableObject {
         return nil
     }
 
+    func isGlobalFeedFreshForToday() -> Bool {
+        state.feedDayKeyByPool?[Self.globalFeedKey] == Self.dayKey()
+    }
+
     func savedGlobalFeedClips() -> [FeedClip]? {
-        guard let specs = state.savedFeedClipsByPool?[Self.globalFeedKey], !specs.isEmpty else { return nil }
+        guard isGlobalFeedFreshForToday(),
+              let specs = state.savedFeedClipsByPool?[Self.globalFeedKey],
+              !specs.isEmpty
+        else { return nil }
         var epLookup: [String: (String, EpisodeManifest)] = [:]
         for p in pools {
             for ep in p.episodes { epLookup[ep.id] = (p.id, ep) }
@@ -353,7 +363,42 @@ final class LibraryStore: ObservableObject {
         var map = state.savedFeedClipsByPool ?? [:]
         map[poolId] = specs
         state.savedFeedClipsByPool = map
+        var dayMap = state.feedDayKeyByPool ?? [:]
+        dayMap[poolId] = Self.dayKey()
+        state.feedDayKeyByPool = dayMap
         state.feedUpdatedAt = Date()
+        saveState()
+    }
+
+    /// Record Today Feed exposure (and optional clean pass) so watched clips cool down and rotate naturally.
+    func recordFeedClipExposure(clip: FeedClip, completedCleanly: Bool, now: Date = Date()) {
+        let key = "\(clip.episode.id)#\(clip.focusSentenceIdx)"
+        var shownMap = state.recentFeedClipShownAt ?? [:]
+        shownMap[key] = now
+        let cutoff = now.addingTimeInterval(-86400 * 30)
+        if shownMap.count > 420 {
+            let pruned = shownMap
+                .filter { $0.value >= cutoff }
+                .sorted { $0.value > $1.value }
+                .prefix(400)
+            shownMap = Dictionary(uniqueKeysWithValues: pruned.map { ($0.key, $0.value) })
+        }
+        state.recentFeedClipShownAt = shownMap
+
+        if var rec = state.sentenceMemory[key] {
+            rec.lastFeedShownAt = now
+            rec.feedShownCount = (rec.feedShownCount ?? 0) + 1
+            if completedCleanly {
+                let passes = (rec.feedCleanPasses ?? 0) + 1
+                rec.feedCleanPasses = passes
+                var nextStability = min(30.0, max(rec.stabilityDays, 0.7) * 1.65)
+                if passes >= 2 {
+                    nextStability = max(nextStability, 7.0)
+                }
+                rec.stabilityDays = nextStability
+            }
+            state.sentenceMemory[key] = rec
+        }
         saveState()
     }
 
@@ -402,7 +447,8 @@ final class LibraryStore: ObservableObject {
         )
         rec.replayCount += 1
         rec.lastReviewedAt = Date()
-        rec.stabilityDays = min(14.0, rec.stabilityDays * 1.15)
+        rec.stabilityDays = max(0.5, rec.stabilityDays * 0.85)
+        rec.feedCleanPasses = 0
         state.sentenceMemory[key] = rec
 
         if !sentence.autoShow {
@@ -543,6 +589,10 @@ final class LibraryStore: ObservableObject {
         )
         rec.isMarked.toggle()
         rec.lastReviewedAt = Date()
+        if rec.isMarked {
+            rec.feedCleanPasses = 0
+            rec.stabilityDays = min(rec.stabilityDays, 1.0)
+        }
         state.sentenceMemory[key] = rec
 
         var prog = progress(for: episode, poolId: poolId)
@@ -610,6 +660,78 @@ final class LibraryStore: ObservableObject {
             state.trainingStats.lastDayKey = today
         }
         state.trainingStats.totalSessions += 1
+        saveState()
+    }
+
+    func loadSpeakingNotes() {
+        let notesURL = documentsURL.appendingPathComponent("speaking-notes.json")
+        guard let data = try? Data(contentsOf: notesURL),
+              let decoded = try? JSONDecoder().decode([String: SpeakingCardNote].self, from: data)
+        else { return }
+        speakingNotes = decoded
+    }
+
+    func todaySpeakingCount() -> Int {
+        state.dailyActivity[Self.dayKey()]?.trainingCompleted ?? 0
+    }
+
+    /// Record completion of a Daily Speaking card (每日说) and advance its forgetting-curve stability.
+    func recordSpeakingComplete(
+        poolId: String,
+        episode: EpisodeManifest,
+        sentence: SentenceSegment,
+        usedSlow: Bool,
+        replayCount: Int
+    ) {
+        let now = Date()
+        let today = Self.dayKey(for: now)
+        let key = "\(episode.id)#\(sentence.idx)"
+        var rec = state.sentenceMemory[key] ?? SentenceMemoryRecord(
+            poolId: poolId,
+            episodeId: episode.id,
+            episodeNum: episode.num,
+            episodeTitle: episode.title,
+            sentenceIdx: sentence.idx,
+            startSec: sentence.start,
+            endSec: sentence.end,
+            textEn: sentence.textEn,
+            textZh: sentence.textZh,
+            replayCount: 0,
+            isMarked: false,
+            lastReviewedAt: now,
+            stabilityDays: 1.0,
+            trainingAttempts: 0,
+            trainingCorrect: 0
+        )
+
+        let prevCount = rec.speakingCount ?? 0
+        let prevStability = max(0.8, rec.speakingStabilityDays ?? 1.0)
+        let struggled = usedSlow || replayCount >= 3
+        let nextStability: Double
+        if prevCount == 0 {
+            nextStability = struggled ? 1.2 : 2.0
+        } else {
+            nextStability = min(45.0, prevStability * (struggled ? 1.4 : 2.4))
+        }
+
+        rec.speakingCount = prevCount + 1
+        rec.lastSpokenAt = now
+        rec.speakingStabilityDays = nextStability
+        rec.trainingAttempts += 1
+        rec.trainingCorrect += 1
+        rec.stabilityDays = min(60.0, max(rec.stabilityDays, nextStability))
+        rec.lastReviewedAt = now
+        state.sentenceMemory[key] = rec
+
+        state.trainingStats.xp += 15
+        if state.trainingStats.lastDayKey != today {
+            let yesterday = Self.dayKey(for: Calendar.current.date(byAdding: .day, value: -1, to: now) ?? now)
+            state.trainingStats.streak = (state.trainingStats.lastDayKey == yesterday) ? (state.trainingStats.streak + 1) : 1
+            state.trainingStats.lastDayKey = today
+        }
+        var act = state.dailyActivity[today] ?? DailyActivity(dayKey: today, sentencesTouched: 0, replays: 0, marks: 0, trainingCompleted: 0)
+        act.trainingCompleted += 1
+        state.dailyActivity[today] = act
         saveState()
     }
 
