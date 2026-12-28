@@ -240,6 +240,10 @@ def rewrite_ass(ass_path: Path, sentences: list[dict]) -> None:
 
 
 def transcribe_video(video_path: Path, model_repo: str) -> list[dict]:
+    import sys
+    # Avoid local tools/coverage.py shadowing third-party `coverage` imported by numba
+    script_dir = str(Path(__file__).resolve().parent)
+    sys.path = [p for p in sys.path if Path(p).resolve() != Path(script_dir)]
     import mlx_whisper
 
     with tempfile.TemporaryDirectory() as td:
