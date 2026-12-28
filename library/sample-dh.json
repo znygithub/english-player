@@ -1,0 +1,15 @@
+{
+  "id": "sample-dh",
+  "title": "Desperate Housewives S01E01 (Sample)",
+  "title_zh": "绝望主妇 样例片段（约 1 分钟）",
+  "video_dir": "video/sample",
+  "ass_dir": "video/sample",
+  "episodes": [
+    {
+      "num": 1,
+      "title": "S01E01 · Bree's Muffin Baskets (Sample)",
+      "video": "desperate-housewives-s01e01-sample.mp4",
+      "ass": "desperate-housewives-s01e01-sample.ass"
+    }
+  ]
+}

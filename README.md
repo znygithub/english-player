@@ -30,6 +30,15 @@
 
 ### 1. 准备视频库
 
+仓库已内置一段约 1 分钟的《绝望主妇》样例（`video/sample/` + `library/sample-dh.json`），可直接用来快速体验：
+
+```bash
+python3 tools/library.py index --pool sample-dh
+python3 tools/play.py --pool sample-dh --episode 1
+```
+
+添加你自己的剧集时：
+
 1. 把视频和 ASS 字幕放到 `video/` 下（见 `video/README.md`）。
 2. 在 `library/` 新建 manifest，例如 `library/my-show.json`（结构参考 `library/bcs-s04.json`）。
 3. 索引剧集到本地数据库：
@@ -156,6 +165,11 @@ python3 tools/rolling_feed.py regenerate --pool my-show
 # 测试通知
 python3 tools/notify_feed.py --slot noon
 ```
+
+## 开发与 Git 同步
+
+- 开发或调整文档时，记得按功能/阶段节点及时 `git commit`，避免改动堆积。
+- 当天如有改动，晚上统一将本地提交同步到远端 Git 仓库（`git push`）。
 
 ## 许可
 

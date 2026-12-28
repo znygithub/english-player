@@ -1,0 +1,43 @@
+[Script Info]
+Title: Desperate Housewives S01E01 Sample
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Helvetica Neue,44,&H00F2F5F7,&H000000FF,&H00121212,&H64000000,0,0,0,0,100,100,0,0,1,1.8,1.0,2,60,60,34,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.34,0:00:02.42,Default,,0,0,0,,Bree Van De Kamp, who lives next door,\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}住在隔壁的布里·范德坎普
+Dialogue: 0,0:00:02.42,0:00:05.75,Default,,0,0,0,,brought baskets of muffins she baked from scratch.\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}带了两篮她亲手烤制的松饼
+Dialogue: 0,0:00:05.75,0:00:07.79,Default,,0,0,0,,Bree was known for her cooking,\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}布里擅长烹饪
+Dialogue: 0,0:00:07.79,0:00:10.69,Default,,0,0,0,,and for making her own clothes,\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}自己缝纫做衣
+Dialogue: 0,0:00:10.69,0:00:13.63,Default,,0,0,0,,and for doing her own gardening,\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}亲手打理花园
+Dialogue: 0,0:00:13.63,0:00:17.66,Default,,0,0,0,,And for reupholstering her own furniture.\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}甚至自己翻新家具
+Dialogue: 0,0:00:17.66,0:00:19.53,Default,,0,0,0,,Yes, Bree's many talents\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}是的 布里非常能干
+Dialogue: 0,0:00:19.53,0:00:21.50,Default,,0,0,0,,Were known throughout the neighborhood,\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}远近皆知
+Dialogue: 0,0:00:21.50,0:00:23.44,Default,,0,0,0,,Everyone on Wisteria Lane thought of\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}紫藤郡的每个人都觉得
+Dialogue: 0,0:00:23.44,0:00:25.94,Default,,0,0,0,,Bree as the perfect wife and mother.\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}布里是个完美的妻子
+Dialogue: 0,0:00:25.94,0:00:30.11,Default,,0,0,0,,Everyone, that is, except her own family.\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}每个人 不包括她的家人
+Dialogue: 0,0:00:31.51,0:00:33.95,Default,,0,0,0,,Paul.\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}保罗 扎克
+Dialogue: 0,0:00:33.95,0:00:35.48,Default,,0,0,0,,Zachary.\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}保罗 扎克
+Dialogue: 0,0:00:35.48,0:00:36.85,Default,,0,0,0,,Hello, Mrs. Van De Kamp.\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}你好 范德坎普太太
+Dialogue: 0,0:00:36.85,0:00:38.48,Default,,0,0,0,,Bree, you shouldn't have gone to all this trouble.\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}布里 不必这么麻烦的
+Dialogue: 0,0:00:38.48,0:00:39.85,Default,,0,0,0,,It was no trouble at all.\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}一点都不麻烦
+Dialogue: 0,0:00:39.85,0:00:41.12,Default,,0,0,0,,Now, the basket with the red ribbon\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}扎红丝的这篮
+Dialogue: 0,0:00:41.12,0:00:42.78,Default,,0,0,0,,is filled with desserts for your guests,\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}是为客人们准备的
+Dialogue: 0,0:00:42.78,0:00:44.53,Default,,0,0,0,,but the one with the blue ribbon\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}蓝丝带的这篮
+Dialogue: 0,0:00:44.53,0:00:45.86,Default,,0,0,0,,is just for you and Zachary.\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}是特地为你和扎克准备的
+Dialogue: 0,0:00:45.86,0:00:48.93,Default,,0,0,0,,It's got rolls, muffins, breakfast type things.\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}里面有面包圈 松饼 和一些早餐食物
+Dialogue: 0,0:00:48.93,0:00:50.43,Default,,0,0,0,,Thank you.\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}谢谢
+Dialogue: 0,0:00:50.43,0:00:52.13,Default,,0,0,0,,Well, the least I could do is make sure you boys had\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}我能帮的就这些了
+Dialogue: 0,0:00:52.13,0:00:54.64,Default,,0,0,0,,you boys had a decent meal to look forward to in the morning.\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}至少明天早上 你们还能吃上顿像样的早餐
+Dialogue: 0,0:00:54.64,0:00:57.87,Default,,0,0,0,,I know you're out of your minds with grief.\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}我知道你们悲痛万分
+Dialogue: 0,0:00:57.87,0:01:00.14,Default,,0,0,0,,Yes, we are.\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}是的
+Dialogue: 0,0:01:00.14,0:01:01.50,Default,,0,0,0,,Of course.\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}当然
+Dialogue: 0,0:01:01.50,0:01:04.15,Default,,0,0,0,,Of course, I will need the baskets back once you're done.\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}对了 吃完后请把篮子还给我
+Dialogue: 0,0:01:04.15,0:01:06.85,Default,,0,0,0,,Of course.\N{\fnHiragino Sans GB\fs34\c&H009CE4FF&}当然

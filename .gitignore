@@ -8,6 +8,7 @@
 # 用户媒体与学习数据
 video/*
 !video/README.md
+!video/sample/
 exports/
 *.jpg
 tmp/
