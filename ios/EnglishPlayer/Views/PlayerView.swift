@@ -67,6 +67,7 @@ struct AVPlayerSurfaceView: UIViewRepresentable {
 struct PlayerView: View {
     let launchMode: PlayerLaunchMode
     var isTabActive: Bool = true
+    var onClose: (() -> Void)? = nil
 
     @EnvironmentObject var store: LibraryStore
     @Environment(\.dismiss) private var dismiss
@@ -86,9 +87,10 @@ struct PlayerView: View {
     @State private var scrollTargetToRestore: String?
     @State private var isLandscapeMode: Bool = false
 
-    init(launchMode: PlayerLaunchMode, isTabActive: Bool = true) {
+    init(launchMode: PlayerLaunchMode, isTabActive: Bool = true, onClose: (() -> Void)? = nil) {
         self.launchMode = launchMode
         self.isTabActive = isTabActive
+        self.onClose = onClose
         if case .episode(_, let ep, _) = launchMode {
             _scrolledEpisodeId = State(initialValue: ep.id)
             _isRestoringScroll = State(initialValue: true)
@@ -239,8 +241,19 @@ struct PlayerView: View {
     }
 
     private func requestOrientation(_ mask: UIInterfaceOrientationMask) {
-        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return }
-        scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { _ in }
+        if mask == .landscapeRight || mask == .landscapeLeft || mask == .landscape {
+            AppDelegate.setOrientation(.landscape, preferred: mask)
+        } else {
+            AppDelegate.setOrientation(.portrait, preferred: .portrait)
+        }
+    }
+
+    private func closePlayer() {
+        controller.pause()
+        controller.savePositionNow()
+        requestOrientation(.portrait)
+        onClose?()
+        dismiss()
     }
 
     private func triggerReplayWithPulse() {
@@ -336,8 +349,10 @@ struct PlayerView: View {
             .clipShape(Rectangle())
 
             // Fixed outer HUD overlays (NEVER scroll or drift with pages!)
-            portraitTopHUD(w: w, h: h)
             portraitFixedOverlays(w: w, h: h)
+        }
+        .overlay(alignment: .top) {
+            portraitTopHUD
         }
     }
 
@@ -349,64 +364,71 @@ struct PlayerView: View {
                 episodeCard(episode: ep, w: w, h: h)
                     .frame(width: w, height: h)
             }
-            portraitTopHUD(w: w, h: h)
             portraitFixedOverlays(w: w, h: h)
+        }
+        .overlay(alignment: .top) {
+            portraitTopHUD
         }
     }
 
-    /// Minimal Top Bar: single-line title + compact right-side prep/landscape icons.
-    private func portraitTopHUD(w: CGFloat, h: CGFloat) -> some View {
+    /// Minimal Top Bar: strictly bounded to top edge via `.overlay(alignment: .top)` with 40pt circular hit targets.
+    private var portraitTopHUD: some View {
         let activeEp = controller.episode
-        return VStack(spacing: 8) {
-            HStack(spacing: 10) {
+        return HStack(spacing: 10) {
+            Button {
+                closePlayer()
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .frame(width: 40, height: 40)
+                    .background(Color.black.opacity(0.32), in: Circle())
+                    .overlay(Circle().stroke(Color.white.opacity(0.14), lineWidth: 0.8))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+
+            if let ep = activeEp {
+                Text("\(ep.code) · \(ep.title)")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.88))
+                    .lineLimit(1)
+                    .allowsHitTesting(false)
+            }
+
+            Spacer(minLength: 8)
+
+            if let ep = activeEp, let prepURL = store.prepGuideURL(for: ep, in: activePoolId) {
                 Button {
-                    dismiss()
+                    controller.pause()
+                    activePrep = PrepGuideRequest(poolId: activePoolId, episode: ep, fileURL: prepURL)
                 } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 15, weight: .semibold))
-                        .frame(width: 30, height: 30)
-                        .foregroundStyle(.white.opacity(0.78))
-                }
-                .buttonStyle(.plain)
-
-                if let ep = activeEp {
-                    Text("\(ep.code) · \(ep.title)")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.86))
-                        .lineLimit(1)
-                }
-
-                Spacer(minLength: 8)
-
-                if let ep = activeEp, let prepURL = store.prepGuideURL(for: ep, in: activePoolId) {
-                    Button {
-                        controller.pause()
-                        activePrep = PrepGuideRequest(poolId: activePoolId, episode: ep, fileURL: prepURL)
-                    } label: {
-                        Image(systemName: "book.pages")
-                            .font(.system(size: 14, weight: .medium))
-                            .frame(width: 30, height: 30)
-                            .foregroundStyle(.white.opacity(0.76))
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                Button {
-                    requestOrientation(.landscapeRight)
-                } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 13.5, weight: .semibold))
-                        .frame(width: 30, height: 30)
-                        .foregroundStyle(.white.opacity(0.76))
+                    Image(systemName: "book.pages")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.90))
+                        .frame(width: 40, height: 40)
+                        .background(Color.black.opacity(0.32), in: Circle())
+                        .overlay(Circle().stroke(Color.white.opacity(0.14), lineWidth: 0.8))
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 6)
 
-            Spacer()
+            Button {
+                requestOrientation(.landscapeRight)
+            } label: {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.system(size: 14.5, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .frame(width: 40, height: 40)
+                    .background(Color.black.opacity(0.32), in: Circle())
+                    .overlay(Circle().stroke(Color.white.opacity(0.14), lineWidth: 0.8))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
         }
-        .frame(width: w, height: h)
+        .padding(.horizontal, 14)
+        .padding(.top, 10)
     }
 
     private func episodeCard(episode ep: EpisodeManifest, w: CGFloat, h: CGFloat) -> some View {
@@ -807,34 +829,40 @@ struct PlayerView: View {
                 VStack {
                     HStack {
                         Button {
-                            dismiss()
+                            closePlayer()
                         } label: {
                             Image(systemName: "xmark")
                                 .font(.subheadline.bold())
-                                .frame(width: 32, height: 32)
+                                .frame(width: 40, height: 40)
                                 .background(.black.opacity(0.5), in: Circle())
                                 .foregroundStyle(.white)
+                                .contentShape(Circle())
                         }
+                        .buttonStyle(.plain)
                         Text("\(controller.episode?.code ?? "") · \(controller.episode?.title ?? "")")
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(.white.opacity(0.9))
                             .shadow(radius: 4)
+                            .allowsHitTesting(false)
                         Spacer()
                         Button {
                             requestOrientation(.portrait)
                         } label: {
                             Image(systemName: "arrow.down.right.and.arrow.up.left")
                                 .font(.caption.bold())
-                                .frame(width: 32, height: 32)
+                                .frame(width: 40, height: 40)
                                 .background(.black.opacity(0.5), in: Circle())
                                 .foregroundStyle(.white)
+                                .contentShape(Circle())
                         }
+                        .buttonStyle(.plain)
                     }
                     .padding(.horizontal, 24)
                     .padding(.top, 16)
 
                     Spacer()
                 }
+                .zIndex(50)
                 .transition(.opacity)
             }
         }

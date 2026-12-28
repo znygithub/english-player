@@ -48,8 +48,12 @@ struct VaultStatsView: View {
             .navigationTitle("标记与数据")
             .navigationBarTitleDisplayMode(.large)
             .navigationDestination(item: $activeLaunch) { mode in
-                PlayerView(launchMode: mode, isTabActive: isTabActive)
-                    .environmentObject(store)
+                PlayerView(
+                    launchMode: mode,
+                    isTabActive: isTabActive,
+                    onClose: { activeLaunch = nil }
+                )
+                .environmentObject(store)
             }
         }
     }

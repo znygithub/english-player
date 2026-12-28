@@ -82,8 +82,12 @@ struct BoardView: View {
                 }
             }
             .navigationDestination(item: $activeLaunch) { mode in
-                PlayerView(launchMode: mode, isTabActive: isTabActive)
-                    .environmentObject(store)
+                PlayerView(
+                    launchMode: mode,
+                    isTabActive: isTabActive,
+                    onClose: { activeLaunch = nil }
+                )
+                .environmentObject(store)
             }
             .onAppear {
                 let args = ProcessInfo.processInfo.arguments
