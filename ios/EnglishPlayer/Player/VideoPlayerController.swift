@@ -84,7 +84,7 @@ final class VideoPlayerController: ObservableObject {
             let session = AVAudioSession.sharedInstance()
             // Note: .playback natively supports background audio, Bluetooth A2DP, AirPods, and AirPlay.
             // Passing .allowBluetoothA2DP with .playback throws OSStatus -50 on iOS!
-            try session.setCategory(.playback, mode: .moviePlayback)
+            try session.setCategory(.playback, mode: .default)
             try session.setActive(true)
         } catch {
             // Non-fatal in simulator
@@ -219,6 +219,7 @@ final class VideoPlayerController: ObservableObject {
         }
 
         let item = AVPlayerItem(url: url)
+        DialogueAudioBooster.apply(to: item, gain: 2.8)
         player.replaceCurrentItem(with: item)
         installTimeObserver()
         installEndObserver(for: item)

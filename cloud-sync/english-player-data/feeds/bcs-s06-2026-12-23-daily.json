@@ -1,0 +1,326 @@
+{
+  "feed_id": "bcs-s06-2026-12-23-daily",
+  "feed_date": "2026-12-23",
+  "daily_goal": 30,
+  "generated_at": "2026-12-22T16:56:48.361981+00:00",
+  "clips": [
+    {
+      "episode_id": "bcs-s06-e01",
+      "episode_num": 1,
+      "episode_title": "Wine and Roses",
+      "video_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S06E01.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S06E01.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.ass",
+      "start_sec": 793.82,
+      "end_sec": 876.78,
+      "duration_sec": 82.95999999999992,
+      "preview_text": "0000,0000,0000,,你有舅舅或者... Do you have any uncles or... / 0000,0000,0000,,好 那就太好了 Oh, yeah. That would be great. / 0000,0000,0000,,你有像样的衣服吗 Do you have anything nice to wear...?",
+      "review_indices": [
+        81,
+        82,
+        99,
+        100
+      ],
+      "score": 8.759999999947553,
+      "is_extra": 0,
+      "anchor_sentence_idx": 82
+    },
+    {
+      "episode_id": "bcs-s06-e01",
+      "episode_num": 1,
+      "episode_title": "Wine and Roses",
+      "video_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S06E01.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S06E01.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.ass",
+      "start_sec": 1562.27,
+      "end_sec": 1643.86,
+      "duration_sec": 81.58999999999992,
+      "preview_text": "0000,0000,0000,,\"你想开我的车吗\" \"Hey, you wanna drive my car?\" / 0000,0000,0000,,我的委托人怎能拒绝 How can my guy resist? / 0000,0000,0000,,这个\"朋友\"让他停在酒水商店门口 The \"friend\" tells him to pull over at a liquor store.",
+      "review_indices": [
+        223,
+        232,
+        239,
+        250,
+        258
+      ],
+      "score": 7.199999999917201,
+      "is_extra": 0,
+      "anchor_sentence_idx": 258
+    },
+    {
+      "episode_id": "bcs-s06-e01",
+      "episode_num": 1,
+      "episode_title": "Wine and Roses",
+      "video_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S06E01.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S06E01.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.ass",
+      "start_sec": 1804.25,
+      "end_sec": 1825.63,
+      "duration_sec": 21.38000000000011,
+      "preview_text": "0000,0000,0000,,嗯 Yeah. / 0000,0000,0000,,听听有何妨 What's the harm in listening? / 0000,0000,0000,,好吧 Well...",
+      "review_indices": [
+        305,
+        310
+      ],
+      "score": 4.439999999948565,
+      "is_extra": 0,
+      "anchor_sentence_idx": 310
+    },
+    {
+      "episode_id": "bcs-s06-e01",
+      "episode_num": 1,
+      "episode_title": "Wine and Roses",
+      "video_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S06E01.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S06E01.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.ass",
+      "start_sec": 2273.65,
+      "end_sec": 2276.28,
+      "duration_sec": 2.630000000000109,
+      "preview_text": "0000,0000,0000,,嗯 Yep. / 0000,0000,0000,,小菜一碟 Piece of cake.",
+      "review_indices": [
+        356
+      ],
+      "score": 4.2,
+      "is_extra": 0,
+      "anchor_sentence_idx": 356
+    },
+    {
+      "episode_id": "bcs-s06-e05",
+      "episode_num": 5,
+      "episode_title": "Black and Blue",
+      "video_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S06E05.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S06E05.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.ass",
+      "start_sec": 323.67,
+      "end_sec": 364.74,
+      "duration_sec": 41.06999999999999,
+      "preview_text": "0000,0000,0000,,他当时肯定就不会来这儿了 如果我... He never would've been here if I had... / 0000,0000,0000,,如果我当时... If I had just... / 0000,0000,0000,,吉米 Jimmy.",
+      "review_indices": [
+        7
+      ],
+      "score": 4.2,
+      "is_extra": 0,
+      "anchor_sentence_idx": 7
+    },
+    {
+      "episode_id": "bcs-s06-e01",
+      "episode_num": 1,
+      "episode_title": "Wine and Roses",
+      "video_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S06E01.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S06E01.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.ass",
+      "start_sec": 2061.86,
+      "end_sec": 2093.21,
+      "duration_sec": 31.34999999999991,
+      "preview_text": "0000,0000,0000,,好 我们会想办法来接你走 Alright. We're working on getting you out. / 0000,0000,0000,,可能要几天 It's gonna take a couple of days. / 0000,0000,0000,,我安排好人后给你打电话 I'll call you when our guys are set up.",
+      "review_indices": [
+        316,
+        319,
+        321
+      ],
+      "score": 4.199999999951354,
+      "is_extra": 0,
+      "anchor_sentence_idx": 321
+    },
+    {
+      "episode_id": "bcs-s06-e01",
+      "episode_num": 1,
+      "episode_title": "Wine and Roses",
+      "video_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S06E01.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S06E01.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.ass",
+      "start_sec": 1124.36,
+      "end_sec": 1169.74,
+      "duration_sec": 45.38000000000011,
+      "preview_text": "0000,0000,0000,,对 那正是萨拉曼加的行事之道 Yes. That is the Salamanca way. / 0000,0000,0000,,混乱就要开始了 We are on the verge of chaos. / 0000,0000,0000,,可到底是谁干的呢 But who did this?",
+      "review_indices": [
+        111,
+        127,
+        129
+      ],
+      "score": 4.079999999953069,
+      "is_extra": 0,
+      "anchor_sentence_idx": 111
+    },
+    {
+      "episode_id": "bcs-s06-e06",
+      "episode_num": 6,
+      "episode_title": "Axe and Grind",
+      "video_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S06E06.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S06E06.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.ass",
+      "start_sec": 101.05,
+      "end_sec": 143.05,
+      "duration_sec": 42.000000000000014,
+      "preview_text": "0000,0000,0000,,我很想相信你 I'd like to believe that. / 0000,0000,0000,,什么东西美到你都要伸出脏手了 And what was so wonderful that you just had to steal it? / 0000,0000,0000,,耳环 Earrings.",
+      "review_indices": [
+        26
+      ],
+      "score": 3.5999999999999996,
+      "is_extra": 0,
+      "anchor_sentence_idx": 26
+    },
+    {
+      "episode_id": "bcs-s06-e05",
+      "episode_num": 5,
+      "episode_title": "Black and Blue",
+      "video_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S06E05.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S06E05.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.ass",
+      "start_sec": 1024.35,
+      "end_sec": 1065.76,
+      "duration_sec": 41.41000000000008,
+      "preview_text": "0000,0000,0000,,拜托了 你... Please. You... / 0000,0000,0000,,你只是走投无路 想随便找个人 You're just desperate and need a warm body. / 0000,0000,0000,,祝你好运 Good luck.",
+      "review_indices": [
+        163
+      ],
+      "score": 1.7999999999767107,
+      "is_extra": 0,
+      "anchor_sentence_idx": 163
+    },
+    {
+      "episode_id": "bcs-s06-e02",
+      "episode_num": 2,
+      "episode_title": "Carrot and Stick",
+      "video_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S06E02.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S06E02.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.ass",
+      "start_sec": 767.16,
+      "end_sec": 809.7,
+      "duration_sec": 42.54000000000008,
+      "preview_text": "0000,0000,0000,,好了 Alrighty. / 0000,0000,0000,,246.73美元到手 That's $246.73 for you! / 0000,0000,0000,,但还差签几个字 But first, we need a few little signatures...",
+      "review_indices": [
+        149
+      ],
+      "score": 1.679999999980545,
+      "is_extra": 0,
+      "anchor_sentence_idx": 149
+    },
+    {
+      "episode_id": "bcs-s06-e01",
+      "episode_num": 1,
+      "episode_title": "Wine and Roses",
+      "video_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S06E01.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S06E01.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.ass",
+      "start_sec": 1703.58,
+      "end_sec": 1744.59,
+      "duration_sec": 41.00999999999999,
+      "preview_text": "0000,0000,0000,,周六不错 Saturday's good. / 0000,0000,0000,,那就周六了 Saturday it is. / 0000,0000,0000,,我在想我们的第一步 I was thinking about our first move.",
+      "review_indices": [
+        281
+      ],
+      "score": 1.439999999983328,
+      "is_extra": 0,
+      "anchor_sentence_idx": 281
+    },
+    {
+      "episode_id": "bcs-s06-e01",
+      "episode_num": 1,
+      "episode_title": "Wine and Roses",
+      "video_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S06E01.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S06E01.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.ass",
+      "start_sec": 2847.39,
+      "end_sec": 2861.13,
+      "duration_sec": 13.740000000000236,
+      "preview_text": "0000,0000,0000,,我们可能反被聪明误了 I think maybe we outsmarted ourselves. / 0000,0000,0000,,这个做法可能…太微妙了 Maybe this was all... too subtle. / 0000,0000,0000,,不 不微妙 Nope. Not too subtle.",
+      "review_indices": [
+        509
+      ],
+      "score": 1.4399999999833277,
+      "is_extra": 0,
+      "anchor_sentence_idx": 509
+    },
+    {
+      "episode_id": "bcs-s06-e02",
+      "episode_num": 2,
+      "episode_title": "Carrot and Stick",
+      "video_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S06E02.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S06E02.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.ass",
+      "start_sec": 1815.96,
+      "end_sec": 1822.22,
+      "duration_sec": 6.259999999999991,
+      "preview_text": "0000,0000,0000,,你有什么发现 What did you learn? / 0000,0000,0000,,拉罗·塞拉曼加还活着 Lalo Salamanca lives.",
+      "review_indices": [
+        407
+      ],
+      "score": 1.439999999983307,
+      "is_extra": 0,
+      "anchor_sentence_idx": 407
+    },
+    {
+      "episode_id": "bcs-s06-e02",
+      "episode_num": 2,
+      "episode_title": "Carrot and Stick",
+      "video_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S06E02.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S06E02.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.ass",
+      "start_sec": 687.78,
+      "end_sec": 704.78,
+      "duration_sec": 17.0,
+      "preview_text": "0000,0000,0000,,可以让我们保持和平 about how we might keep the peace... / 0000,0000,0000,,立刻拿钱",
+      "review_indices": [
+        143
+      ],
+      "score": 1.1999999999865698,
+      "is_extra": 0,
+      "anchor_sentence_idx": 143
+    },
+    {
+      "episode_id": "bcs-s06-e02",
+      "episode_num": 2,
+      "episode_title": "Carrot and Stick",
+      "video_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S06E02.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S06E02.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.ass",
+      "start_sec": 1443.62,
+      "end_sec": 1483.74,
+      "duration_sec": 40.12000000000012,
+      "preview_text": "0000,0000,0000,,好像是两百万 I think it was something like two million dollars? / 0000,0000,0000,,-凯特贝尔 -凯特尔曼 - Kettlebell? - Kettleman. / 0000,0000,0000,,-克雷格·凯特尔曼 -记得 - Craig Kettleman. - Yes.",
+      "review_indices": [
+        317
+      ],
+      "score": 1.1999999999865698,
+      "is_extra": 0,
+      "anchor_sentence_idx": 317
+    },
+    {
+      "episode_id": "bcs-s06-e02",
+      "episode_num": 2,
+      "episode_title": "Carrot and Stick",
+      "video_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S06E02.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S06E02.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.ass",
+      "start_sec": 2087.38,
+      "end_sec": 2097.25,
+      "duration_sec": 9.86999999999989,
+      "preview_text": "0000,0000,0000,,汽车旅馆",
+      "review_indices": [
+        418
+      ],
+      "score": 1.1999999999865698,
+      "is_extra": 0,
+      "anchor_sentence_idx": 418
+    },
+    {
+      "episode_id": "bcs-s06-e01",
+      "episode_num": 1,
+      "episode_title": "Wine and Roses",
+      "video_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S06E01.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S06E01.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.ass",
+      "start_sec": 2348.25,
+      "end_sec": 2391.51,
+      "duration_sec": 43.26000000000022,
+      "preview_text": "0000,0000,0000,,不用了 Uh, well, I'm fine. / 0000,0000,0000,,我喝了很多了 I'm fully caffeinated. / 0000,0000,0000,,好吧 索尔 我们的脚下是一片神圣的土地 Well, Saul, you and I are standing on hallowed ground.",
+      "review_indices": [
+        371
+      ],
+      "score": 1.199999999986195,
+      "is_extra": 0,
+      "anchor_sentence_idx": 371
+    },
+    {
+      "episode_id": "bcs-s06-e01",
+      "episode_num": 1,
+      "episode_title": "Wine and Roses",
+      "video_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/Better.Call.Saul.S06E01.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.mkv",
+      "ass_path": "/Users/neil/绝命毒师/绝命律师S06.Better.Call.Saul.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS/subs/Better.Call.Saul.S06E01.2022.1080p.Blu-ray.x265.10bit.AC3￡cXcY@FRDS.ass",
+      "start_sec": 1370.4,
+      "end_sec": 1411.19,
+      "duration_sec": 40.789999999999964,
+      "preview_text": "0000,0000,0000,,挺好的 Sounds like a blast. / 0000,0000,0000,,可惜我时间都排满了 Unfortunately, I'm booked solid. / 0000,0000,0000,,我查过你委托人的住处 I checked your client's place of residence.",
+      "review_indices": [
+        166
+      ],
+      "score": 1.1999999999861048,
+      "is_extra": 0,
+      "anchor_sentence_idx": 166
+    }
+  ]
+}

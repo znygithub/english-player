@@ -238,7 +238,8 @@ final class MacSpeakingVoiceMirror: NSObject, ObservableObject, AVAudioPlayerDel
         recorder = nil
         isRecording = false
         if let cid, FileManager.default.fileExists(atPath: url.path) {
-            recordedURLs[cid] = url
+            let normalizedURL = VoiceRecordingNormalizer.normalize(inputURL: url)
+            recordedURLs[cid] = normalizedURL
             triggerCompleted?()
         }
     }
@@ -477,6 +478,10 @@ private struct MacSpeakingEchoCardView: View {
 
     private func loadItem(_ prepared: SpeakingPreparedClip) {
         let item = AVPlayerItem(url: prepared.url)
+        if prepared.startSec > 0.01 {
+            // Native un-transcoded MP4: boost dialogue cleanly to match dynaudnorm MKV clips
+            DialogueAudioBooster.apply(to: item, gain: 2.0)
+        }
         player.replaceCurrentItem(with: item)
         let previewTime = min(prepared.endSec, prepared.startSec + 0.35)
         let seekT = CMTime(seconds: previewTime, preferredTimescale: 600)
@@ -772,12 +777,12 @@ struct MacSpeakingView: View {
                     // Minimal tactile controls
                     HStack(spacing: 7) {
                         Button {
-                            if isMainPlaying { pauseMain() } else { playMainClip(countAsReplay: true) }
+                            playMainClip(countAsReplay: true)
                         } label: {
                             HStack(spacing: 5) {
-                                Image(systemName: isMainPlaying ? "pause.fill" : "play.fill")
-                                    .font(.system(size: 11))
-                                Text(isMainPlaying ? "暂停" : "重播")
+                                Image(systemName: "arrow.counterclockwise")
+                                    .font(.system(size: 11, weight: .medium))
+                                Text("重播")
                                     .font(.system(size: 12.5, weight: .medium))
                             }
                             .foregroundStyle(MacTheme.textPrimary)
@@ -834,12 +839,12 @@ struct MacSpeakingView: View {
 
                         if voiceMirror.hasRecording(for: card.id) {
                             Button {
-                                playComparison(for: card)
+                                playUserVoiceOnly(for: card)
                             } label: {
                                 HStack(spacing: 5) {
-                                    Image(systemName: "speaker.wave.2")
+                                    Image(systemName: voiceMirror.isPlayingUser ? "stop.fill" : "speaker.wave.2")
                                         .font(.system(size: 11.5))
-                                    Text("原片 → 我")
+                                    Text(voiceMirror.isPlayingUser ? "停止播放" : "我的录音")
                                         .font(.system(size: 12.5, weight: .medium))
                                 }
                                 .foregroundStyle(MacTheme.green)
@@ -1233,6 +1238,9 @@ struct MacSpeakingView: View {
             self.mainClip = prepared
             if let prepared {
                 let item = AVPlayerItem(url: prepared.url)
+                if prepared.startSec > 0.01 {
+                    DialogueAudioBooster.apply(to: item, gain: 2.0)
+                }
                 self.mainPlayer.replaceCurrentItem(with: item)
                 let previewTime = autoPlay ? prepared.startSec : min(prepared.endSec, prepared.startSec + 0.35)
                 let seekT = CMTime(seconds: previewTime, preferredTimescale: 600)
@@ -1271,7 +1279,11 @@ struct MacSpeakingView: View {
 
         removeMainObserver()
         if (mainPlayer.currentItem?.asset as? AVURLAsset)?.url != clip.url {
-            mainPlayer.replaceCurrentItem(with: AVPlayerItem(url: clip.url))
+            let item = AVPlayerItem(url: clip.url)
+            if clip.startSec > 0.01 {
+                DialogueAudioBooster.apply(to: item, gain: 2.0)
+            }
+            mainPlayer.replaceCurrentItem(with: item)
         }
         let start = clip.startSec
         let end = clip.endSec
@@ -1328,20 +1340,22 @@ struct MacSpeakingView: View {
         pauseMain()
         activePlayToken = nil
         voiceMirror.toggleRecord(for: card.id) {
-            playComparison(for: card)
+            playUserVoiceOnly(for: card)
         }
     }
 
-    private func playComparison(for card: SpeakingCardItem) {
-        isComparing = true
-        voiceMirror.statusNote = "正在对比：原片原声…"
-        playMainClip(countAsReplay: false) {
-            guard self.isComparing else { return }
-            self.voiceMirror.statusNote = "正在对比：你的录音…"
-            self.voiceMirror.playUserRecording(for: card.id) {
-                self.isComparing = false
-                self.voiceMirror.statusNote = ""
-            }
+    private func playUserVoiceOnly(for card: SpeakingCardItem) {
+        if voiceMirror.isPlayingUser {
+            voiceMirror.stopPlayback()
+            voiceMirror.statusNote = ""
+            return
+        }
+        pauseMain()
+        activePlayToken = nil
+        isComparing = false
+        voiceMirror.statusNote = "正在播放你的录音…"
+        voiceMirror.playUserRecording(for: card.id) {
+            self.voiceMirror.statusNote = ""
         }
     }
 

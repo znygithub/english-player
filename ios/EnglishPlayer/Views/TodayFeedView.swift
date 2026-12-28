@@ -71,7 +71,7 @@ final class FeedClipPlayerController: ObservableObject {
     private func configureAudioSession() {
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .moviePlayback)
+            try session.setCategory(.playback, mode: .default)
             try session.setActive(true)
         } catch {}
     }
@@ -164,6 +164,7 @@ final class FeedClipPlayerController: ObservableObject {
                 timeObserverToken = nil
             }
             let item = AVPlayerItem(url: url)
+            DialogueAudioBooster.apply(to: item, gain: 2.8)
             player.replaceCurrentItem(with: item)
             loadedVideoPath = url.path
             installTimeObserver()

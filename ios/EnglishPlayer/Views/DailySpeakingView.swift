@@ -125,7 +125,8 @@ final class IOSSpeakingVoiceMirror: NSObject, ObservableObject, AVAudioPlayerDel
         isRecording = false
         restorePlaybackSession()
         if let cid, FileManager.default.fileExists(atPath: url.path) {
-            recordedURLs[cid] = url
+            let normalizedURL = VoiceRecordingNormalizer.normalize(inputURL: url)
+            recordedURLs[cid] = normalizedURL
             triggerCompleted?()
         }
     }
@@ -160,7 +161,7 @@ final class IOSSpeakingVoiceMirror: NSObject, ObservableObject, AVAudioPlayerDel
 
     private func restorePlaybackSession() {
         let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .moviePlayback)
+        try? session.setCategory(.playback, mode: .default)
         try? session.setActive(true)
     }
 
@@ -318,7 +319,9 @@ private struct IOSSpeakingEchoCardView: View {
         let url = store.videoURL(for: echo.episode, in: echo.poolId)
         if (player.currentItem?.asset as? AVURLAsset)?.url != url {
             player.automaticallyWaitsToMinimizeStalling = false
-            player.replaceCurrentItem(with: AVPlayerItem(url: url))
+            let item = AVPlayerItem(url: url)
+            DialogueAudioBooster.apply(to: item, gain: 2.8)
+            player.replaceCurrentItem(with: item)
             let previewT = CMTime(seconds: min(endSec, startSec + 0.35), preferredTimescale: 600)
             player.seek(to: previewT, toleranceBefore: .zero, toleranceAfter: .zero)
         }
@@ -488,7 +491,7 @@ struct DailySpeakingView: View {
 
     private func configureAudioSession() {
         let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .moviePlayback)
+        try? session.setCategory(.playback, mode: .default)
         try? session.setActive(true)
     }
 
@@ -635,12 +638,12 @@ struct DailySpeakingView: View {
                     HStack(spacing: 8) {
                         Button {
                             lightHaptic.impactOccurred()
-                            if isMainPlaying { pauseMain() } else { playMainClip(countAsReplay: true) }
+                            playMainClip(countAsReplay: true)
                         } label: {
                             HStack(spacing: 5) {
-                                Image(systemName: isMainPlaying ? "pause.fill" : "play.fill")
-                                    .font(.system(size: 11.5))
-                                Text(isMainPlaying ? "暂停" : "重播")
+                                Image(systemName: "arrow.counterclockwise")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                Text("重播")
                                     .font(.system(size: 13, weight: .medium))
                             }
                             .foregroundStyle(EPTheme.textPrimary)
@@ -700,12 +703,12 @@ struct DailySpeakingView: View {
                         if voiceMirror.hasRecording(for: card.id) {
                             Button {
                                 lightHaptic.impactOccurred()
-                                playComparison(for: card)
+                                playUserVoiceOnly(for: card)
                             } label: {
                                 HStack(spacing: 4) {
-                                    Image(systemName: "speaker.wave.2.fill")
+                                    Image(systemName: voiceMirror.isPlayingUser ? "stop.fill" : "speaker.wave.2.fill")
                                         .font(.system(size: 11.5))
-                                    Text("对比")
+                                    Text(voiceMirror.isPlayingUser ? "停止" : "我的录音")
                                         .font(.system(size: 13, weight: .medium))
                                 }
                                 .foregroundStyle(EPTheme.green)
@@ -1089,7 +1092,9 @@ struct DailySpeakingView: View {
 
         removeMainObserver()
         if (mainPlayer.currentItem?.asset as? AVURLAsset)?.url != url {
-            mainPlayer.replaceCurrentItem(with: AVPlayerItem(url: url))
+            let item = AVPlayerItem(url: url)
+            DialogueAudioBooster.apply(to: item, gain: 2.8)
+            mainPlayer.replaceCurrentItem(with: item)
         }
         let bounds = clipBounds(for: card)
         let previewTime = autoPlay ? bounds.start : min(bounds.end, bounds.start + 0.35)
@@ -1120,7 +1125,9 @@ struct DailySpeakingView: View {
 
         removeMainObserver()
         if (mainPlayer.currentItem?.asset as? AVURLAsset)?.url != url {
-            mainPlayer.replaceCurrentItem(with: AVPlayerItem(url: url))
+            let item = AVPlayerItem(url: url)
+            DialogueAudioBooster.apply(to: item, gain: 2.8)
+            mainPlayer.replaceCurrentItem(with: item)
         }
 
         let bounds = clipBounds(for: card)
@@ -1182,20 +1189,22 @@ struct DailySpeakingView: View {
         pauseMain()
         activePlayToken = nil
         voiceMirror.toggleRecord(for: card.id) {
-            playComparison(for: card)
+            playUserVoiceOnly(for: card)
         }
     }
 
-    private func playComparison(for card: SpeakingCardItem) {
-        isComparing = true
-        voiceMirror.statusNote = "正在对比：原片原声…"
-        playMainClip(countAsReplay: false) {
-            guard self.isComparing else { return }
-            self.voiceMirror.statusNote = "正在对比：你的录音…"
-            self.voiceMirror.playUserRecording(for: card.id) {
-                self.isComparing = false
-                self.voiceMirror.statusNote = ""
-            }
+    private func playUserVoiceOnly(for card: SpeakingCardItem) {
+        if voiceMirror.isPlayingUser {
+            voiceMirror.stopPlayback()
+            voiceMirror.statusNote = ""
+            return
+        }
+        pauseMain()
+        activePlayToken = nil
+        isComparing = false
+        voiceMirror.statusNote = "正在播放你的录音…"
+        voiceMirror.playUserRecording(for: card.id) {
+            self.voiceMirror.statusNote = ""
         }
     }
 }

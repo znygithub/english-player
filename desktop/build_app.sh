@@ -70,12 +70,14 @@ swiftc -O -parse-as-library \
   -framework AVFoundation \
   -framework CoreMedia \
   -framework MediaPlayer \
+  -framework MediaToolbox \
   -framework Network \
   -framework WebKit \
   "$PROJECT_ROOT/ios/EnglishPlayer/Models/Models.swift" \
   "$PROJECT_ROOT/ios/EnglishPlayer/Engine/SentenceEngine.swift" \
   "$PROJECT_ROOT/ios/EnglishPlayer/Engine/ProgressiveUnlockEngine.swift" \
   "$PROJECT_ROOT/ios/EnglishPlayer/Engine/RecommenderEngine.swift" \
+  "$PROJECT_ROOT/ios/EnglishPlayer/Engine/AudioEnhancer.swift" \
   "$SCRIPT_DIR/MacNotchIsland.swift" \
   "$SCRIPT_DIR/MacLANSyncServer.swift" \
   "$SCRIPT_DIR/MacLibraryStore.swift" \
